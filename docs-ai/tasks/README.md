@@ -1,5 +1,5 @@
-# done-tasks
+# tasks
 
-## タスク一覧
+## 作業中のタスク一覧
 
-- [example-task.md](example-task.md) これは例です
+- [initial-ui/](initial-ui/index.md) 初期UI実装（グリッド描画・ツールバー・実行パネル）
