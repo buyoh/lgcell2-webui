@@ -40,7 +40,7 @@
 
 ---
 
-## 3. `package.json` の `name` が "counter-app" のまま
+## 3. `package.json` の `name` が "counter-app" のまま ✅ 対応済み
 
 - **重要度**: medium
 - **違反ルール**: プロジェクト設定の正確性
@@ -49,6 +49,7 @@
 - **対象ファイル**: `package.json`
 - **解決策**:
   - `"name": "lgcell2-webui"` に変更（影響範囲: `package.json` のみ）
+- **対応**: `"name": "lgcell2-webui"` に修正
 
 ---
 
@@ -67,7 +68,7 @@
 
 ---
 
-## 5. `index.html` の `title` が "maisandbox" のまま
+## 5. `index.html` の `title` が "maisandbox" のまま ✅ 対応済み
 
 - **重要度**: low
 - **違反ルール**: プロジェクト設定の正確性
@@ -76,6 +77,7 @@
 - **対象ファイル**: `index.html`
 - **解決策**:
   - `<title>LGCELL2</title>` に変更（影響範囲: `index.html` のみ）
+- **対応**: `<title>LGCELL2</title>` に修正
 
 ---
 
