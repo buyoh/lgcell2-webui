@@ -2,43 +2,44 @@
 
 ## Wasm API
 
-`src/web/libs/lgcell2-core/` に配置済みの wasm モジュールが提供する API:
+`src/web/libs/lgcell2-core/` に配置済みの wasm モジュールが提供するステートフルな `WasmSimulator` クラスを使用する。
 
-```typescript
-// simulate_n: 回路JSONをticks回シミュレーションし、履歴JSONを返す
-function simulate_n(circuit_json: string, ticks: number): string;
-```
+### WasmSimulator の主要メソッド
 
-- 入力: 回路JSON文字列、tick数
-- 出力: シミュレーション履歴のJSON文字列
-- シミュレーションは常に全セル=0 の初期状態から開始される
-- 状態のインクリメンタルな更新は不可（Simulator オブジェクトは wasm 内部で完結）
+| メソッド | 説明 |
+|---|---|
+| `new WasmSimulator(input)` | `WasmCircuitInput` から構築 |
+| `WasmSimulator.fromJson(json)` | JSON文字列から構築（後方互換） |
+| `run(ticks)` | 指定tick数を実行し `WasmTickResult` を返す |
+| `runSteps(max_steps)` | 最大 max_steps セル分だけ処理（UI フリーズ防止用） |
+| `getState()` | 全セルの状態を `WasmCellState[]` で返す |
+| `getCell(x, y)` | 指定セルの値を取得 |
+| `setCell(x, y, value)` | 指定セルの値を設定（入力注入用） |
+| `currentTick` | 現在のtick番号（getter） |
+| `free()` | メモリ解放 |
+
+### レガシー関数（今回は不使用）
+
+`simulate(circuit_json, ticks)` と `simulate_n(circuit_json, ticks)` も存在するが、ステートレスで履歴JSON文字列を返すレガシーAPI。`WasmSimulator` を優先して使用する。
 
 ## シミュレーションサービス
 
 **ファイル**: `src/web/services/simulationService.ts`
 
-wasm 呼び出しをラップし、TypeScript の型で返す。
+`WasmSimulator` のライフサイクル管理とユーティリティを提供する薄いラッパー。
 
-### インターフェース
+### 責務
+
+- `WasmSimulator` インスタンスの生成・破棄
+- `WasmCellState[]` → `CellStateMap` 変換
 
 ```typescript
-/**
- * 回路をNティック分シミュレーションし、各ティックのスナップショットを返す
- */
-function runSimulation(circuitJson: CircuitJson, ticks: number): TickSnapshot[];
+/** WasmSimulator を生成する */
+function createSimulator(input: WasmCircuitInput): WasmSimulator;
+
+/** WasmCellState[] を CellStateMap に変換する */
+function toCellStateMap(cells: WasmCellState[]): CellStateMap;
 ```
-
-### 処理フロー
-
-1. `CircuitJson` を `JSON.stringify` で文字列化
-2. `simulate_n(json_string, ticks)` を呼び出し
-3. 戻り値のJSON文字列をパース
-4. `TickSnapshot[]` に正規化して返す
-
-### 出力フォーマットの検証
-
-実装前に wasm モジュールの出力フォーマットを実際に実行して確認する。パース処理はフォーマットに合わせて調整する。
 
 ## シミュレーション制御フック
 
@@ -56,24 +57,22 @@ interface UseSimulationReturn {
   reset: () => void;
 }
 
-function useSimulation(circuit: Circuit, circuitJson: CircuitJson): UseSimulationReturn;
+function useSimulation(circuitInput: WasmCircuitInput): UseSimulationReturn;
 ```
 
-### バッチシミュレーション＋リプレイ方式
+### インクリメンタルシミュレーション方式
 
-wasm API はインクリメンタルなシミュレーションをサポートしないため、以下の方式を採用する:
+`WasmSimulator` がステートフルであるため、1tickずつインクリメンタルに実行する。
 
-1. **開始時**: `simulate_n(circuit_json, BATCH_SIZE)` でバッチ実行し、スナップショット配列をキャッシュ
-2. **再生**: `setInterval` (200ms) で currentTick をインクリメントし、対応するスナップショットを表示
-3. **バッチ末尾到達時**: 追加バッチを `simulate_n(circuit_json, total_ticks)` で取得（全体を再計算）
-4. **一時停止**: interval を停止、currentTick を保持
-5. **リセット**: interval を停止、currentTick=0、cellStates を全セル0 に戻す
+1. **初期化**: `new WasmSimulator(circuitInput)` でシミュレータを生成、`getState()` で初期状態を表示
+2. **開始**: `setInterval` (200ms) で毎回 `simulator.run(1)` を実行し、`WasmTickResult.cells` からセル状態を更新
+3. **一時停止**: interval を停止、シミュレータの状態は保持される
+4. **リセット**: interval を停止、シミュレータを再生成（`new WasmSimulator(circuitInput)`）、全セルが0の初期状態に戻る
 
 ### 定数
 
 ```typescript
 const TICK_INTERVAL_MS = 200;  // 0.2秒ごとの状態遷移
-const BATCH_SIZE = 200;        // 一度にシミュレーションするtick数
 ```
 
 ### 状態遷移図
@@ -88,6 +87,28 @@ const BATCH_SIZE = 200;        // 一度にシミュレーションするtick数
         reset()
 ```
 
+### シミュレータのライフサイクル
+
+```
+circuitInput 変更 or reset()
+         │
+         ▼
+  new WasmSimulator(input)  ← 古いインスタンスは free()
+         │
+         ▼
+     getState() → 初期状態表示
+         │
+         ▼ start()
+  ┌─────────────┐
+  │ setInterval  │
+  │  run(1)      │──→ WasmTickResult → CellStateMap → UI更新
+  │  200ms       │
+  └──────┬──────┘
+         │ pause() / reset()
+         ▼
+    clearInterval
+```
+
 ## Jotai Atoms
 
 **ファイル**: `src/web/stores/circuitAtom.ts`
@@ -97,14 +118,14 @@ const BATCH_SIZE = 200;        // 一度にシミュレーションするtick数
 ### Atoms
 
 ```typescript
-/** 回路JSON（ソースデータ） */
-const circuitJsonAtom = atom<CircuitJson>(defaultCircuitJson);
+/** 回路入力データ（ソース） */
+const circuitInputAtom = atom<WasmCircuitInput>(defaultCircuitJson);
 
-/** パース済み回路データ（derived） */
-const circuitAtom = atom<Circuit>((get) => parseCircuit(get(circuitJsonAtom)));
+/** パース済み回路データ（描画用、derived） */
+const circuitAtom = atom<Circuit>((get) => parseCircuit(get(circuitInputAtom)));
 ```
 
-シミュレーション状態は `useSimulation` フック内で `useState` / `useRef` で管理する。Jotai atom にする必要はない（シミュレーション状態を他のコンポーネントから参照する要件がないため）。
+シミュレーション状態（`WasmSimulator` インスタンス、実行状態）は `useSimulation` フック内で `useState` / `useRef` で管理する。Jotai atom にする必要はない（シミュレーション状態を他のコンポーネントから参照する要件がないため）。
 
 ## default-circuit.json の読み込み
 
@@ -114,4 +135,4 @@ const circuitAtom = atom<Circuit>((get) => parseCircuit(get(circuitJsonAtom)));
 import defaultCircuitJson from '../resources/default-circuit.json';
 ```
 
-Vite の JSON import 機能により、ビルド時にオブジェクトとして解決される。
+Vite の JSON import 機能により、ビルド時にオブジェクトとして解決される。`WasmCircuitInput` 型として利用可能。

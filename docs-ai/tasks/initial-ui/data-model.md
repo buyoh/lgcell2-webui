@@ -1,38 +1,72 @@
 # データモデル
 
-## TypeScript 型定義
+## Wasm 提供の型
 
-`src/web/types/circuit.ts` に配置する。
+`src/web/libs/lgcell2-core/lgcell2_core.d.ts` で定義される型をそのまま利用する。独自の重複定義は行わない。
 
-### 回路データの型
+### 主要な型
 
 ```typescript
 /** ワイヤの極性 */
-export type WireKind = 'positive' | 'negative';
+type WasmWireKind = 'positive' | 'negative';
 
+/** ワイヤ入力 */
+interface WasmWireInput {
+  src: [number, number];
+  dst: [number, number];
+  kind: WasmWireKind;
+}
+
+/** ジェネレーター入力 */
+interface WasmGeneratorInput {
+  target: [number, number];
+  pattern: string;
+  loop?: boolean;
+}
+
+/** 回路入力全体 */
+interface WasmCircuitInput {
+  wires: WasmWireInput[];
+  generators?: WasmGeneratorInput[];
+}
+
+/** 単一セルの状態 */
+interface WasmCellState {
+  x: number;
+  y: number;
+  value: boolean;
+}
+
+/** tick 実行後の結果 */
+interface WasmTickResult {
+  tick: number;
+  cells: WasmCellState[];
+}
+
+/** ステップ分割実行の結果 */
+interface WasmStepRunResult {
+  steps_executed: number;
+  ticks_completed: number;
+  completed: boolean;
+}
+```
+
+## アプリケーション固有の型
+
+`src/web/types/circuit.ts` に配置する。Wasm 型を補完するアプリケーション層の型定義。
+
+```typescript
 /** グリッド座標 */
 export interface Pos {
   x: number;
   y: number;
 }
 
-/** JSON上のワイヤ表現 */
-export interface WireJson {
-  src: [number, number];
-  dst: [number, number];
-  kind: WireKind;
-}
-
-/** JSON入力フォーマット */
-export interface CircuitJson {
-  wires: WireJson[];
-}
-
 /** パース済みワイヤ */
 export interface Wire {
   src: Pos;
   dst: Pos;
-  kind: WireKind;
+  kind: WasmWireKind;
 }
 
 /** グリッドの範囲 */
@@ -43,25 +77,15 @@ export interface GridBounds {
   maxY: number;
 }
 
-/** パース済み回路データ */
+/** パース済み回路データ（描画用） */
 export interface Circuit {
   cells: Pos[];
   wires: Wire[];
   bounds: GridBounds;
 }
-```
 
-### シミュレーション状態の型
-
-```typescript
 /** セル座標をキーとした状態マップ。キーは "x,y" 形式の文字列 */
 export type CellStateMap = Map<string, boolean>;
-
-/** 1tickのスナップショット */
-export interface TickSnapshot {
-  tick: number;
-  cells: CellStateMap;
-}
 
 /** シミュレーションの実行状態 */
 export type SimulationStatus = 'stopped' | 'running' | 'paused';
@@ -69,7 +93,7 @@ export type SimulationStatus = 'stopped' | 'running' | 'paused';
 
 ## 回路データのパース
 
-`CircuitJson` → `Circuit` の変換ロジック。`src/web/services/circuitParser.ts` に配置する。
+`WasmCircuitInput` → `Circuit` の変換ロジック。`src/web/services/circuitParser.ts` に配置する。
 
 ### アルゴリズム
 
@@ -104,22 +128,18 @@ function posKey(pos: Pos): string {
 - wires: `[{src:(0,0), dst:(1,0), kind:"positive"}, {src:(1,0), dst:(0,0), kind:"negative"}]`
 - bounds: `{minX:0, maxX:1, minY:0, maxY:0}`
 
-## Wasm 出力のパース
+## WasmCellState → CellStateMap 変換
 
-`simulate_n` の戻り値（JSON文字列）をパースし `TickSnapshot[]` に変換する。正確なフォーマットは wasm モジュールの実行結果から確定させる必要がある。
+`WasmSimulator.getState()` の戻り値 `WasmCellState[]` を `CellStateMap` に変換するユーティリティ。
 
-想定フォーマット（要検証）:
-
-```json
-[
-  {
-    "tick": 0,
-    "cells": [
-      { "pos": [0, 0], "value": false },
-      { "pos": [1, 0], "value": true }
-    ]
+```typescript
+function toCellStateMap(cells: WasmCellState[]): CellStateMap {
+  const map = new Map<string, boolean>();
+  for (const cell of cells) {
+    map.set(`${cell.x},${cell.y}`, cell.value);
   }
-]
+  return map;
+}
 ```
 
-パース処理は `src/web/services/simulationService.ts` 内で行う。
+フォーマットは wasm 側で型付きで返されるため、パース不要。
