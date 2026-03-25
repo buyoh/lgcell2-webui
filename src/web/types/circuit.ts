@@ -1,0 +1,36 @@
+/** ワイヤの極性。WasmWireKind と同じ値の union 型。 */
+export type WireKind = 'positive' | 'negative';
+
+/** グリッド座標 */
+export interface Pos {
+  x: number;
+  y: number;
+}
+
+/** パース済みワイヤ */
+export interface Wire {
+  src: Pos;
+  dst: Pos;
+  kind: WireKind;
+}
+
+/** グリッドの範囲 */
+export interface GridBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/** パース済み回路データ（描画用） */
+export interface Circuit {
+  cells: Pos[];
+  wires: Wire[];
+  bounds: GridBounds;
+}
+
+/** セル座標をキーとした状態マップ。キーは "x,y" 形式の文字列 */
+export type CellStateMap = Map<string, boolean>;
+
+/** シミュレーションの実行状態 */
+export type SimulationStatus = 'stopped' | 'running' | 'paused';

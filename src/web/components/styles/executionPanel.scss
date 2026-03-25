@@ -1,0 +1,53 @@
+.execution-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  background-color: #ecf0f1;
+  border-top: 1px solid #bdc3c7;
+
+  &__tick {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #2c3e50;
+    min-width: 80px;
+  }
+
+  &__buttons {
+    display: flex;
+    gap: 8px;
+  }
+
+  &__btn {
+    padding: 6px 18px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      opacity: 0.85;
+      transform: translateY(-1px);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    &--start {
+      background-color: #27ae60;
+    }
+
+    &--pause {
+      background-color: #f39c12;
+    }
+
+    &--reset {
+      background-color: #e74c3c;
+    }
+  }
+}

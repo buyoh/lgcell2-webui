@@ -1,5 +1,20 @@
 # 初期UI実装
 
+## ステータス
+
+**実装完了**
+
+- [x] 型定義 `src/web/types/circuit.ts`
+- [x] 回路パーサー `src/web/services/circuitParser.ts`
+- [x] シミュレーションサービス `src/web/services/simulationService.ts`
+- [x] Wasm ファクトリ `src/web/services/wasmSimulatorFactory.ts`
+- [x] Jotai Store `src/web/stores/circuitAtom.ts`
+- [x] フック `src/web/hooks/useSimulation.ts`
+- [x] コンポーネント: GridView, Toolbar, ExecutionPanel
+- [x] コンテナ `src/web/containers/CircuitContainer.tsx`
+- [x] ページ更新 `src/web/pages/index.tsx`
+- [x] テスト追加（circuitParser / simulationService / useSimulation）
+
 ## 概要
 
 カウンターアプリを置き換え、lgcell2 の回路エディタ／シミュレータの初期UIを構築する。`default-circuit.json` を読み込み、グリッドベースの回路をSVGで表示し、シミュレーション実行を可能にする。

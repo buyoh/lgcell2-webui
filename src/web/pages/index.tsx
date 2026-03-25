@@ -1,18 +1,18 @@
 import React from 'react';
-import { CounterContainer } from '../containers/CounterContainer';
+import { Provider } from 'jotai';
+import { CircuitContainer } from '../containers/CircuitContainer';
 
 export default function IndexPage(): React.ReactNode {
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>カウンターアプリ</h1>
-      </header>
-      <main className="app-main">
-        <CounterContainer />
-      </main>
-      <footer className="app-footer">
-        <p>Powered by React + Jotai</p>
-      </footer>
-    </div>
+    <Provider>
+      <div className="app">
+        <header className="app-header">
+          <h1>LGCELL2</h1>
+        </header>
+        <main className="app-main app-main--circuit">
+          <CircuitContainer />
+        </main>
+      </div>
+    </Provider>
   );
 }
