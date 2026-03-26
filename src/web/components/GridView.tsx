@@ -44,7 +44,20 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
-  const { offset, isDragging, handlers } = useGridDrag();
+  const { offset, isDragging, adjustOffset, handlers } = useGridDrag();
+
+  // bounds の minX/minY が変化した際にオフセットを補正してスクロール位置を維持する
+  // バグ修正: Wire 追加で bounds が変わると gridToSvg のセル位置がシフトするが、
+  // offset は変わらないため見た目のスクロール位置がズレていた。
+  const prevBoundsRef = useRef({ minX, minY });
+  useEffect(() => {
+    const dx = (prevBoundsRef.current.minX - minX) * (CELL_SIZE + CELL_GAP);
+    const dy = (prevBoundsRef.current.minY - minY) * (CELL_SIZE + CELL_GAP);
+    if (dx !== 0 || dy !== 0) {
+      adjustOffset(dx, dy);
+    }
+    prevBoundsRef.current = { minX, minY };
+  }, [minX, minY, adjustOffset]);
 
   useEffect(() => {
     const el = containerRef.current;

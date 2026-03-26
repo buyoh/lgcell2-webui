@@ -16,6 +16,7 @@ interface DragState {
 export interface UseGridDragResult {
   offset: Offset;
   isDragging: boolean;
+  adjustOffset: (dx: number, dy: number) => void;
   handlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
   };
@@ -73,9 +74,14 @@ export function useGridDrag(): UseGridDragResult {
     setIsDragging(true);
   }, [offset.x, offset.y]);
 
+  const adjustOffset = useCallback((dx: number, dy: number) => {
+    setOffset((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+  }, []);
+
   return {
     offset,
     isDragging,
+    adjustOffset,
     handlers: {
       onMouseDown,
     },
