@@ -128,12 +128,6 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
                 fill={isActive ? '#FFFFFF' : '#CCCCCC'}
                 stroke={isSelected ? '#FFD700' : '#333333'}
                 strokeWidth={isSelected ? 3 : 1}
-                style={{ cursor: 'pointer' }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  // rect がクリックされた = グリッド上の座標なので常に true
-                  onCellClick({ x: gx, y: gy }, true);
-                }}
               />
               {showLabels && (
                 <text
@@ -146,6 +140,19 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
                   {gx},{gy}
                 </text>
               )}
+              {/* 座標ラベルなどの子要素のクリックを拾うための透明な当たり判定レイヤー */}
+              <rect
+                x={x}
+                y={y}
+                width={cellSize}
+                height={cellSize}
+                fill="transparent"
+                style={{ cursor: 'pointer' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCellClick({ x: gx, y: gy }, true);
+                }}
+              />
             </g>
           );
         })}
