@@ -62,6 +62,7 @@ export function useGridDrag(): UseGridDragResult {
   }, [handleMouseMove, handleMouseUp, isDragging]);
 
   const onMouseDown = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    if (event.button !== 2) return; // 右クリックのみドラッグ開始
     event.preventDefault();
     dragStateRef.current = {
       startX: event.clientX,

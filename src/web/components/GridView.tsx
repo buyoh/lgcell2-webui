@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Circuit, CellStateMap } from '../types/circuit';
+import type { Circuit, CellStateMap, Pos } from '../types/circuit';
 import { useGridDrag } from '../hooks/useGridDrag';
 import './styles/gridView.scss';
 
@@ -11,6 +11,8 @@ const ARROW_OFFSET = CELL_SIZE / 2 + 4; // セル境界からの余白（矢頭�
 export interface GridViewProps {
   circuit: Circuit;
   cellStates: CellStateMap;
+  selectedCells: Pos[];
+  onCellClick: (pos: Pos, cellExists: boolean) => void;
 }
 
 function gridToSvg(
@@ -36,7 +38,7 @@ function cellCenter(
 }
 
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
-export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNode {
+export function GridView({ circuit, cellStates, selectedCells, onCellClick }: GridViewProps): React.ReactNode {
   const { bounds, cells, wires } = circuit;
   const { minX, maxX, minY, maxY } = bounds;
 
@@ -59,6 +61,7 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
   const viewHeight = Math.max(containerSize.height, 1);
 
   const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
+  const selectedSet = new Set(selectedCells.map((c) => `${c.x},${c.y}`));
 
   const startGx = minX + Math.floor(offset.x / CELL_SIZE) - 1;
   const startGy = minY + Math.floor(offset.y / CELL_SIZE) - 1;
@@ -78,6 +81,7 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
       className={`grid-view${isDragging ? ' grid-view--dragging' : ''}`}
       ref={containerRef}
       onMouseDown={handlers.onMouseDown}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <svg
         width="100%"
@@ -116,6 +120,7 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
           const exists = cellSet.has(key);
           const state = cellStates.get(key) ?? false;
           const isActive = exists && state;
+          const isSelected = selectedSet.has(key);
           const { x, y } = gridToSvg(gx, gy, minX, minY);
           const { cx, cy } = cellCenter(gx, gy, minX, minY);
 
@@ -127,8 +132,13 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
                 width={CELL_SIZE}
                 height={CELL_SIZE}
                 fill={isActive ? '#FFFFFF' : '#CCCCCC'}
-                stroke="#333333"
-                strokeWidth={1}
+                stroke={isSelected ? '#FFD700' : '#333333'}
+                strokeWidth={isSelected ? 3 : 1}
+                style={{ cursor: 'pointer' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCellClick({ x: gx, y: gy }, exists);
+                }}
               />
               <text
                 x={cx}

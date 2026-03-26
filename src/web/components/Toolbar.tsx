@@ -1,27 +1,34 @@
-import React, { useState } from 'react';
-import type { WireKind } from '../types/circuit';
+import React from 'react';
+import type { EditorMode } from '../types/circuit';
 import './styles/toolbar.scss';
 
-/** Toolbar — Wire種別選択UI（機能は未実装、UI骨組みのみ） */
-export function Toolbar(): React.ReactNode {
-  const [selectedKind, setSelectedKind] = useState<WireKind>('positive');
+export interface ToolbarProps {
+  mode: EditorMode;
+  onModeChange: (mode: EditorMode) => void;
+}
 
+const MODES: { value: EditorMode; label: string }[] = [
+  { value: 'view', label: 'View' },
+  { value: 'positive', label: 'Positive' },
+  { value: 'negative', label: 'Negative' },
+  { value: 'delete', label: 'Delete' },
+];
+
+/** Toolbar — エディタモード選択UI */
+export function Toolbar({ mode, onModeChange }: ToolbarProps): React.ReactNode {
   return (
     <div className="toolbar">
-      <span className="toolbar__label">Wire:</span>
+      <span className="toolbar__label">Mode:</span>
       <div className="toolbar__buttons">
-        <button
-          className={`toolbar__btn toolbar__btn--positive${selectedKind === 'positive' ? ' toolbar__btn--active' : ''}`}
-          onClick={() => setSelectedKind('positive')}
-        >
-          Positive
-        </button>
-        <button
-          className={`toolbar__btn toolbar__btn--negative${selectedKind === 'negative' ? ' toolbar__btn--active' : ''}`}
-          onClick={() => setSelectedKind('negative')}
-        >
-          Negative
-        </button>
+        {MODES.map(({ value, label }) => (
+          <button
+            key={value}
+            className={`toolbar__btn toolbar__btn--${value}${mode === value ? ' toolbar__btn--active' : ''}`}
+            onClick={() => onModeChange(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </div>
   );

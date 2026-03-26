@@ -1,6 +1,9 @@
 /** ワイヤの極性。WasmWireKind と同じ値の union 型。 */
 export type WireKind = 'positive' | 'negative';
 
+/** エディタのモード */
+export type EditorMode = 'view' | 'positive' | 'negative' | 'delete';
+
 /** グリッド座標 */
 export interface Pos {
   x: number;
