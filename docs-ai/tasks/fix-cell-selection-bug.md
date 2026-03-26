@@ -2,11 +2,11 @@
 
 ## ステータス
 
-**未着手**
+**完了**
 
-- [ ] `useCellSelection` の `cellExists` 判定ロジックを修正
-- [ ] GridView の `onCellClick` 呼び出しを修正
-- [ ] テストの追加・修正
+- [x] `useCellSelection` の `cellExists` 判定ロジックを修正
+- [x] GridView の `onCellClick` 呼び出しを修正
+- [x] テストの追加・修正
 
 ## 概要
 

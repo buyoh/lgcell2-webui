@@ -88,6 +88,7 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
         height="100%"
         viewBox={`${offset.x} ${offset.y} ${viewWidth} ${viewHeight}`}
         xmlns="http://www.w3.org/2000/svg"
+        onClick={() => onCellClick({ x: 0, y: 0 }, false)}
       >
         <defs>
           <marker
@@ -137,7 +138,8 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
                 style={{ cursor: 'pointer' }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onCellClick({ x: gx, y: gy }, exists);
+                  // rect がクリックされた = グリッド上の座標なので常に true
+                  onCellClick({ x: gx, y: gy }, true);
                 }}
               />
               <text

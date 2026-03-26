@@ -43,6 +43,38 @@ describe('useCellSelection', () => {
       expect(result.current.selectedCells).toEqual([{ x: 0, y: 0 }]);
     });
 
+    it('Wire未接続のセル（cellExists=true）も選択できる', () => {
+      const { result } = setup('positive');
+
+      // Wire未接続の座標（baseCircuit には含まれていない位置）
+      act(() => {
+        result.current.handleCellClick({ x: 5, y: 5 }, true);
+      });
+
+      expect(result.current.selectedCells).toEqual([{ x: 5, y: 5 }]);
+    });
+
+    it('Wire未接続の2セルを選択してWireが追加される', () => {
+      const { result, setCircuitInput } = setup('positive');
+
+      act(() => {
+        result.current.handleCellClick({ x: 5, y: 5 }, true);
+      });
+
+      act(() => {
+        result.current.handleCellClick({ x: 6, y: 5 }, true);
+      });
+
+      expect(result.current.selectedCells).toEqual([]);
+      expect(setCircuitInput).toHaveBeenCalledTimes(1);
+      const called = setCircuitInput.mock.calls[0][0] as WasmCircuitInput;
+      expect(called.wires).toContainEqual({
+        src: [5, 5],
+        dst: [6, 5],
+        kind: 'positive',
+      });
+    });
+
     it('存在しないセルをクリックすると選択がクリアされる', () => {
       const { result } = setup('positive');
 
