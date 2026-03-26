@@ -1,5 +1,6 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Circuit, CellStateMap } from '../types/circuit';
+import { useGridDrag } from '../hooks/useGridDrag';
 import './styles/gridView.scss';
 
 const CELL_SIZE = 60;
@@ -41,6 +42,7 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+  const { offset, isDragging, handlers } = useGridDrag();
 
   useEffect(() => {
     const el = containerRef.current;
@@ -53,28 +55,34 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
     return () => ro.disconnect();
   }, []);
 
-  // 回路のboundsと、コンテナを埋めるのに必要なセル数の大きい方を使う
-  const totalCols = Math.max(maxX - minX + 1, Math.ceil(containerSize.width / CELL_SIZE));
-  const totalRows = Math.max(maxY - minY + 1, Math.ceil(containerSize.height / CELL_SIZE));
-
-  const svgWidth = totalCols * CELL_SIZE;
-  const svgHeight = totalRows * CELL_SIZE;
+  const viewWidth = Math.max(containerSize.width, 1);
+  const viewHeight = Math.max(containerSize.height, 1);
 
   const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
 
-  // コンテナを埋める全座標を描画対象とする
+  const startGx = minX + Math.floor(offset.x / CELL_SIZE) - 1;
+  const startGy = minY + Math.floor(offset.y / CELL_SIZE) - 1;
+  const visibleCols = Math.ceil(viewWidth / CELL_SIZE) + 3;
+  const visibleRows = Math.ceil(viewHeight / CELL_SIZE) + 3;
+
+  // viewBox内とその周辺のみ描画対象とする
   const allCoords: { x: number; y: number }[] = [];
-  for (let gx = minX; gx < minX + totalCols; gx++) {
-    for (let gy = minY; gy < minY + totalRows; gy++) {
+  for (let gx = startGx; gx < startGx + visibleCols; gx++) {
+    for (let gy = startGy; gy < startGy + visibleRows; gy++) {
       allCoords.push({ x: gx, y: gy });
     }
   }
 
   return (
-    <div className="grid-view" ref={containerRef}>
+    <div
+      className={`grid-view${isDragging ? ' grid-view--dragging' : ''}`}
+      ref={containerRef}
+      onMouseDown={handlers.onMouseDown}
+    >
       <svg
-        width={svgWidth}
-        height={svgHeight}
+        width="100%"
+        height="100%"
+        viewBox={`${offset.x} ${offset.y} ${viewWidth} ${viewHeight}`}
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
@@ -128,6 +136,7 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
                 textAnchor="middle"
                 fontSize="10"
                 fill="#666666"
+                draggable={false}
               >
                 {gx},{gy}
               </text>

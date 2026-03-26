@@ -2,4 +2,4 @@
 
 ## 作業中のタスク一覧
 
-- [grid-drag-scroll.md](grid-drag-scroll.md) — グリッドのドラッグスクロール
+現在作業中のタスクはありません。

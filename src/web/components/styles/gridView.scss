@@ -2,8 +2,18 @@
   flex: 1;
   background-color: #f0f0f0;
   overflow: hidden;
+  user-select: none;
+  cursor: grab;
 
   svg {
     display: block;
   }
+
+  text {
+    user-select: none;
+  }
+}
+
+.grid-view--dragging {
+  cursor: grabbing;
 }
