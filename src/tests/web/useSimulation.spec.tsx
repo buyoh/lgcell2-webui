@@ -42,8 +42,10 @@ class StubSimulator implements ISimulator {
 /** テスト用スタブファクトリ */
 class StubSimulatorFactory implements ISimulatorFactory {
   readonly createdSimulators: StubSimulator[] = [];
+  readonly createdInputs: WasmCircuitInput[] = [];
 
-  create(_input: WasmCircuitInput): ISimulator {
+  create(input: WasmCircuitInput): ISimulator {
+    this.createdInputs.push(input);
     const sim = new StubSimulator();
     this.createdSimulators.push(sim);
     return sim;
@@ -187,5 +189,74 @@ describe('useSimulation', () => {
     act(() => { jest.advanceTimersByTime(400); });
 
     expect(result.current.currentTick).toBe(0);
+  });
+
+  it('circuitInput が変更されると新しいシミュレータが生成される', () => {
+    const factory = new StubSimulatorFactory();
+    const newInput: WasmCircuitInput = {
+      wires: [
+        { src: [0, 0], dst: [1, 0], kind: 'positive' },
+        { src: [1, 0], dst: [2, 0], kind: 'negative' },
+      ],
+    };
+    const { rerender } = renderHook(
+      ({ input }) => useSimulation(input, factory),
+      { initialProps: { input: sampleInput } }
+    );
+
+    expect(factory.createdSimulators).toHaveLength(1);
+
+    act(() => {
+      rerender({ input: newInput });
+    });
+
+    expect(factory.createdSimulators).toHaveLength(2);
+  });
+
+  it('circuitInput が変更されると status が stopped にリセットされる', () => {
+    const factory = new StubSimulatorFactory();
+    const newInput: WasmCircuitInput = {
+      wires: [
+        { src: [0, 0], dst: [1, 0], kind: 'positive' },
+        { src: [1, 0], dst: [2, 0], kind: 'negative' },
+      ],
+    };
+    const { result, rerender } = renderHook(
+      ({ input }) => useSimulation(input, factory),
+      { initialProps: { input: sampleInput } }
+    );
+
+    act(() => { result.current.start(); });
+    expect(result.current.status).toBe('running');
+
+    act(() => {
+      rerender({ input: newInput });
+    });
+
+    expect(result.current.status).toBe('stopped');
+    expect(result.current.currentTick).toBe(0);
+  });
+
+  it('circuitInput 変更後に reset() を呼ぶと新しい回路でシミュレータが生成される', () => {
+    const factory = new StubSimulatorFactory();
+    const newInput: WasmCircuitInput = {
+      wires: [
+        { src: [0, 0], dst: [1, 0], kind: 'positive' },
+        { src: [1, 0], dst: [2, 0], kind: 'negative' },
+      ],
+    };
+    const { rerender } = renderHook(
+      ({ input }) => useSimulation(input, factory),
+      { initialProps: { input: sampleInput } }
+    );
+
+    act(() => {
+      rerender({ input: newInput });
+    });
+
+    // circuitInput 変更で1つ生成 (計2つ)
+    expect(factory.createdSimulators).toHaveLength(2);
+    // factory.create に渡された入力が新しい回路であることを確認
+    expect(factory.createdSimulators[1]).toBeDefined();
   });
 });

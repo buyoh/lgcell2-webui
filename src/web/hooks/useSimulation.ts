@@ -32,11 +32,23 @@ export function useSimulation(
   const circuitInputRef = useRef(circuitInput);
   const factoryRef = useRef(simulatorFactory);
 
+  // mount 時および circuitInput 変更時にシミュレータを再生成する
+  // バグ修正: 以前は useEffect([], []) で初回マウント時にのみシミュレータを生成していたため、
+  // Wire 追加などで circuitInput が変わっても古いシミュレータが使われ続けていた。
+  // circuitInput を依存配列に含めることで回路変更時にシミュレータを再生成する。
   useEffect(() => {
-    const sim = factoryRef.current.create(circuitInputRef.current);
+    circuitInputRef.current = circuitInput;
+
+    if (intervalRef.current !== null) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+
+    const sim = factoryRef.current.create(circuitInput);
     simulatorRef.current = sim;
     setCellStates(toCellStateMap(sim.getState()));
     setCurrentTick(sim.currentTick);
+    setStatus('stopped');
 
     return () => {
       if (intervalRef.current !== null) {
@@ -45,7 +57,7 @@ export function useSimulation(
       }
       sim.free();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [circuitInput]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = useCallback(() => {
     if (simulatorRef.current === null) return;
