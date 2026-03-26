@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import type { Circuit, CellStateMap } from '../types/circuit';
 import './styles/gridView.scss';
 
@@ -39,28 +39,42 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
   const { bounds, cells, wires } = circuit;
   const { minX, maxX, minY, maxY } = bounds;
 
-  const cols = maxX - minX + 1;
-  const rows = maxY - minY + 1;
-  const viewBoxWidth = cols * CELL_SIZE;
-  const viewBoxHeight = rows * CELL_SIZE;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0].contentRect;
+      setContainerSize({ width: rect.width, height: rect.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // 回路のboundsと、コンテナを埋めるのに必要なセル数の大きい方を使う
+  const totalCols = Math.max(maxX - minX + 1, Math.ceil(containerSize.width / CELL_SIZE));
+  const totalRows = Math.max(maxY - minY + 1, Math.ceil(containerSize.height / CELL_SIZE));
+
+  const svgWidth = totalCols * CELL_SIZE;
+  const svgHeight = totalRows * CELL_SIZE;
 
   const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
 
-  // bounds内全座標を描画対象とする
+  // コンテナを埋める全座標を描画対象とする
   const allCoords: { x: number; y: number }[] = [];
-  for (let gx = minX; gx <= maxX; gx++) {
-    for (let gy = minY; gy <= maxY; gy++) {
+  for (let gx = minX; gx < minX + totalCols; gx++) {
+    for (let gy = minY; gy < minY + totalRows; gy++) {
       allCoords.push({ x: gx, y: gy });
     }
   }
 
   return (
-    <div className="grid-view">
+    <div className="grid-view" ref={containerRef}>
       <svg
-        width="100%"
-        height="100%"
-        viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
-        preserveAspectRatio="xMidYMid meet"
+        width={svgWidth}
+        height={svgHeight}
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
