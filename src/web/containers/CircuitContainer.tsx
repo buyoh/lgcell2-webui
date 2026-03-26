@@ -6,7 +6,7 @@ import { useSimulation } from '../hooks/useSimulation';
 import { GridView } from '../components/GridView';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
-import '../components/styles/circuitContainer.scss';
+import './styles/circuitContainer.scss';
 
 /** CircuitContainer — 回路エディタのメインコンテナ */
 export function CircuitContainer(): React.ReactNode {
