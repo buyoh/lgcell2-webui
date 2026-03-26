@@ -2,12 +2,21 @@
 
 ## ステータス
 
-**未着手**
+**完了**
 
-- [ ] `GridViewport` 型と `viewportAtom` の追加
-- [ ] `useGridDrag` の offset を viewportAtom 経由に変更
-- [ ] GridView から定数・座標変換・bounds 補正ロジックを抽出
-- [ ] テストの追加・修正
+- [x] `GridViewport` 型と `viewportAtom` の追加
+- [x] `useGridDrag` の offset を viewportAtom 経由に変更
+- [x] GridView から定数・座標変換・bounds 補正ロジックを抽出
+- [x] テストの追加・修正
+
+## 進捗メモ
+
+- `src/web/stores/viewportAtom.ts` を追加し、viewport offset と bounds 同期処理を Atom に集約
+- `src/web/utils/gridGeometry.ts` を追加し、描画定数と座標変換・可視範囲計算を分離
+- `useGridDrag` はドラッグイベント処理のみに責務を限定し、offset の保持を Jotai に移譲
+- `GridView` は viewport Atom と geometry utility を利用する形へ整理
+- `gridGeometry.spec.ts` と `viewportAtom.spec.ts` を追加し、既存 `useGridDrag.spec.ts` を更新
+- `npm test -- --runInBand` で今回追加した viewport 関連テストは通過。既存失敗は `docs-ai/tasks/failing-tests-viewport-refactoring.md` に記録
 
 ## 概要
 

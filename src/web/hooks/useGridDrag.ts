@@ -1,10 +1,7 @@
+import { useAtom } from 'jotai';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
-
-interface Offset {
-  x: number;
-  y: number;
-}
+import { viewportOffsetAtom } from '../stores/viewportAtom';
 
 interface DragState {
   startX: number;
@@ -14,9 +11,7 @@ interface DragState {
 }
 
 export interface UseGridDragResult {
-  offset: Offset;
   isDragging: boolean;
-  adjustOffset: (dx: number, dy: number) => void;
   handlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
   };
@@ -24,7 +19,7 @@ export interface UseGridDragResult {
 
 /** useGridDrag - グリッドのマウスドラッグによるパン操作を管理する。 */
 export function useGridDrag(): UseGridDragResult {
-  const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
+  const [offset, setOffset] = useAtom(viewportOffsetAtom);
   const [isDragging, setIsDragging] = useState(false);
   const dragStateRef = useRef<DragState | null>(null);
 
@@ -74,14 +69,8 @@ export function useGridDrag(): UseGridDragResult {
     setIsDragging(true);
   }, [offset.x, offset.y]);
 
-  const adjustOffset = useCallback((dx: number, dy: number) => {
-    setOffset((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
-  }, []);
-
   return {
-    offset,
     isDragging,
-    adjustOffset,
     handlers: {
       onMouseDown,
     },

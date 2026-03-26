@@ -1,12 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useAtomValue, useSetAtom } from 'jotai';
 import type { Circuit, CellStateMap, Pos } from '../types/circuit';
 import { useGridDrag } from '../hooks/useGridDrag';
+import { syncViewportWithBoundsAtom, viewportOffsetAtom } from '../stores/viewportAtom';
+import {
+  ARROW_OFFSET,
+  CELL_SIZE,
+  cellCenter,
+  getVisibleGridRange,
+  gridToSvg,
+} from '../utils/gridGeometry';
 import './styles/gridView.scss';
-
-const CELL_SIZE = 60;
-const CELL_GAP = 0;
-const PADDING = 0;
-const ARROW_OFFSET = CELL_SIZE / 2 + 4; // セル境界からの余白（矢頭用）
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -15,49 +19,20 @@ export interface GridViewProps {
   onCellClick: (pos: Pos, cellExists: boolean) => void;
 }
 
-function gridToSvg(
-  gx: number,
-  gy: number,
-  minX: number,
-  minY: number
-): { x: number; y: number } {
-  return {
-    x: PADDING + (gx - minX) * (CELL_SIZE + CELL_GAP),
-    y: PADDING + (gy - minY) * (CELL_SIZE + CELL_GAP),
-  };
-}
-
-function cellCenter(
-  gx: number,
-  gy: number,
-  minX: number,
-  minY: number
-): { cx: number; cy: number } {
-  const { x, y } = gridToSvg(gx, gy, minX, minY);
-  return { cx: x + CELL_SIZE / 2, cy: y + CELL_SIZE / 2 };
-}
-
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
 export function GridView({ circuit, cellStates, selectedCells, onCellClick }: GridViewProps): React.ReactNode {
   const { bounds, cells, wires } = circuit;
-  const { minX, maxX, minY, maxY } = bounds;
+  const { minX, minY } = bounds;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
-  const { offset, isDragging, adjustOffset, handlers } = useGridDrag();
+  const { isDragging, handlers } = useGridDrag();
+  const offset = useAtomValue(viewportOffsetAtom);
+  const syncViewportWithBounds = useSetAtom(syncViewportWithBoundsAtom);
 
-  // bounds の minX/minY が変化した際にオフセットを補正してスクロール位置を維持する
-  // バグ修正: Wire 追加で bounds が変わると gridToSvg のセル位置がシフトするが、
-  // offset は変わらないため見た目のスクロール位置がズレていた。
-  const prevBoundsRef = useRef({ minX, minY });
   useEffect(() => {
-    const dx = (prevBoundsRef.current.minX - minX) * (CELL_SIZE + CELL_GAP);
-    const dy = (prevBoundsRef.current.minY - minY) * (CELL_SIZE + CELL_GAP);
-    if (dx !== 0 || dy !== 0) {
-      adjustOffset(dx, dy);
-    }
-    prevBoundsRef.current = { minX, minY };
-  }, [minX, minY, adjustOffset]);
+    syncViewportWithBounds({ minX, minY });
+  }, [minX, minY, syncViewportWithBounds]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -76,10 +51,11 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
   const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
   const selectedSet = new Set(selectedCells.map((c) => `${c.x},${c.y}`));
 
-  const startGx = minX + Math.floor(offset.x / CELL_SIZE) - 1;
-  const startGy = minY + Math.floor(offset.y / CELL_SIZE) - 1;
-  const visibleCols = Math.ceil(viewWidth / CELL_SIZE) + 3;
-  const visibleRows = Math.ceil(viewHeight / CELL_SIZE) + 3;
+  const { startGx, startGy, visibleCols, visibleRows } = getVisibleGridRange(
+    offset,
+    { width: viewWidth, height: viewHeight },
+    { minX, minY }
+  );
 
   // viewBox内とその周辺のみ描画対象とする
   const allCoords: { x: number; y: number }[] = [];
@@ -161,7 +137,6 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
                 textAnchor="middle"
                 fontSize="10"
                 fill="#666666"
-                draggable={false}
               >
                 {gx},{gy}
               </text>
