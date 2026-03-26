@@ -2,9 +2,9 @@
 
 ## ステータス
 
-**未着手**
+**完了**
 
-- [ ] 失敗テスト3件を現在の実装仕様に合わせて修正
+- [x] 失敗テスト3件を現在の実装仕様に合わせて修正
 
 ## 概要
 
@@ -63,3 +63,10 @@
 
 - `src/tests/web/useSimulation.spec.tsx` のみ（テストの修正）
 - 実装コード (`src/web/hooks/useSimulation.ts`) への変更は不要
+
+## 実施結果
+
+- `src/tests/web/useSimulation.spec.tsx` の対象3テストを新仕様に合わせて更新
+- `npm test -- --runInBand`（実行コマンド: `npx jest --runInBand`）で全テスト成功
+	- Test Suites: 8 passed, 8 total
+	- Tests: 53 passed, 53 total

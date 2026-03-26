@@ -191,7 +191,7 @@ describe('useSimulation', () => {
     expect(result.current.currentTick).toBe(0);
   });
 
-  it('circuitInput が変更されると新しいシミュレータが生成される', () => {
+  it('circuitInput が変更されてもシミュレータは再生成されない', () => {
     const factory = new StubSimulatorFactory();
     const newInput: WasmCircuitInput = {
       wires: [
@@ -199,7 +199,7 @@ describe('useSimulation', () => {
         { src: [1, 0], dst: [2, 0], kind: 'negative' },
       ],
     };
-    const { rerender } = renderHook(
+    const { result, rerender } = renderHook(
       ({ input }) => useSimulation(input, factory),
       { initialProps: { input: sampleInput } }
     );
@@ -210,10 +210,10 @@ describe('useSimulation', () => {
       rerender({ input: newInput });
     });
 
-    expect(factory.createdSimulators).toHaveLength(2);
+    expect(factory.createdSimulators).toHaveLength(1);
   });
 
-  it('circuitInput が変更されると status が stopped にリセットされる', () => {
+  it('circuitInput が変更されても実行中の status は維持される', () => {
     const factory = new StubSimulatorFactory();
     const newInput: WasmCircuitInput = {
       wires: [
@@ -233,11 +233,10 @@ describe('useSimulation', () => {
       rerender({ input: newInput });
     });
 
-    expect(result.current.status).toBe('stopped');
-    expect(result.current.currentTick).toBe(0);
+    expect(result.current.status).toBe('running');
   });
 
-  it('circuitInput 変更後に reset() を呼ぶと新しい回路でシミュレータが生成される', () => {
+  it('circuitInput 変更後に reset() を呼ぶと最新の回路でシミュレータが生成される', () => {
     const factory = new StubSimulatorFactory();
     const newInput: WasmCircuitInput = {
       wires: [
@@ -245,7 +244,7 @@ describe('useSimulation', () => {
         { src: [1, 0], dst: [2, 0], kind: 'negative' },
       ],
     };
-    const { rerender } = renderHook(
+    const { result, rerender } = renderHook(
       ({ input }) => useSimulation(input, factory),
       { initialProps: { input: sampleInput } }
     );
@@ -254,10 +253,16 @@ describe('useSimulation', () => {
       rerender({ input: newInput });
     });
 
-    // circuitInput 変更で1つ生成 (計2つ)
+    // circuitInput 変更だけではシミュレータは再生成されない
+    expect(factory.createdSimulators).toHaveLength(1);
+
+    act(() => {
+      result.current.reset();
+    });
+
+    // reset() で最新の回路を用いたシミュレータが生成される
     expect(factory.createdSimulators).toHaveLength(2);
-    // factory.create に渡された入力が新しい回路であることを確認
-    expect(factory.createdSimulators[1]).toBeDefined();
+    expect(factory.createdInputs[1]).toEqual(newInput);
   });
 
   it('start() を呼ぶと最新の circuitInput でシミュレータが生成される', () => {
