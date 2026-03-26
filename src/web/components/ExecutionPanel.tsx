@@ -29,20 +29,20 @@ export function ExecutionPanel({
           onClick={onStart}
           disabled={isRunning}
         >
-          開始
+          play
         </button>
         <button
           className="execution-panel__btn execution-panel__btn--pause"
           onClick={onPause}
           disabled={!isRunning}
         >
-          一時停止
+          pause
         </button>
         <button
           className="execution-panel__btn execution-panel__btn--reset"
           onClick={onReset}
         >
-          リセット
+          reset
         </button>
       </div>
     </div>

@@ -67,7 +67,6 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
 
   // 座標ラベル表示制御の閾値
   const showLabels = cellSize > 24;
-  const arrowOffset = cellSize / 2 + 4;
 
   return (
     <div
@@ -86,25 +85,25 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
         <defs>
           <marker
             id="arrow-positive"
-            markerWidth="8"
-            markerHeight="6"
+            markerWidth="16"
+            markerHeight="12"
             refX="8"
-            refY="3"
+            refY="6"
             orient="auto"
             markerUnits="userSpaceOnUse"
           >
-            <polygon points="0 0, 8 3, 0 6" fill="#2196F3" />
+            <polygon points="0 0, 16 6, 0 12" fill="#2196F3" />
           </marker>
           <marker
             id="arrow-negative"
-            markerWidth="8"
-            markerHeight="6"
+            markerWidth="16"
+            markerHeight="12"
             refX="8"
-            refY="3"
+            refY="6"
             orient="auto"
             markerUnits="userSpaceOnUse"
           >
-            <polygon points="0 0, 8 3, 0 6" fill="#F44336" />
+            <polygon points="0 0, 16 6, 0 12" fill="#F44336" />
           </marker>
         </defs>
 
@@ -171,10 +170,10 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
           const uy = dy / len;
 
           // ワイヤはセル境界から始まり、矢頭の手前で終わる
-          const x1 = src.cx + ux * (cellSize / 2);
-          const y1 = src.cy + uy * (cellSize / 2);
-          const x2 = dst.cx - ux * arrowOffset;
-          const y2 = dst.cy - uy * arrowOffset;
+          const x1 = src.cx + ux * (cellSize / 4);
+          const y1 = src.cy + uy * (cellSize / 4);
+          const x2 = dst.cx - ux * (cellSize / 4);
+          const y2 = dst.cy - uy * (cellSize / 4);
 
           const color = wire.kind === 'positive' ? '#2196F3' : '#F44336';
           const markerId =
