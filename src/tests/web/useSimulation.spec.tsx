@@ -259,4 +259,47 @@ describe('useSimulation', () => {
     // factory.create に渡された入力が新しい回路であることを確認
     expect(factory.createdSimulators[1]).toBeDefined();
   });
+
+  it('start() を呼ぶと最新の circuitInput でシミュレータが生成される', () => {
+    const factory = new StubSimulatorFactory();
+    const newInput: WasmCircuitInput = {
+      wires: [
+        { src: [0, 0], dst: [1, 0], kind: 'positive' },
+        { src: [1, 0], dst: [2, 0], kind: 'negative' },
+      ],
+    };
+    const { result, rerender } = renderHook(
+      ({ input }) => useSimulation(input, factory),
+      { initialProps: { input: sampleInput } }
+    );
+
+    // 回路を更新（この時点ではシミュレータは再生成されない）
+    act(() => {
+      rerender({ input: newInput });
+    });
+
+    // start() で最新の回路でシミュレータが生成される
+    act(() => {
+      result.current.start();
+    });
+
+    expect(factory.createdSimulators).toHaveLength(2);
+    expect(factory.createdInputs[1]).toEqual(newInput);
+  });
+
+  it('pause() 後の start() ではシミュレータが再生成されない', () => {
+    const factory = new StubSimulatorFactory();
+    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+
+    act(() => { result.current.start(); });
+    act(() => { jest.advanceTimersByTime(200); });
+    act(() => { result.current.pause(); });
+
+    const countBeforeResume = factory.createdSimulators.length;
+
+    act(() => { result.current.start(); }); // resume
+
+    expect(factory.createdSimulators).toHaveLength(countBeforeResume);
+    expect(result.current.status).toBe('running');
+  });
 });

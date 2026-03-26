@@ -31,24 +31,17 @@ export function useSimulation(
   // 最新の値を useEffect 依存配列に含めずに参照するための ref
   const circuitInputRef = useRef(circuitInput);
   const factoryRef = useRef(simulatorFactory);
+  const statusRef = useRef<SimulationStatus>('stopped');
 
-  // mount 時および circuitInput 変更時にシミュレータを再生成する
-  // バグ修正: 以前は useEffect([], []) で初回マウント時にのみシミュレータを生成していたため、
-  // Wire 追加などで circuitInput が変わっても古いシミュレータが使われ続けていた。
-  // circuitInput を依存配列に含めることで回路変更時にシミュレータを再生成する。
+  // render ごとに最新の circuitInput を ref に同期する
+  circuitInputRef.current = circuitInput;
+
   useEffect(() => {
-    circuitInputRef.current = circuitInput;
-
-    if (intervalRef.current !== null) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-
-    const sim = factoryRef.current.create(circuitInput);
+    // mount 時のみシミュレータを初期生成する
+    const sim = factoryRef.current.create(circuitInputRef.current);
     simulatorRef.current = sim;
     setCellStates(toCellStateMap(sim.getState()));
     setCurrentTick(sim.currentTick);
-    setStatus('stopped');
 
     return () => {
       if (intervalRef.current !== null) {
@@ -57,10 +50,25 @@ export function useSimulation(
       }
       sim.free();
     };
-  }, [circuitInput]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = useCallback(() => {
-    if (simulatorRef.current === null) return;
+    if (intervalRef.current !== null) return; // 既に running
+
+    // stopped 状態からの開始時は最新の circuitInput でシミュレータを再生成する
+    // 修正: 以前は circuitInput 変更時に再生成していたが、start() 呼び出し時に生成するよう変更。
+    // pause からの再開（paused → running）の場合は既存のシミュレータを引き続き使用する。
+    if (statusRef.current === 'stopped') {
+      if (simulatorRef.current !== null) {
+        simulatorRef.current.free();
+      }
+      const sim = factoryRef.current.create(circuitInputRef.current);
+      simulatorRef.current = sim;
+      setCellStates(toCellStateMap(sim.getState()));
+      setCurrentTick(sim.currentTick);
+    }
+
+    statusRef.current = 'running';
     setStatus('running');
     intervalRef.current = setInterval(() => {
       if (simulatorRef.current === null) return;
@@ -75,6 +83,7 @@ export function useSimulation(
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
+    statusRef.current = 'paused';
     setStatus('paused');
   }, []);
 
@@ -93,6 +102,7 @@ export function useSimulation(
     simulatorRef.current = sim;
     setCurrentTick(sim.currentTick);
     setCellStates(toCellStateMap(sim.getState()));
+    statusRef.current = 'stopped';
     setStatus('stopped');
   }, []);
 
