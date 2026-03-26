@@ -2,14 +2,14 @@
 
 ## ステータス
 
-**未着手**
+**完了**
 
-- [ ] GridView 定数・座標変換の変更
-- [ ] GridView SVGビューポートのフルスクリーン化
-- [ ] GridView セル描画の変更（罫線スタイル）
-- [ ] GridView ワイヤ描画の調整
-- [ ] gridView.scss の変更
-- [ ] テストの更新
+- [x] GridView 定数・座標変換の変更
+- [x] GridView SVGビューポートのフルスクリーン化
+- [x] GridView セル描画の変更（罫線スタイル）
+- [x] GridView ワイヤ描画の調整
+- [x] gridView.scss の変更
+- [x] テストの更新
 
 ## 概要
 

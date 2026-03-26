@@ -3,9 +3,9 @@ import type { Circuit, CellStateMap } from '../types/circuit';
 import './styles/gridView.scss';
 
 const CELL_SIZE = 60;
-const CELL_GAP = 10;
-const PADDING = 20;
-const ARROW_OFFSET = CELL_SIZE / 2 + 6; // セル境界からの余白（矢頭用）
+const CELL_GAP = 0;
+const PADDING = 0;
+const ARROW_OFFSET = CELL_SIZE / 2 + 4; // セル境界からの余白（矢頭用）
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -39,10 +39,10 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
   const { bounds, cells, wires } = circuit;
   const { minX, maxX, minY, maxY } = bounds;
 
-  const svgWidth =
-    PADDING * 2 + (maxX - minX + 1) * (CELL_SIZE + CELL_GAP) - CELL_GAP;
-  const svgHeight =
-    PADDING * 2 + (maxY - minY + 1) * (CELL_SIZE + CELL_GAP) - CELL_GAP;
+  const cols = maxX - minX + 1;
+  const rows = maxY - minY + 1;
+  const viewBoxWidth = cols * CELL_SIZE;
+  const viewBoxHeight = rows * CELL_SIZE;
 
   const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
 
@@ -57,8 +57,10 @@ export function GridView({ circuit, cellStates }: GridViewProps): React.ReactNod
   return (
     <div className="grid-view">
       <svg
-        width={svgWidth}
-        height={svgHeight}
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
+        preserveAspectRatio="xMidYMid meet"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
