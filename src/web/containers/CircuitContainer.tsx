@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
-import { circuitAtom, circuitInputAtom } from '../stores/circuitAtom';
+import { cellSizeAtom, circuitAtom, circuitInputAtom } from '../stores/circuitAtom';
 import { editorModeAtom } from '../stores/editorAtom';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
 import { useSimulation } from '../hooks/useSimulation';
@@ -15,6 +15,7 @@ export function CircuitContainer(): React.ReactNode {
   const circuit = useAtomValue(circuitAtom);
   const [circuitInput, setCircuitInput] = useAtom(circuitInputAtom);
   const [mode, setMode] = useAtom(editorModeAtom);
+  const [cellSize, setCellSize] = useAtom(cellSizeAtom);
 
   const simulatorFactory = useMemo(() => new WasmSimulatorFactory(), []);
 
@@ -29,12 +30,13 @@ export function CircuitContainer(): React.ReactNode {
 
   return (
     <div className="circuit-container">
-      <Toolbar mode={mode} onModeChange={setMode} />
+      <Toolbar mode={mode} onModeChange={setMode} cellSize={cellSize} onCellSizeChange={setCellSize} />
       <GridView
         circuit={circuit}
         cellStates={cellStates}
         selectedCells={selectedCells}
         onCellClick={handleCellClick}
+        cellSize={cellSize}
       />
       <ExecutionPanel
         status={status}

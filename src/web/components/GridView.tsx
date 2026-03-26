@@ -4,8 +4,6 @@ import type { Circuit, CellStateMap, Pos } from '../types/circuit';
 import { useGridDrag } from '../hooks/useGridDrag';
 import { syncViewportWithBoundsAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import {
-  ARROW_OFFSET,
-  CELL_SIZE,
   cellCenter,
   getVisibleGridRange,
   gridToSvg,
@@ -17,10 +15,11 @@ export interface GridViewProps {
   cellStates: CellStateMap;
   selectedCells: Pos[];
   onCellClick: (pos: Pos, cellExists: boolean) => void;
+  cellSize: number;
 }
 
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
-export function GridView({ circuit, cellStates, selectedCells, onCellClick }: GridViewProps): React.ReactNode {
+export function GridView({ circuit, cellStates, selectedCells, onCellClick, cellSize }: GridViewProps): React.ReactNode {
   const { bounds, cells, wires } = circuit;
   const { minX, minY } = bounds;
 
@@ -54,7 +53,8 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
   const { startGx, startGy, visibleCols, visibleRows } = getVisibleGridRange(
     offset,
     { width: viewWidth, height: viewHeight },
-    { minX, minY }
+    { minX, minY },
+    cellSize
   );
 
   // viewBox内とその周辺のみ描画対象とする
@@ -64,6 +64,10 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
       allCoords.push({ x: gx, y: gy });
     }
   }
+
+  // 座標ラベル表示制御の閾値
+  const showLabels = cellSize > 24;
+  const arrowOffset = cellSize / 2 + 4;
 
   return (
     <div
@@ -111,16 +115,16 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
           const state = cellStates.get(key) ?? false;
           const isActive = exists && state;
           const isSelected = selectedSet.has(key);
-          const { x, y } = gridToSvg(gx, gy, minX, minY);
-          const { cx, cy } = cellCenter(gx, gy, minX, minY);
+          const { x, y } = gridToSvg(gx, gy, minX, minY, cellSize);
+          const { cx, cy } = cellCenter(gx, gy, minX, minY, cellSize);
 
           return (
             <g key={key}>
               <rect
                 x={x}
                 y={y}
-                width={CELL_SIZE}
-                height={CELL_SIZE}
+                width={cellSize}
+                height={cellSize}
                 fill={isActive ? '#FFFFFF' : '#CCCCCC'}
                 stroke={isSelected ? '#FFD700' : '#333333'}
                 strokeWidth={isSelected ? 3 : 1}
@@ -131,23 +135,25 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
                   onCellClick({ x: gx, y: gy }, true);
                 }}
               />
-              <text
-                x={cx}
-                y={cy + 4}
-                textAnchor="middle"
-                fontSize="10"
-                fill="#666666"
-              >
-                {gx},{gy}
-              </text>
+              {showLabels && (
+                <text
+                  x={cx}
+                  y={cy + 4}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fill="#666666"
+                >
+                  {gx},{gy}
+                </text>
+              )}
             </g>
           );
         })}
 
         {/* ワイヤ（矢印） */}
         {wires.map((wire, i) => {
-          const src = cellCenter(wire.src.x, wire.src.y, minX, minY);
-          const dst = cellCenter(wire.dst.x, wire.dst.y, minX, minY);
+          const src = cellCenter(wire.src.x, wire.src.y, minX, minY, cellSize);
+          const dst = cellCenter(wire.dst.x, wire.dst.y, minX, minY, cellSize);
 
           const dx = dst.cx - src.cx;
           const dy = dst.cy - src.cy;
@@ -158,10 +164,10 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick }: Gr
           const uy = dy / len;
 
           // ワイヤはセル境界から始まり、矢頭の手前で終わる
-          const x1 = src.cx + ux * (CELL_SIZE / 2);
-          const y1 = src.cy + uy * (CELL_SIZE / 2);
-          const x2 = dst.cx - ux * ARROW_OFFSET;
-          const y2 = dst.cy - uy * ARROW_OFFSET;
+          const x1 = src.cx + ux * (cellSize / 2);
+          const y1 = src.cy + uy * (cellSize / 2);
+          const x2 = dst.cx - ux * arrowOffset;
+          const y2 = dst.cy - uy * arrowOffset;
 
           const color = wire.kind === 'positive' ? '#2196F3' : '#F44336';
           const markerId =

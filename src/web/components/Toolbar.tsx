@@ -5,6 +5,8 @@ import './styles/toolbar.scss';
 export interface ToolbarProps {
   mode: EditorMode;
   onModeChange: (mode: EditorMode) => void;
+  cellSize: number;
+  onCellSizeChange: (size: number) => void;
 }
 
 const MODES: { value: EditorMode; label: string }[] = [
@@ -15,7 +17,14 @@ const MODES: { value: EditorMode; label: string }[] = [
 ];
 
 /** Toolbar — エディタモード選択UI */
-export function Toolbar({ mode, onModeChange }: ToolbarProps): React.ReactNode {
+export function Toolbar({ mode, onModeChange, cellSize, onCellSizeChange }: ToolbarProps): React.ReactNode {
+  const handleSizeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = parseInt(e.target.value, 10);
+    // 範囲外の値をクランプする
+    const clampedValue = Math.min(256, Math.max(16, value));
+    onCellSizeChange(clampedValue);
+  };
+
   return (
     <div className="toolbar">
       <span className="toolbar__label">Mode:</span>
@@ -30,6 +39,16 @@ export function Toolbar({ mode, onModeChange }: ToolbarProps): React.ReactNode {
           </button>
         ))}
       </div>
+      <span className="toolbar__label toolbar__label--size">Size:</span>
+      <input
+        type="number"
+        className="toolbar__size-input"
+        min="16"
+        max="256"
+        step="1"
+        value={cellSize}
+        onChange={handleSizeChange}
+      />
     </div>
   );
 }

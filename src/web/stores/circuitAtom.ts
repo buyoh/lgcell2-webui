@@ -13,3 +13,6 @@ export const circuitInputAtom = atom<WasmCircuitInput>(
 export const circuitAtom = atom<Circuit>((get) =>
   parseCircuit(get(circuitInputAtom))
 );
+
+/** セルサイズ（px）を管理するAtom。デフォルト60px */
+export const cellSizeAtom = atom<number>(60);

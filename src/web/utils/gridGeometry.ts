@@ -8,11 +8,12 @@ export function gridToSvg(
   gx: number,
   gy: number,
   minX: number,
-  minY: number
+  minY: number,
+  cellSize: number = CELL_SIZE
 ): { x: number; y: number } {
   return {
-    x: PADDING + (gx - minX) * (CELL_SIZE + CELL_GAP),
-    y: PADDING + (gy - minY) * (CELL_SIZE + CELL_GAP),
+    x: PADDING + (gx - minX) * (cellSize + CELL_GAP),
+    y: PADDING + (gy - minY) * (cellSize + CELL_GAP),
   };
 }
 
@@ -21,19 +22,21 @@ export function cellCenter(
   gx: number,
   gy: number,
   minX: number,
-  minY: number
+  minY: number,
+  cellSize: number = CELL_SIZE
 ): { cx: number; cy: number } {
-  const { x, y } = gridToSvg(gx, gy, minX, minY);
-  return { cx: x + CELL_SIZE / 2, cy: y + CELL_SIZE / 2 };
+  const { x, y } = gridToSvg(gx, gy, minX, minY, cellSize);
+  return { cx: x + cellSize / 2, cy: y + cellSize / 2 };
 }
 
 /** viewBox から可視セル範囲の開始座標と描画数を求める。 */
 export function getVisibleGridRange(
   offset: { x: number; y: number },
   viewportSize: { width: number; height: number },
-  boundsOrigin: { minX: number; minY: number }
+  boundsOrigin: { minX: number; minY: number },
+  cellSize: number = CELL_SIZE
 ): { startGx: number; startGy: number; visibleCols: number; visibleRows: number } {
-  const pitch = CELL_SIZE + CELL_GAP;
+  const pitch = cellSize + CELL_GAP;
 
   return {
     startGx: boundsOrigin.minX + Math.floor(offset.x / pitch) - 1,
