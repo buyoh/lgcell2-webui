@@ -32,6 +32,8 @@ export function useSimulation(
   const circuitInputRef = useRef(circuitInput);
   const factoryRef = useRef(simulatorFactory);
   const statusRef = useRef<SimulationStatus>('stopped');
+  // シミュレータ生成時に使用した circuitInput を保持し、変更検知に使用する
+  const lastCircuitInputRef = useRef(circuitInput);
 
   // render ごとに最新の circuitInput を ref に同期する
   circuitInputRef.current = circuitInput;
@@ -40,6 +42,7 @@ export function useSimulation(
     // mount 時のみシミュレータを初期生成する
     const sim = factoryRef.current.create(circuitInputRef.current);
     simulatorRef.current = sim;
+    lastCircuitInputRef.current = circuitInputRef.current;
     setCellStates(toCellStateMap(sim.getState()));
     setCurrentTick(sim.currentTick);
 
@@ -55,15 +58,18 @@ export function useSimulation(
   const start = useCallback(() => {
     if (intervalRef.current !== null) return; // 既に running
 
-    // stopped 状態からの開始時は最新の circuitInput でシミュレータを再生成する
-    // 修正: 以前は circuitInput 変更時に再生成していたが、start() 呼び出し時に生成するよう変更。
-    // pause からの再開（paused → running）の場合は既存のシミュレータを引き続き使用する。
-    if (statusRef.current === 'stopped') {
+    // stopped 状態、または paused 状態で回路が変更された場合にシミュレータを再生成する。
+    // バグ修正: paused 中に回路を変更して再開すると、古い回路のまま実行されていた。
+    // 原因: paused → running 遷移時にシミュレータを再生成していなかったため。
+    // 解決策: lastCircuitInputRef で生成時の circuitInput を追跡し、変更があれば再生成する。
+    const circuitChanged = circuitInputRef.current !== lastCircuitInputRef.current;
+    if (statusRef.current === 'stopped' || (statusRef.current === 'paused' && circuitChanged)) {
       if (simulatorRef.current !== null) {
         simulatorRef.current.free();
       }
       const sim = factoryRef.current.create(circuitInputRef.current);
       simulatorRef.current = sim;
+      lastCircuitInputRef.current = circuitInputRef.current;
       setCellStates(toCellStateMap(sim.getState()));
       setCurrentTick(sim.currentTick);
     }
@@ -100,6 +106,7 @@ export function useSimulation(
     // 新しいシミュレータを生成
     const sim = factoryRef.current.create(circuitInputRef.current);
     simulatorRef.current = sim;
+    lastCircuitInputRef.current = circuitInputRef.current;
     setCurrentTick(sim.currentTick);
     setCellStates(toCellStateMap(sim.getState()));
     statusRef.current = 'stopped';

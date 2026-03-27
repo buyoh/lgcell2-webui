@@ -307,4 +307,37 @@ describe('useSimulation', () => {
     expect(factory.createdSimulators).toHaveLength(countBeforeResume);
     expect(result.current.status).toBe('running');
   });
+
+  it('pause() 中に circuitInput が変更された場合、start() でシミュレータが再生成される', () => {
+    const factory = new StubSimulatorFactory();
+    const newInput: WasmCircuitInput = {
+      wires: [
+        { src: [0, 0], dst: [1, 0], kind: 'positive' },
+        { src: [1, 0], dst: [2, 0], kind: 'negative' },
+      ],
+    };
+    const { result, rerender } = renderHook(
+      ({ input }) => useSimulation(input, factory),
+      { initialProps: { input: sampleInput } }
+    );
+
+    // start → pause
+    act(() => { result.current.start(); });
+    act(() => { jest.advanceTimersByTime(200); });
+    act(() => { result.current.pause(); });
+
+    const countBeforePauseResume = factory.createdSimulators.length;
+
+    // pause 中に回路を変更
+    act(() => { rerender({ input: newInput }); });
+
+    // start() で最新の回路でシミュレータが再生成される
+    act(() => { result.current.start(); });
+
+    expect(factory.createdSimulators).toHaveLength(countBeforePauseResume + 1);
+    expect(factory.createdInputs[factory.createdInputs.length - 1]).toEqual(newInput);
+    expect(result.current.status).toBe('running');
+    // tick は 0 にリセットされる
+    expect(result.current.currentTick).toBe(0);
+  });
 });
