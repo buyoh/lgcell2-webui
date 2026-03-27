@@ -2,12 +2,12 @@
 
 ## ステータス
 
-**未着手**
+**完了**
 
-- [ ] `gridGeometry.ts` の座標変換関数から `minX`/`minY` を除去
-- [ ] `viewportAtom.ts` から bounds 補正ロジックを除去
-- [ ] `GridView.tsx` から bounds 同期処理を除去し、座標変換の呼び出しを更新
-- [ ] テストの更新（`gridGeometry.spec.ts`, `viewportAtom.spec.ts`, `GridView.spec.tsx`）
+- [x] `gridGeometry.ts` の座標変換関数から `minX`/`minY` を除去
+- [x] `viewportAtom.ts` から bounds 補正ロジックを除去
+- [x] `GridView.tsx` から bounds 同期処理を除去し、座標変換の呼び出しを更新
+- [x] テストの更新（`gridGeometry.spec.ts`, `viewportAtom.spec.ts`）
 
 ## 概要
 
