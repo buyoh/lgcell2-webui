@@ -2,12 +2,19 @@
 
 ## ステータス
 
-**未着手**
+**完了**
 
-- [ ] `useGridZoom` フックの作成
-- [ ] `viewportAtom` の `GRID_PITCH` 動的化
-- [ ] GridView への統合
-- [ ] テストの追加
+- [x] `useGridZoom` フックの作成
+- [x] `viewportAtom` の `GRID_PITCH` 動的化（前回コードレビューで実施済み）
+- [x] GridView への統合
+- [x] テストの追加
+
+## 実装結果
+
+- `src/web/hooks/useGridZoom.ts` を新設（カバレッジ 100%）
+- `src/tests/web/useGridZoom.spec.tsx` を新設（6テスト）
+- `src/web/components/GridView.tsx` に `useGridZoom(containerRef)` を追加
+- Tests: 71 passed (11 suites)
 
 ## 概要
 

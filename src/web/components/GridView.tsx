@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import type { Circuit, CellStateMap, Pos } from '../types/circuit';
 import { useGridDrag } from '../hooks/useGridDrag';
+import { useGridZoom } from '../hooks/useGridZoom';
 import { syncViewportWithBoundsAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import {
   cellCenter,
@@ -26,6 +27,7 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const { isDragging, handlers } = useGridDrag();
+  useGridZoom(containerRef);
   const offset = useAtomValue(viewportOffsetAtom);
   const syncViewportWithBounds = useSetAtom(syncViewportWithBoundsAtom);
 
