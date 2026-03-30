@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
-import type { EditorMode, Pos } from '../../web/types/circuit';
+import type { EditorMode } from '../../web/types/circuit';
 import { useCellSelection } from '../../web/hooks/useCellSelection';
 
 const baseCircuit: WasmCircuitInput = {

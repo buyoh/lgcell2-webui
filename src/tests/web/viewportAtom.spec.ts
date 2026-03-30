@@ -3,6 +3,7 @@ import {
   syncViewportWithBoundsAtom,
   viewportOffsetAtom,
 } from '../../web/stores/viewportAtom';
+import { cellSizeAtom } from '../../web/stores/circuitAtom';
 
 describe('viewportAtom', () => {
   it('初期値として viewport offset は 0,0 を持つ', () => {
@@ -27,5 +28,17 @@ describe('viewportAtom', () => {
     store.set(syncViewportWithBoundsAtom, { minX: -1, minY: 2 });
 
     expect(store.get(viewportOffsetAtom)).toEqual({ x: 180, y: -60 });
+  });
+
+  it('cellSize が 60 以外のとき bounds 補正量は cellSize に基づく', () => {
+    const store = createStore();
+
+    store.set(cellSizeAtom, 100);
+    store.set(syncViewportWithBoundsAtom, { minX: 0, minY: 0 });
+    store.set(viewportOffsetAtom, { x: 100, y: 0 });
+    // minX が 0 → -1 に変化: dx = (0 - (-1)) * 100 = 100
+    store.set(syncViewportWithBoundsAtom, { minX: -1, minY: 0 });
+
+    expect(store.get(viewportOffsetAtom)).toEqual({ x: 200, y: 0 });
   });
 });

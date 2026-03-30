@@ -80,7 +80,7 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
         height="100%"
         viewBox={`${offset.x} ${offset.y} ${viewWidth} ${viewHeight}`}
         xmlns="http://www.w3.org/2000/svg"
-        onClick={() => onCellClick({ x: 0, y: 0 }, false)}
+        onClick={() => onCellClick({ x: 0, y: 0 }, false)} // cellExists=false: セル外クリック、座標はダミー値
       >
         <defs>
           <marker

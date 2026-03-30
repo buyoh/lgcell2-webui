@@ -3,6 +3,54 @@
 レビュー対象: `src/` 以下のソースコード・テストコード
 レビュー日: 2026-03-31
 
+**ステータス: 完了** ✓（2026-03-31 全 11 件を修正）
+
+## 修正済み一覧
+
+| # | 重要度 | 内容 | 対応 |
+|---|---|---|---|
+| 1 | high | `viewportAtom` GRID_PITCH ハードコード | `cellSizeAtom` から動的取得に変更 |
+| 2 | high | `useCellSelection` setState 内の副作用 | updater 外でイベントハンドラ完結に修正 |
+| 3 | high | `GridView.spec` jest.fn mock 使用 | `StubResizeObserver` クラスに変更 |
+| 4 | medium | `mockCircuit` 型不整合（`kind: 'input'`） | 削除 |
+| 5 | medium | 単一責任原則違反（addWire/removeWire混在） | `circuitEditor.ts` に分離 |
+| 6 | medium | `selectedCellsAtom` 未使用 | `editorAtom.ts` から削除、テストも削除 |
+| 7 | medium | ESLint エラー残存 | 未使用 import 削除、`src/web/libs/` を ignores に追加 |
+| 8 | medium | テスト不足（circuitAtom） | `circuitAtom.spec.ts` を新規作成 |
+| 9 | low | `circuitContainer.scss` 配置 | 確認済み（既に正しい場所に存在） |
+| 10 | low | SVG onClick ダミー座標 | コメントで意図を明示 |
+| 11 | low | `ARROW_OFFSET` デッドコード | `gridGeometry.ts` から削除 |
+
+## テスト結果
+
+```
+Test Suites: 10 passed, 10 total
+Tests:       64 passed, 64 total
+```
+
+## 変更ファイル一覧
+
+### 新規作成
+- `src/web/services/circuitEditor.ts` — addWire / removeWire を分離
+- `src/tests/web/circuitAtom.spec.ts` — circuitAtom / cellSizeAtom のユニットテスト
+
+### 修正
+- `src/web/stores/viewportAtom.ts` — GRID_PITCH を cellSizeAtom から動的取得
+- `src/web/stores/editorAtom.ts` — selectedCellsAtom 削除
+- `src/web/hooks/useCellSelection.ts` — circuitEditor から import・setState 純粋化
+- `src/web/utils/gridGeometry.ts` — ARROW_OFFSET 削除
+- `src/web/components/GridView.tsx` — SVG background click にコメント追加
+- `src/web/hooks/useSimulation.ts` — eslint-disable コメント削除
+- `src/tests/web/GridView.spec.tsx` — StubResizeObserver・kind 削除・screen import 削除
+- `src/tests/web/editorAtom.spec.ts` — selectedCellsAtom テスト削除
+- `src/tests/web/useCellSelection.spec.ts` — 未使用 Pos import 削除
+- `src/tests/web/useSimulation.spec.tsx` — 未使用 React import 削除
+- `src/tests/web/viewportAtom.spec.ts` — 動的 cellSize テスト追加
+- `eslint.config.mjs` — src/web/libs/ を ignores に追加
+
+レビュー対象: `src/` 以下のソースコード・テストコード
+レビュー日: 2026-03-31
+
 ---
 
 ## 1. `viewportAtom.ts` — `GRID_PITCH` がハードコードされており cellSize 変更時にバグが発生する

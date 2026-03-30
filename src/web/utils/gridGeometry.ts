@@ -1,7 +1,6 @@
 export const CELL_SIZE = 60;
 export const CELL_GAP = 0;
 export const PADDING = 0;
-export const ARROW_OFFSET = CELL_SIZE / 2 + 4;
 
 /** グリッド座標をSVG座標に変換する。 */
 export function gridToSvg(

@@ -1,4 +1,3 @@
-import React from 'react';
 import { renderHook, act } from '@testing-library/react';
 import { useSimulation } from '../../web/hooks/useSimulation';
 import type {

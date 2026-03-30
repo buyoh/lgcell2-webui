@@ -1,5 +1,5 @@
 import { createStore } from 'jotai';
-import { editorModeAtom, selectedCellsAtom } from '../../web/stores/editorAtom';
+import { editorModeAtom } from '../../web/stores/editorAtom';
 
 describe('editorAtom', () => {
   describe('editorModeAtom', () => {
@@ -23,26 +23,5 @@ describe('editorAtom', () => {
       }
     });
   });
-
-  describe('selectedCellsAtom', () => {
-    it('初期値は空配列', () => {
-      const store = createStore();
-      expect(store.get(selectedCellsAtom)).toEqual([]);
-    });
-
-    it('set でセルを追加できる', () => {
-      const store = createStore();
-      store.set(selectedCellsAtom, [{ x: 1, y: 2 }]);
-      expect(store.get(selectedCellsAtom)).toEqual([{ x: 1, y: 2 }]);
-    });
-
-    it('set で複数セルを設定できる', () => {
-      const store = createStore();
-      store.set(selectedCellsAtom, [
-        { x: 0, y: 0 },
-        { x: 1, y: 1 },
-      ]);
-      expect(store.get(selectedCellsAtom)).toHaveLength(2);
-    });
-  });
 });
+

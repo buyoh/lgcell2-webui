@@ -1,4 +1,6 @@
 import { atom } from 'jotai';
+import { cellSizeAtom } from './circuitAtom';
+import { CELL_GAP } from '../utils/gridGeometry';
 
 export interface ViewportOffset {
   x: number;
@@ -9,8 +11,6 @@ interface GridBoundsOrigin {
   minX: number;
   minY: number;
 }
-
-const GRID_PITCH = 60;
 
 const previousBoundsOriginAtom = atom<GridBoundsOrigin | null>(null);
 
@@ -24,8 +24,11 @@ export const syncViewportWithBoundsAtom = atom(
     const previousBounds = get(previousBoundsOriginAtom);
 
     if (previousBounds) {
-      const dx = (previousBounds.minX - bounds.minX) * GRID_PITCH;
-      const dy = (previousBounds.minY - bounds.minY) * GRID_PITCH;
+      // バグ修正: GRID_PITCH のハードコードを廃止し、現在の cellSize から動的に計算する。
+      // cellSize が 60 以外の場合も正しい補正量になる。
+      const pitch = get(cellSizeAtom) + CELL_GAP;
+      const dx = (previousBounds.minX - bounds.minX) * pitch;
+      const dy = (previousBounds.minY - bounds.minY) * pitch;
 
       if (dx !== 0 || dy !== 0) {
         // バグ修正: bounds の原点が変わると SVG 上のセル位置もずれるため、

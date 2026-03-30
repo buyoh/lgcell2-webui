@@ -50,7 +50,7 @@ export function useSimulation(
       }
       sim.free();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // mount 時のみ実行
 
   const start = useCallback(() => {
     if (intervalRef.current !== null) return; // 既に running

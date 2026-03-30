@@ -7,7 +7,7 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['node_modules/', 'build/', 'dist/', 'coverage/', 'src/__mocks__/'],
+    ignores: ['node_modules/', 'build/', 'dist/', 'coverage/', 'src/__mocks__/', 'src/web/libs/'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

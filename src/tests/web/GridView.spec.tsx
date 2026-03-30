@@ -1,15 +1,16 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { GridView } from '../../web/components/GridView';
 import type { Circuit, CellStateMap } from '../../web/types/circuit';
 
-// ResizeObserver をモック化
-global.ResizeObserver = jest.fn().mockImplementation(() => ({
-  observe: jest.fn(),
-  unobserve: jest.fn(),
-  disconnect: jest.fn(),
-}));
+// ResizeObserver をスタブクラスで差し替える
+class StubResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+global.ResizeObserver = StubResizeObserver as unknown as typeof ResizeObserver;
 
 function createWrapper(store = createStore()): React.ComponentType<React.PropsWithChildren> {
   return function Wrapper({ children }: React.PropsWithChildren): React.ReactNode {
@@ -19,7 +20,7 @@ function createWrapper(store = createStore()): React.ComponentType<React.PropsWi
 
 const mockCircuit: Circuit = {
   bounds: { minX: 0, minY: 0, maxX: 1, maxY: 1 },
-  cells: [{ x: 0, y: 0, kind: 'input' }],
+  cells: [{ x: 0, y: 0 }],
   wires: [
     {
       src: { x: 0, y: 0 },
