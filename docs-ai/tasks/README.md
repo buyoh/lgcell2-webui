@@ -2,5 +2,4 @@
 
 ## 作業中のタスク一覧
 
-- [スクロールによるズーム機能](grid-zoom.md) — グリッド上のスクロールでセルサイズを変更（ズーム）
-- [viewport-refactoring 失敗テスト調査](failing-tests-viewport-refactoring.md) — 解決済み、failing-tests-use-simulation.md にて対応
+- [複数回路の編集・表示](multi-circuit/index.md) — タブ・画面分割による複数回路の管理とマルチ回路シミュレーション
