@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
 import type { EditorMode, Pos } from '../types/circuit';
-import { addWire, removeWire } from '../services/circuitEditor';
+import { addWire, removeWire } from '../services/circuitOperations';
 
 export interface UseCellSelectionResult {
   selectedCells: Pos[];

@@ -2,9 +2,9 @@
 
 ## ステータス
 
-**未着手**
+**Phase 1 完了**
 
-- [ ] Phase 1: CircuitOperations サービスモジュールの作成・統合
+- [x] Phase 1: CircuitOperations サービスモジュールの作成・統合
 - [ ] Phase 2: 矩形セル選択の実装
 - [ ] Phase 3: コンテキストメニュー・コピー・ペースト・削除の実装
 
