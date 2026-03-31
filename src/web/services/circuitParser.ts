@@ -1,9 +1,6 @@
 import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
 import type { Circuit, GridBounds, Pos, Wire } from '../types/circuit';
-
-function posKey(x: number, y: number): string {
-  return `${x},${y}`;
-}
+import { posKey } from '../utils/gridGeometry';
 
 /** WasmCircuitInput をパースし、描画用の Circuit に変換する */
 export function parseCircuit(input: WasmCircuitInput): Circuit {

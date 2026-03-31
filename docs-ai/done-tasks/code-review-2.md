@@ -2,6 +2,18 @@
 
 ソースコード、テストコード、設定ファイルのレビュー結果。
 
+## 進捗
+
+| # | 問題 | 重要度 | 状態 |
+|---|------|--------|------|
+| 1 | SplitView ドラッグ処理のイベントリスナー管理 | high | → `tasks/splitview-drag-listener.md` に分割 |
+| 2 | CircuitContainer の SRP 違反 | medium | → `tasks/circuit-container-srp.md` に分割 |
+| 3 | ペイン閉じ時のパネル孤立問題 | medium | → `tasks/pane-close-orphan.md` に分割 |
+| 4 | presubmit.sh のパッケージマネージャ不一致 | medium | → `tasks/presubmit-package-manager.md` に分割 |
+| 5 | posKey 関数の重複 | low | **完了** — `posKey` を `gridGeometry.ts` にエクスポート済 |
+| 6 | useGridZoom の useEffect 再実行 | low | → `tasks/usegridzoom-effect-rerun.md` に分割 |
+| 7 | CELL_SIZE レガシー定数 | low | **完了** — `DEFAULT_CELL_SIZE` にリネーム済 |
+
 ## 1. SplitView のドラッグ処理における非効率なイベントリスナー管理
 
 **重要度: high**

@@ -1,0 +1,32 @@
+# CircuitContainer の単一責任原則 (SRP) 違反
+
+**重要度: medium**
+**元タスク: code-review-2.md #2**
+
+## 問題点
+
+`CircuitContainer.tsx` が以下の責務を1ファイルに集約している：
+
+- タブ管理（追加・削除・選択）
+- レイアウトツリー管理（分割・閉じる・比率変更）
+- シミュレーション制御の接続
+- セル選択の接続
+- ペインごとの Atom 生成（`PaneContent` 内部コンポーネント）
+
+特に `PaneContent` は `useMemo` で複数の派生 Atom（`vpAtom`, `csAtom`, `syncBoundsAtom`）を生成しており、実質的にストア層のロジックがコンポーネント内に埋め込まれている。
+
+## 違反するルール / 設計原則
+
+- copilot-instructions.md「単一責任原則に従い、モジュール・構造体を分割する」
+- コンポーネント層とストア層の関心の分離
+
+## 解決策
+
+**案A**: `PaneContent` を独立したコンテナコンポーネント `PaneContainer.tsx` に分離し、ペインごとの Atom 生成ロジックも分離する。
+
+**案B**: タブ操作・レイアウト操作を専用のカスタムフック（`useTabManagement`, `useLayoutManagement`）に抽出する。
+
+## 影響範囲
+
+- `CircuitContainer.tsx` → 新規ファイル作成
+- 既存テストへの影響は小さい（内部リファクタリング）

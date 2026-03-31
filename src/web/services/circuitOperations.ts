@@ -1,5 +1,6 @@
 import type { WasmCircuitInput, WasmWireInput } from '../libs/lgcell2-core/lgcell2_core';
 import type { Pos, WireKind } from '../types/circuit';
+import { posKey } from '../utils/gridGeometry';
 
 /** コピー操作で保持するクリップボードデータ */
 export interface ClipboardData {
@@ -58,11 +59,6 @@ export function removeWire(
   if (filtered.length === circuitInput.wires.length) return null;
 
   return { ...circuitInput, wires: filtered };
-}
-
-/** セル座標を "x,y" 形式の文字列キーに変換する。 */
-function posKey(x: number, y: number): string {
-  return `${x},${y}`;
 }
 
 /** 選択セルの集合に基づき、両端点が選択セルであるワイヤを返す。 */

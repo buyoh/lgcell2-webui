@@ -1,6 +1,11 @@
-export const CELL_SIZE = 60;
+export const DEFAULT_CELL_SIZE = 60;
 export const CELL_GAP = 0;
 export const PADDING = 0;
+
+/** セル座標を "x,y" 形式の文字列キーに変換する。 */
+export function posKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
 
 /** グリッド座標をSVG座標に変換する。 */
 export function gridToSvg(
@@ -8,7 +13,7 @@ export function gridToSvg(
   gy: number,
   minX: number,
   minY: number,
-  cellSize: number = CELL_SIZE
+  cellSize: number = DEFAULT_CELL_SIZE
 ): { x: number; y: number } {
   return {
     x: PADDING + (gx - minX) * (cellSize + CELL_GAP),
@@ -22,7 +27,7 @@ export function cellCenter(
   gy: number,
   minX: number,
   minY: number,
-  cellSize: number = CELL_SIZE
+  cellSize: number = DEFAULT_CELL_SIZE
 ): { cx: number; cy: number } {
   const { x, y } = gridToSvg(gx, gy, minX, minY, cellSize);
   return { cx: x + cellSize / 2, cy: y + cellSize / 2 };
@@ -33,7 +38,7 @@ export function getVisibleGridRange(
   offset: { x: number; y: number },
   viewportSize: { width: number; height: number },
   boundsOrigin: { minX: number; minY: number },
-  cellSize: number = CELL_SIZE
+  cellSize: number = DEFAULT_CELL_SIZE
 ): { startGx: number; startGy: number; visibleCols: number; visibleRows: number } {
   const pitch = cellSize + CELL_GAP;
 
