@@ -1,0 +1,77 @@
+@use '../../styles/colors' as *;
+
+.tab-bar {
+  display: flex;
+  align-items: stretch;
+  background-color: $primary-dark;
+  overflow-x: auto;
+  min-height: 32px;
+
+  &::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: $primary-border;
+  }
+}
+
+.tab-bar__tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: none;
+  border-right: 1px solid $primary-dark;
+  background-color: $primary;
+  color: $text-light;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 0.8rem;
+
+  &:hover {
+    background-color: $primary-mid;
+  }
+
+  &--active {
+    background-color: $primary-mid;
+    border-bottom: 2px solid $color-positive;
+  }
+}
+
+.tab-bar__tab-title {
+  pointer-events: none;
+}
+
+.tab-bar__tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $color-negative;
+    color: $white;
+  }
+}
+
+.tab-bar__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border: none;
+  background-color: transparent;
+  color: $text-light;
+  cursor: pointer;
+  font-size: 1rem;
+
+  &:hover {
+    background-color: $primary-mid;
+  }
+}

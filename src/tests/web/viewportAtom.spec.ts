@@ -4,12 +4,28 @@ import {
   viewportOffsetAtom,
 } from '../../web/stores/viewportAtom';
 import { cellSizeAtom } from '../../web/stores/circuitAtom';
+import { panelsAtom, activePanelIdAtom } from '../../web/stores/panelAtom';
 
 describe('viewportAtom', () => {
   it('初期値として viewport offset は 0,0 を持つ', () => {
     const store = createStore();
 
     expect(store.get(viewportOffsetAtom)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('set で viewportOffset が更新される', () => {
+    const store = createStore();
+    store.set(viewportOffsetAtom, { x: 100, y: 200 });
+    expect(store.get(viewportOffsetAtom)).toEqual({ x: 100, y: 200 });
+  });
+
+  it('アクティブパネルの viewportOffset が更新される', () => {
+    const store = createStore();
+    store.set(viewportOffsetAtom, { x: 50, y: 75 });
+    const panels = store.get(panelsAtom);
+    const activeId = store.get(activePanelIdAtom);
+    const activePanel = panels.find(p => p.id === activeId)!;
+    expect(activePanel.viewportOffset).toEqual({ x: 50, y: 75 });
   });
 
   it('bounds 初回同期では offset を変更しない', () => {

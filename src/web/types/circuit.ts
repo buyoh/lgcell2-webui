@@ -37,3 +37,15 @@ export type CellStateMap = Map<string, boolean>;
 
 /** シミュレーションの実行状態 */
 export type SimulationStatus = 'stopped' | 'running' | 'paused';
+
+/** パネル識別子 */
+export type PanelId = string;
+
+/** パネルの全状態（回路データ + ビュー状態） */
+export interface PanelState {
+  id: PanelId;
+  title: string;
+  circuitInput: import('../libs/lgcell2-core/lgcell2_core').WasmCircuitInput;
+  viewportOffset: Pos;
+  cellSize: number;
+}

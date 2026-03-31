@@ -1,5 +1,6 @@
 import { createStore } from 'jotai';
 import { cellSizeAtom, circuitAtom, circuitInputAtom } from '../../web/stores/circuitAtom';
+import { panelsAtom, activePanelIdAtom } from '../../web/stores/panelAtom';
 import defaultCircuitJson from '../../web/resources/default-circuit.json';
 import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
 
@@ -17,6 +18,18 @@ describe('circuitAtom', () => {
       };
       store.set(circuitInputAtom, newInput);
       expect(store.get(circuitInputAtom)).toEqual(newInput);
+    });
+
+    it('アクティブパネルの circuitInput が更新される', () => {
+      const store = createStore();
+      const newInput: WasmCircuitInput = {
+        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      };
+      store.set(circuitInputAtom, newInput);
+      const panels = store.get(panelsAtom);
+      const activeId = store.get(activePanelIdAtom);
+      const activePanel = panels.find(p => p.id === activeId)!;
+      expect(activePanel.circuitInput).toEqual(newInput);
     });
   });
 
@@ -51,6 +64,15 @@ describe('circuitAtom', () => {
       const store = createStore();
       store.set(cellSizeAtom, 120);
       expect(store.get(cellSizeAtom)).toBe(120);
+    });
+
+    it('アクティブパネルの cellSize が更新される', () => {
+      const store = createStore();
+      store.set(cellSizeAtom, 120);
+      const panels = store.get(panelsAtom);
+      const activeId = store.get(activePanelIdAtom);
+      const activePanel = panels.find(p => p.id === activeId)!;
+      expect(activePanel.cellSize).toBe(120);
     });
 
     it('範囲内の各種サイズを設定できる', () => {

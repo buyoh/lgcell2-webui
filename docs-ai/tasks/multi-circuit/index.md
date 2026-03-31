@@ -2,13 +2,13 @@
 
 ## ステータス
 
-- [ ] Phase 1: タブによる複数回路の管理
-  - [ ] パネル状態管理の実装（panelAtom.ts, 型定義, jotai-optics 導入）
-  - [ ] circuitAtom / viewportAtom のパネル対応リファクタ（splitAtom 活用）
-  - [ ] TabBar コンポーネントの実装
-  - [ ] CircuitContainer のパネル対応
-  - [ ] マルチ回路シミュレーションの実装
-  - [ ] テストの作成・既存テストの修正
+- [x] Phase 1: タブによる複数回路の管理
+  - [x] パネル状態管理の実装（panelAtom.ts, 型定義）
+  - [x] circuitAtom / viewportAtom のパネル対応リファクタ（splitAtom 活用）
+  - [x] TabBar コンポーネントの実装
+  - [x] CircuitContainer のパネル対応
+  - [x] マルチ回路シミュレーションの実装
+  - [x] テストの作成・既存テストの修正
 - [ ] Phase 2: 画面分割
   - [ ] レイアウトツリーの状態管理（layoutAtom.ts）
   - [ ] SplitView / PaneHeader コンポーネントの実装

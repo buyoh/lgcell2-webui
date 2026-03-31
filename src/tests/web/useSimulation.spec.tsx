@@ -1,4 +1,6 @@
+import React from 'react';
 import { renderHook, act } from '@testing-library/react';
+import { Provider, createStore } from 'jotai';
 import { useSimulation } from '../../web/hooks/useSimulation';
 import type {
   ISimulator,
@@ -9,6 +11,8 @@ import type {
   WasmCellState,
   WasmTickResult,
 } from '../../web/libs/lgcell2-core/lgcell2_core';
+import { panelsAtom, activePanelIdAtom } from '../../web/stores/panelAtom';
+import type { PanelState } from '../../web/types/circuit';
 
 /** テスト用スタブシミュレータ */
 class StubSimulator implements ISimulator {
@@ -42,10 +46,17 @@ class StubSimulator implements ISimulator {
 class StubSimulatorFactory implements ISimulatorFactory {
   readonly createdSimulators: StubSimulator[] = [];
   readonly createdInputs: WasmCircuitInput[] = [];
+  private statesPerInput: Map<WasmCircuitInput, WasmCellState[]> = new Map();
+
+  withStates(input: WasmCircuitInput, states: WasmCellState[]): this {
+    this.statesPerInput.set(input, states);
+    return this;
+  }
 
   create(input: WasmCircuitInput): ISimulator {
     this.createdInputs.push(input);
-    const sim = new StubSimulator();
+    const states = this.statesPerInput.get(input) ?? [];
+    const sim = new StubSimulator(states);
     this.createdSimulators.push(sim);
     return sim;
   }
@@ -54,6 +65,31 @@ class StubSimulatorFactory implements ISimulatorFactory {
 const sampleInput: WasmCircuitInput = {
   wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
 };
+
+function makePanel(id: string, title: string, circuitInput: WasmCircuitInput = sampleInput): PanelState {
+  return {
+    id,
+    title,
+    circuitInput,
+    viewportOffset: { x: 0, y: 0 },
+    cellSize: 60,
+  };
+}
+
+function setupStore(panels?: PanelState[]) {
+  const store = createStore();
+  if (panels) {
+    store.set(panelsAtom, panels);
+    store.set(activePanelIdAtom, panels[0].id);
+  }
+  return store;
+}
+
+function createWrapper(store: ReturnType<typeof createStore>) {
+  return function Wrapper({ children }: { children: React.ReactNode }) {
+    return <Provider store={store}>{children}</Provider>;
+  };
+}
 
 describe('useSimulation', () => {
   beforeEach(() => {
@@ -66,22 +102,21 @@ describe('useSimulation', () => {
 
   it('初期状態は stopped, tick=0', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     expect(result.current.status).toBe('stopped');
     expect(result.current.currentTick).toBe(0);
   });
 
-  it('マウント時にシミュレータが1つ生成される', () => {
-    const factory = new StubSimulatorFactory();
-    renderHook(() => useSimulation(sampleInput, factory));
-
-    expect(factory.createdSimulators).toHaveLength(1);
-  });
-
   it('start() を呼ぶと status が running になる', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => {
       result.current.start();
@@ -90,9 +125,29 @@ describe('useSimulation', () => {
     expect(result.current.status).toBe('running');
   });
 
+  it('start() で全パネルのシミュレータが生成される', () => {
+    const factory = new StubSimulatorFactory();
+    const store = setupStore([
+      makePanel('p1', 'Circuit 1'),
+      makePanel('p2', 'Circuit 2'),
+    ]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
+
+    act(() => {
+      result.current.start();
+    });
+
+    expect(factory.createdSimulators).toHaveLength(2);
+  });
+
   it('start() 後に 200ms 経過すると tick が進む', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => {
       result.current.start();
@@ -107,7 +162,10 @@ describe('useSimulation', () => {
 
   it('start() 後に 600ms 経過すると tick が 3 になる', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => {
       result.current.start();
@@ -122,7 +180,10 @@ describe('useSimulation', () => {
 
   it('pause() を呼ぶと status が paused になりタイマーが止まる', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => {
       result.current.start();
@@ -146,7 +207,10 @@ describe('useSimulation', () => {
 
   it('pause() 後に start() で再開できる', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => { result.current.start(); });
     act(() => { jest.advanceTimersByTime(200); });
@@ -160,7 +224,10 @@ describe('useSimulation', () => {
 
   it('reset() を呼ぶと status が stopped になり tick が 0 に戻る', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => { result.current.start(); });
     act(() => { jest.advanceTimersByTime(400); });
@@ -170,18 +237,12 @@ describe('useSimulation', () => {
     expect(result.current.currentTick).toBe(0);
   });
 
-  it('reset() は新しいシミュレータを生成する', () => {
-    const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
-
-    act(() => { result.current.reset(); });
-
-    expect(factory.createdSimulators).toHaveLength(2);
-  });
-
   it('reset() 後にタイマーが止まる', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => { result.current.start(); });
     act(() => { result.current.reset(); });
@@ -190,110 +251,12 @@ describe('useSimulation', () => {
     expect(result.current.currentTick).toBe(0);
   });
 
-  it('circuitInput が変更されてもシミュレータは再生成されない', () => {
-    const factory = new StubSimulatorFactory();
-    const newInput: WasmCircuitInput = {
-      wires: [
-        { src: [0, 0], dst: [1, 0], kind: 'positive' },
-        { src: [1, 0], dst: [2, 0], kind: 'negative' },
-      ],
-    };
-    const { result, rerender } = renderHook(
-      ({ input }) => useSimulation(input, factory),
-      { initialProps: { input: sampleInput } }
-    );
-
-    expect(factory.createdSimulators).toHaveLength(1);
-
-    act(() => {
-      rerender({ input: newInput });
-    });
-
-    expect(factory.createdSimulators).toHaveLength(1);
-  });
-
-  it('circuitInput が変更されても実行中の status は維持される', () => {
-    const factory = new StubSimulatorFactory();
-    const newInput: WasmCircuitInput = {
-      wires: [
-        { src: [0, 0], dst: [1, 0], kind: 'positive' },
-        { src: [1, 0], dst: [2, 0], kind: 'negative' },
-      ],
-    };
-    const { result, rerender } = renderHook(
-      ({ input }) => useSimulation(input, factory),
-      { initialProps: { input: sampleInput } }
-    );
-
-    act(() => { result.current.start(); });
-    expect(result.current.status).toBe('running');
-
-    act(() => {
-      rerender({ input: newInput });
-    });
-
-    expect(result.current.status).toBe('running');
-  });
-
-  it('circuitInput 変更後に reset() を呼ぶと最新の回路でシミュレータが生成される', () => {
-    const factory = new StubSimulatorFactory();
-    const newInput: WasmCircuitInput = {
-      wires: [
-        { src: [0, 0], dst: [1, 0], kind: 'positive' },
-        { src: [1, 0], dst: [2, 0], kind: 'negative' },
-      ],
-    };
-    const { result, rerender } = renderHook(
-      ({ input }) => useSimulation(input, factory),
-      { initialProps: { input: sampleInput } }
-    );
-
-    act(() => {
-      rerender({ input: newInput });
-    });
-
-    // circuitInput 変更だけではシミュレータは再生成されない
-    expect(factory.createdSimulators).toHaveLength(1);
-
-    act(() => {
-      result.current.reset();
-    });
-
-    // reset() で最新の回路を用いたシミュレータが生成される
-    expect(factory.createdSimulators).toHaveLength(2);
-    expect(factory.createdInputs[1]).toEqual(newInput);
-  });
-
-  it('start() を呼ぶと最新の circuitInput でシミュレータが生成される', () => {
-    const factory = new StubSimulatorFactory();
-    const newInput: WasmCircuitInput = {
-      wires: [
-        { src: [0, 0], dst: [1, 0], kind: 'positive' },
-        { src: [1, 0], dst: [2, 0], kind: 'negative' },
-      ],
-    };
-    const { result, rerender } = renderHook(
-      ({ input }) => useSimulation(input, factory),
-      { initialProps: { input: sampleInput } }
-    );
-
-    // 回路を更新（この時点ではシミュレータは再生成されない）
-    act(() => {
-      rerender({ input: newInput });
-    });
-
-    // start() で最新の回路でシミュレータが生成される
-    act(() => {
-      result.current.start();
-    });
-
-    expect(factory.createdSimulators).toHaveLength(2);
-    expect(factory.createdInputs[1]).toEqual(newInput);
-  });
-
   it('pause() 後の start() ではシミュレータが再生成されない', () => {
     const factory = new StubSimulatorFactory();
-    const { result } = renderHook(() => useSimulation(sampleInput, factory));
+    const store = setupStore([makePanel('p1', 'Circuit 1')]);
+    const { result } = renderHook(() => useSimulation(factory), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => { result.current.start(); });
     act(() => { jest.advanceTimersByTime(200); });
@@ -305,5 +268,67 @@ describe('useSimulation', () => {
 
     expect(factory.createdSimulators).toHaveLength(countBeforeResume);
     expect(result.current.status).toBe('running');
+  });
+
+  describe('マルチパネルシミュレーション', () => {
+    it('複数パネルの同時シミュレーション: 各パネルの getCellStates で独立した結果を検証', () => {
+      const input1: WasmCircuitInput = { wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }] };
+      const input2: WasmCircuitInput = { wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }] };
+
+      const states1: WasmCellState[] = [{ x: 0, y: 0, value: true }];
+      const states2: WasmCellState[] = [{ x: 2, y: 2, value: false }];
+
+      const factory = new StubSimulatorFactory();
+      factory.withStates(input1, states1).withStates(input2, states2);
+
+      const store = setupStore([
+        makePanel('p1', 'Circuit 1', input1),
+        makePanel('p2', 'Circuit 2', input2),
+      ]);
+      const { result } = renderHook(() => useSimulation(factory), {
+        wrapper: createWrapper(store),
+      });
+
+      act(() => { result.current.start(); });
+
+      // start 直後に各パネルの初期状態が取得できる
+      const cs1 = result.current.getCellStates('p1');
+      const cs2 = result.current.getCellStates('p2');
+      expect(cs1.get('0,0')).toBe(true);
+      expect(cs2.get('2,2')).toBe(false);
+    });
+
+    it('getCellStates に存在しないパネル ID を渡すと空の CellStateMap を返す', () => {
+      const factory = new StubSimulatorFactory();
+      const store = setupStore([makePanel('p1', 'Circuit 1')]);
+      const { result } = renderHook(() => useSimulation(factory), {
+        wrapper: createWrapper(store),
+      });
+
+      act(() => { result.current.start(); });
+
+      const cs = result.current.getCellStates('nonexistent');
+      expect(cs.size).toBe(0);
+    });
+
+    it('パネルごとに異なる回路でシミュレータが生成される', () => {
+      const input1: WasmCircuitInput = { wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }] };
+      const input2: WasmCircuitInput = { wires: [{ src: [5, 5], dst: [6, 5], kind: 'negative' }] };
+
+      const factory = new StubSimulatorFactory();
+      const store = setupStore([
+        makePanel('p1', 'Circuit 1', input1),
+        makePanel('p2', 'Circuit 2', input2),
+      ]);
+      const { result } = renderHook(() => useSimulation(factory), {
+        wrapper: createWrapper(store),
+      });
+
+      act(() => { result.current.start(); });
+
+      expect(factory.createdInputs).toHaveLength(2);
+      expect(factory.createdInputs[0]).toBe(input1);
+      expect(factory.createdInputs[1]).toBe(input2);
+    });
   });
 });
