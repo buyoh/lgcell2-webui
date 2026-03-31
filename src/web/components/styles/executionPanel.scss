@@ -1,15 +1,17 @@
+@use '../../styles/colors' as *;
+
 .execution-panel {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 10px 16px;
-  background-color: #ecf0f1;
-  border-top: 1px solid #bdc3c7;
+  background-color: $surface-panel;
+  border-top: 1px solid $surface-panel-border;
 
   &__tick {
     font-size: 0.9rem;
     font-weight: 600;
-    color: #2c3e50;
+    color: $primary;
     min-width: 80px;
   }
 
@@ -26,7 +28,7 @@
     border-radius: 6px;
     cursor: pointer;
     transition: opacity 0.15s, transform 0.1s;
-    color: #fff;
+    color: $white;
 
     &:hover:not(:disabled) {
       opacity: 0.85;
@@ -39,15 +41,15 @@
     }
 
     &--start {
-      background-color: #27ae60;
+      background-color: $color-success;
     }
 
     &--pause {
-      background-color: #f39c12;
+      background-color: $color-warning;
     }
 
     &--reset {
-      background-color: #e74c3c;
+      background-color: $color-negative;
     }
   }
 }

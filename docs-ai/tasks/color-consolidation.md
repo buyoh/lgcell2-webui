@@ -2,11 +2,11 @@
 
 ## ステータス
 
-- [ ] `_colors.scss` の作成（SCSS 変数定義）
-- [ ] `colors.ts` の作成（TSX 用定数）
-- [ ] 各 SCSS ファイルのハードコード色を変数に置換
-- [ ] GridView.tsx のインライン色を定数に置換
-- [ ] テストの確認・修正
+- [x] `_colors.scss` の作成（SCSS 変数定義）
+- [x] `colors.ts` の作成（TSX 用定数）
+- [x] 各 SCSS ファイルのハードコード色を変数に置換
+- [x] GridView.tsx のインライン色を定数に置換
+- [x] テストの確認・修正（71 tests passed）
 
 ## 概要
 

@@ -1,0 +1,35 @@
+// 色定義（正規の色定義ファイル）
+// TypeScript から参照する場合は colors.ts を使用すること。値を変更する場合は両方を同期すること。
+
+// === ブランド / プライマリ ===
+$primary:              #2c3e50; // ヘッダー・ツールバー背景
+$primary-dark:         #1a252f; // ツールバー下線
+$primary-mid:          #34495e; // 入力フィールド背景
+$primary-border:       #5a6d7e; // 入力フィールドボーダー
+
+// === サーフェス / 背景 ===
+$surface-body:         #f5f5f5; // ページ背景
+$surface-grid:         #f0f0f0; // グリッドキャンバス背景
+$surface-panel:        #ecf0f1; // パネル背景
+$surface-panel-border: #bdc3c7; // パネルボーダー
+
+// === セマンティックカラー ===
+$color-positive:       #2196f3; // 正（青）：ポジティブワイヤ、ポジティブボタン
+$color-negative:       #e74c3c; // 負（赤）：ネガティブワイヤ、リセット、ネガティブボタン
+$color-warning:        #f39c12; // 警告（オレンジ）：一時停止、削除
+$color-success:        #27ae60; // 成功（緑）：スタート
+$color-neutral:        #607d8b; // 中立（ブルーグレー）：ビューモード
+
+// === テキスト ===
+$text-primary:         #333333; // 本文・セル枠線
+$text-secondary:       #666666; // 座標ラベル
+$text-light:           #ecf0f1; // 暗い背景上のテキスト（= $surface-panel）
+$white:                #ffffff; // 白テキスト・アクティブセル
+
+// === 回路固有 ===
+$cell-inactive:        #cccccc; // 非アクティブセル
+$cell-selected:        #ffd700; // 選択ハイライト（金）
+
+// === 透過 ===
+$btn-active-border:    rgba(255, 255, 255, 0.6);
+$focus-shadow:         rgba($color-positive, 0.2);

@@ -10,6 +10,7 @@ import {
   gridToSvg,
 } from '../utils/gridGeometry';
 import './styles/gridView.scss';
+import { COLOR } from '../styles/colors';
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -94,7 +95,7 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
             orient="auto"
             markerUnits="userSpaceOnUse"
           >
-            <polygon points="0 0, 16 6, 0 12" fill="#2196F3" />
+            <polygon points="0 0, 16 6, 0 12" fill={COLOR.positive} />
           </marker>
           <marker
             id="arrow-negative"
@@ -105,7 +106,7 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
             orient="auto"
             markerUnits="userSpaceOnUse"
           >
-            <polygon points="0 0, 16 6, 0 12" fill="#F44336" />
+            <polygon points="0 0, 16 6, 0 12" fill={COLOR.negative} />
           </marker>
         </defs>
 
@@ -126,8 +127,8 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
                 y={y}
                 width={cellSize}
                 height={cellSize}
-                fill={isActive ? '#FFFFFF' : '#CCCCCC'}
-                stroke={isSelected ? '#FFD700' : '#333333'}
+                fill={isActive ? COLOR.cellActive : COLOR.cellInactive}
+                stroke={isSelected ? COLOR.cellSelected : COLOR.cellStroke}
                 strokeWidth={isSelected ? 3 : 1}
               />
               {showLabels && (
@@ -136,7 +137,7 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
                   y={cy + 4}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#666666"
+                  fill={COLOR.coordLabel}
                 >
                   {gx},{gy}
                 </text>
@@ -177,7 +178,7 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
           const x2 = dst.cx - ux * (cellSize / 4);
           const y2 = dst.cy - uy * (cellSize / 4);
 
-          const color = wire.kind === 'positive' ? '#2196F3' : '#F44336';
+          const color = wire.kind === 'positive' ? COLOR.positive : COLOR.negative;
           const markerId =
             wire.kind === 'positive' ? 'arrow-positive' : 'arrow-negative';
 
