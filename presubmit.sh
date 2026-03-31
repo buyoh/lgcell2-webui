@@ -2,5 +2,5 @@
 
 set -eu
 
-yarn lint-fix
-yarn test
+npm run lint-fix
+npm test
