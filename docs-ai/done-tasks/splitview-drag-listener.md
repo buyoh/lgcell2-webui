@@ -34,3 +34,9 @@ const localRatioRef = useRef(ratio);
 
 - `SplitView.tsx` のみ
 - テスト `SplitView.spec.tsx` にドラッグ操作のテストを追加すべき
+
+## 進捗
+
+- [x] `SplitView.tsx`: `localRatioRef` を追加し、`useEffect` の依存配列から `localRatio` を除外
+- [x] `SplitView.spec.tsx`: ドラッグ操作のテスト4件を追加（draggingクラス付与、onRatioChange呼び出し、リスナー再登録なし確認、クランプ確認）
+- [x] 全テスト通過（157/157）

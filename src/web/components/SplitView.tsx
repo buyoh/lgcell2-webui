@@ -61,9 +61,15 @@ function SplitContainer({
   const containerRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const [localRatio, setLocalRatio] = useState(ratio);
+  // BUG FIX: localRatio を useRef でも保持する。
+  // 原因: useEffect の依存配列に localRatio が含まれていたため、
+  //   mousemove のたびにイベントリスナーの付け外しが発生していた。
+  // 解決: ref で最新値を保持し、useEffect の依存配列から localRatio を除外する。
+  const localRatioRef = useRef(ratio);
 
   useEffect(() => {
     setLocalRatio(ratio);
+    localRatioRef.current = ratio;
   }, [ratio]);
 
   // ドラッグで first 側のペインの panelId を探す（ratio更新に使用）
@@ -88,13 +94,14 @@ function SplitContainer({
         newRatio = (e.clientY - rect.top) / rect.height;
       }
       newRatio = Math.max(0.1, Math.min(0.9, newRatio));
+      localRatioRef.current = newRatio;
       setLocalRatio(newRatio);
     };
 
     const handleMouseUp = () => {
       setDragging(false);
       if (onRatioChange && firstPanelId) {
-        onRatioChange(firstPanelId, localRatio);
+        onRatioChange(firstPanelId, localRatioRef.current);
       }
     };
 
@@ -104,7 +111,7 @@ function SplitContainer({
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [dragging, isHorizontal, onRatioChange, firstPanelId, localRatio]);
+  }, [dragging, isHorizontal, onRatioChange, firstPanelId]);
 
   const firstStyle = isHorizontal
     ? { width: `${localRatio * 100}%`, height: '100%' }
