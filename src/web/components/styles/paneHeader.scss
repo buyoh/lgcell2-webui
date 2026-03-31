@@ -1,0 +1,56 @@
+@use '../../styles/colors' as *;
+
+.pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px;
+  background-color: $surface-panel;
+  border-bottom: 1px solid $surface-panel-border;
+  min-height: 24px;
+  font-size: 0.75rem;
+  user-select: none;
+
+  &--active {
+    background-color: $primary;
+    color: $text-light;
+    border-bottom-color: $color-positive;
+  }
+}
+
+.pane-header__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.pane-header__actions {
+  display: flex;
+  gap: 2px;
+  margin-left: 8px;
+}
+
+.pane-header__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.75rem;
+  line-height: 1;
+
+  &:hover {
+    background-color: rgba(0, 0, 0, 0.15);
+  }
+
+  &--close:hover {
+    background-color: $color-negative;
+    color: $white;
+  }
+}

@@ -2,6 +2,7 @@ import { useAtom } from 'jotai';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { viewportOffsetAtom } from '../stores/viewportAtom';
+import { usePaneAtoms } from './PaneAtomsContext';
 
 interface DragState {
   startX: number;
@@ -19,7 +20,9 @@ export interface UseGridDragResult {
 
 /** useGridDrag - グリッドのマウスドラッグによるパン操作を管理する。 */
 export function useGridDrag(): UseGridDragResult {
-  const [offset, setOffset] = useAtom(viewportOffsetAtom);
+  const paneAtoms = usePaneAtoms();
+  const offsetAtom = paneAtoms?.viewportOffsetAtom ?? viewportOffsetAtom;
+  const [offset, setOffset] = useAtom(offsetAtom);
   const [isDragging, setIsDragging] = useState(false);
   const dragStateRef = useRef<DragState | null>(null);
 

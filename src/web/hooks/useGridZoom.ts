@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import type React from 'react';
 import { cellSizeAtom } from '../stores/circuitAtom';
 import { viewportOffsetAtom } from '../stores/viewportAtom';
+import { usePaneAtoms } from './PaneAtomsContext';
 
 const ZOOM_FACTOR = 1.1;
 const MIN_CELL_SIZE = 16;
@@ -15,8 +16,11 @@ const MAX_CELL_SIZE = 256;
 export function useGridZoom(
   containerRef: React.RefObject<HTMLElement | null>,
 ): void {
-  const [cellSize, setCellSize] = useAtom(cellSizeAtom);
-  const [offset, setOffset] = useAtom(viewportOffsetAtom);
+  const paneAtoms = usePaneAtoms();
+  const csAtom = paneAtoms?.cellSizeAtom ?? cellSizeAtom;
+  const vpAtom = paneAtoms?.viewportOffsetAtom ?? viewportOffsetAtom;
+  const [cellSize, setCellSize] = useAtom(csAtom);
+  const [offset, setOffset] = useAtom(vpAtom);
 
   useEffect(() => {
     const el = containerRef.current;

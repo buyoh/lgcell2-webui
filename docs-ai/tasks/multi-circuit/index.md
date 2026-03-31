@@ -9,10 +9,10 @@
   - [x] CircuitContainer のパネル対応
   - [x] マルチ回路シミュレーションの実装
   - [x] テストの作成・既存テストの修正
-- [ ] Phase 2: 画面分割
-  - [ ] レイアウトツリーの状態管理（layoutAtom.ts）
-  - [ ] SplitView / PaneHeader コンポーネントの実装
-  - [ ] テストの作成
+- [x] Phase 2: 画面分割
+  - [x] レイアウトツリーの状態管理（layoutAtom.ts）
+  - [x] SplitView / PaneHeader コンポーネントの実装
+  - [x] テストの作成
 
 ## 概要
 

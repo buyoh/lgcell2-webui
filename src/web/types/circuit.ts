@@ -49,3 +49,24 @@ export interface PanelState {
   viewportOffset: Pos;
   cellSize: number;
 }
+
+/** 画面分割の方向 */
+export type SplitDirection = 'horizontal' | 'vertical';
+
+/** 分割ノード */
+export interface SplitNode {
+  type: 'split';
+  direction: SplitDirection;
+  ratio: number;
+  first: LayoutNode;
+  second: LayoutNode;
+}
+
+/** ペインノード（末端） */
+export interface PaneNode {
+  type: 'pane';
+  panelId: PanelId;
+}
+
+/** レイアウトツリーのノード */
+export type LayoutNode = SplitNode | PaneNode;

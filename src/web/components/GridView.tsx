@@ -4,6 +4,7 @@ import type { Circuit, CellStateMap, Pos } from '../types/circuit';
 import { useGridDrag } from '../hooks/useGridDrag';
 import { useGridZoom } from '../hooks/useGridZoom';
 import { syncViewportWithBoundsAtom, viewportOffsetAtom } from '../stores/viewportAtom';
+import { usePaneAtoms } from '../hooks/PaneAtomsContext';
 import {
   cellCenter,
   getVisibleGridRange,
@@ -25,12 +26,15 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
   const { bounds, cells, wires } = circuit;
   const { minX, minY } = bounds;
 
+  const paneAtoms = usePaneAtoms();
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const { isDragging, handlers } = useGridDrag();
   useGridZoom(containerRef);
-  const offset = useAtomValue(viewportOffsetAtom);
-  const syncViewportWithBounds = useSetAtom(syncViewportWithBoundsAtom);
+  const offsetAtom = paneAtoms?.viewportOffsetAtom ?? viewportOffsetAtom;
+  const syncAtom = paneAtoms?.syncBoundsAtom ?? syncViewportWithBoundsAtom;
+  const offset = useAtomValue(offsetAtom);
+  const syncViewportWithBounds = useSetAtom(syncAtom);
 
   useEffect(() => {
     syncViewportWithBounds({ minX, minY });

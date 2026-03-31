@@ -4,4 +4,10 @@
   flex-direction: column;
   height: 100%;
   width: 100%;
+
+  &__split-area {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
 }
