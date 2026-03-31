@@ -3,8 +3,8 @@
 ## ステータス
 
 - [ ] Phase 1: タブによる複数回路の管理
-  - [ ] パネル状態管理の実装（panelAtom.ts, 型定義）
-  - [ ] circuitAtom / viewportAtom のパネル対応リファクタ
+  - [ ] パネル状態管理の実装（panelAtom.ts, 型定義, jotai-optics 導入）
+  - [ ] circuitAtom / viewportAtom のパネル対応リファクタ（splitAtom 活用）
   - [ ] TabBar コンポーネントの実装
   - [ ] CircuitContainer のパネル対応
   - [ ] マルチ回路シミュレーションの実装
@@ -39,7 +39,7 @@
 
 | ドキュメント | 内容 |
 | --- | --- |
-| [state-management.md](state-management.md) | パネル Atom 設計・ビュー状態の分離・Atom インターフェースの維持方針 |
+| [state-management.md](state-management.md) | PanelState 統合構造体・splitAtom / focusAtom によるAtom分割・既存インターフェースの維持方針 |
 | [components.md](components.md) | TabBar / ページレイアウト / SplitView（Phase 2） |
 | [simulation.md](simulation.md) | マルチ回路シミュレーションの設計 |
 
@@ -58,9 +58,9 @@ src/web/
 ├── types/
 │   └── circuit.ts              (修正) PanelId, PanelData 型の追加
 ├── stores/
-│   ├── panelAtom.ts            (新規) パネル管理 Atom・パネル操作関数
+│   ├── panelAtom.ts            (新規) パネル管理 Atom（splitAtom）・パネル操作関数
 │   ├── circuitAtom.ts          (修正) アクティブパネルへの委譲
-│   └── viewportAtom.ts         (修正) パネルごとのビュー状態管理
+│   └── viewportAtom.ts         (修正) activePanelAtom 経由のビュー状態アクセス
 ├── components/
 │   ├── TabBar.tsx              (新規) タブ UI
 │   ├── GridView.tsx            (変更なし)
@@ -109,8 +109,9 @@ src/web/components/styles/
 ## 制約・注意事項
 
 - `editorModeAtom` はグローバル（全パネル共有）のまま維持
-- パネル追加時、デフォルトの空回路で初期化
+- パネル追加時、デフォルトの空回路で初期化（viewportOffset / cellSize もデフォルト値を含む `PanelState` で生成）
 - パネル削除時、最後の1つは削除不可
 - シミュレーション実行中にパネルを追加・削除した場合、シミュレーションをリセットする（ティック不整合を防ぐため）
 - lgcell2-core の WASM シミュレータは回路ごとに独立したインスタンスを使用
+- `jotai-optics` / `optics-ts` を追加パッケージとして導入
 - Phase 2 の画面分割は Phase 1 完了後に着手し、Phase 1 の設計を壊さないように拡張する

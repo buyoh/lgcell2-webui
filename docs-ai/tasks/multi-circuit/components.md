@@ -16,7 +16,7 @@
 
 ```typescript
 interface TabBarProps {
-  panels: PanelData[];
+  panels: PanelState[];
   activePanelId: PanelId;
   onTabSelect: (id: PanelId) => void;
   onTabAdd: () => void;

@@ -67,7 +67,7 @@ const start = useCallback(() => {
     return;
   }
 
-  // 全パネルの回路データを取得
+  // 全パネルの状態を取得
   const panels = store.get(panelsAtom);
 
   // 各パネルごとにシミュレータを生成
