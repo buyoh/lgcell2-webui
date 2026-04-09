@@ -9,13 +9,13 @@
   - [x] `circuitInputAtom` を `projectAtom` + `activeCircuitRefAtom` からの派生に書き換え
   - [x] サブ回路 CRUD 操作関数の実装
   - [x] テストの作成・既存テストの修正
-- [ ] Phase 2: UI コンポーネントの変更
-  - [ ] 画面分割機能の削除（SplitView, PaneHeader, layoutAtom）
-  - [ ] CircuitListSidebar コンポーネントの新規実装
-  - [ ] CreateSubCircuitDialog コンポーネントの新規実装
-  - [ ] TabBar の変更（サブ回路対応・`circuitRef.main` による Main 視覚的区別・全タブ閉じる可）
-  - [ ] CircuitContainer のレイアウト変更（左サイドバー追加）
-  - [ ] テストの作成・既存テストの修正
+- [x] Phase 2: UI コンポーネントの変更
+  - [x] 画面分割機能の削除（SplitView, PaneHeader, layoutAtom）
+  - [x] CircuitListSidebar コンポーネントの新規実装
+  - [x] CreateSubCircuitDialog コンポーネントの新規実装
+  - [x] TabBar の変更（サブ回路対応・`circuitRef.main` による Main 視覚的区別・全タブ閉じる可）
+  - [x] CircuitContainer のレイアウト変更（左サイドバー追加）
+  - [x] テストの作成・既存テストの修正
 - [ ] Phase 3: 回路管理ロジックの統合
   - [ ] Main 回路の保護（サイドバーからの削除不可）
   - [ ] タブの開閉とサイドバーからの再オープン（タブ 0 個許容）

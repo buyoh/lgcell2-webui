@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { atom, useAtom, useAtomValue } from 'jotai';
-import { cellSizeAtom, circuitAtom, circuitInputAtom } from '../stores/circuitAtom';
+import { cellSizeAtom, circuitAtom, circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
 import { editorModeAtom } from '../stores/editorAtom';
 import {
   activePanelIdAtom,
@@ -9,15 +9,7 @@ import {
   panelAtomsAtom,
   panelsAtom,
 } from '../stores/panelAtom';
-import {
-  layoutAtom,
-  splitPane,
-  closePane,
-  updateRatio,
-  isSinglePane,
-  removePanelFromLayout,
-} from '../stores/layoutAtom';
-import { projectAtom } from '../stores/projectAtom';
+import { projectAtom, circuitRefsAtom, addSubCircuit, removeSubCircuit, validateSubCircuitName } from '../stores/projectAtom';
 import { CELL_GAP } from '../utils/gridGeometry';
 import { parseCircuit } from '../services/circuitParser';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
@@ -29,10 +21,10 @@ import { GridView } from '../components/GridView';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
 import { TabBar } from '../components/TabBar';
-import { SplitView } from '../components/SplitView';
-import { PaneHeader } from '../components/PaneHeader';
-import type { PanelId, Pos } from '../types/circuit';
-import { circuitRefDisplayName } from '../types/circuit';
+import { CircuitListSidebar } from '../components/CircuitListSidebar';
+import { CreateSubCircuitDialog } from '../components/CreateSubCircuitDialog';
+import type { PanelId, Pos, CircuitRef, SubCircuitRef } from '../types/circuit';
+import { circuitRefEquals } from '../types/circuit';
 import './styles/circuitContainer.scss';
 
 /** CircuitContainer — 回路エディタのメインコンテナ */
@@ -43,7 +35,11 @@ export function CircuitContainer(): React.ReactNode {
 
   const [panels, setPanels] = useAtom(panelsAtom);
   const [activePanelId, setActivePanelId] = useAtom(activePanelIdAtom);
-  const [layout, setLayout] = useAtom(layoutAtom);
+  const [project, setProject] = useAtom(projectAtom);
+  const circuitRefs = useAtomValue(circuitRefsAtom);
+  const activeCircuitRef = useAtomValue(activeCircuitRefAtom);
+
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const simulatorFactory = useMemo(() => new WasmSimulatorFactory(), []);
 
@@ -56,15 +52,68 @@ export function CircuitContainer(): React.ReactNode {
     setCircuitInput
   );
 
-  const handleTabAdd = useCallback(() => {
-    const subRef = { main: false as const, id: `Circuit ${panels.length + 1}` };
-    const { panels: newPanels, panelId } = openCircuitTab(panels, subRef);
-    setPanels(newPanels);
-    setActivePanelId(panelId);
-    if (status !== 'stopped') {
-      reset();
-    }
-  }, [panels, setPanels, setActivePanelId, status, reset]);
+  // 開いているタブの CircuitRef 一覧
+  const openCircuitRefs = useMemo(
+    () => panels.map((p) => p.circuitRef),
+    [panels]
+  );
+
+  const handleCircuitSelect = useCallback(
+    (ref: CircuitRef) => {
+      const { panels: newPanels, panelId } = openCircuitTab(panels, ref);
+      setPanels(newPanels);
+      setActivePanelId(panelId);
+    },
+    [panels, setPanels, setActivePanelId]
+  );
+
+  const handleAddSubCircuit = useCallback(
+    (name: string) => {
+      setProject(addSubCircuit(project, name));
+      setIsDialogOpen(false);
+      // 新しいサブ回路をタブで開く
+      const newRef: CircuitRef = { main: false, id: name };
+      const { panels: newPanels, panelId } = openCircuitTab(panels, newRef);
+      setPanels(newPanels);
+      setActivePanelId(panelId);
+      if (status !== 'stopped') {
+        reset();
+      }
+    },
+    [project, panels, setProject, setPanels, setActivePanelId, status, reset]
+  );
+
+  const handleDeleteSubCircuit = useCallback(
+    (ref: SubCircuitRef) => {
+      setProject(removeSubCircuit(project, ref.id));
+      // 該当サブ回路のタブが開いていれば閉じる
+      const panelToClose = panels.find(
+        (p) => circuitRefEquals(p.circuitRef, ref)
+      );
+      if (panelToClose) {
+        const result = closeTab(panels, panelToClose.id);
+        if (result !== null) {
+          setPanels(result);
+          if (panelToClose.id === activePanelId) {
+            if (result.length > 0) {
+              setActivePanelId(result[0].id);
+            } else {
+              setActivePanelId(null);
+            }
+          }
+        }
+      }
+      if (status !== 'stopped') {
+        reset();
+      }
+    },
+    [project, panels, activePanelId, setProject, setPanels, setActivePanelId, status, reset]
+  );
+
+  const handleValidateName = useCallback(
+    (name: string) => validateSubCircuitName(project, name),
+    [project]
+  );
 
   const handleTabClose = useCallback(
     (id: string) => {
@@ -80,14 +129,11 @@ export function CircuitContainer(): React.ReactNode {
           setActivePanelId(null);
         }
       }
-      // レイアウトからも除去
-      const newLayout = removePanelFromLayout(layout, id);
-      if (newLayout) setLayout(newLayout);
       if (status !== 'stopped') {
         reset();
       }
     },
-    [panels, activePanelId, setPanels, setActivePanelId, layout, setLayout, status, reset]
+    [panels, activePanelId, setPanels, setActivePanelId, status, reset]
   );
 
   const handleTabSelect = useCallback(
@@ -97,85 +143,36 @@ export function CircuitContainer(): React.ReactNode {
     [setActivePanelId]
   );
 
-  const handleSplit = useCallback(
-    (panelId: PanelId, direction: 'horizontal' | 'vertical') => {
-      const subRef = { main: false as const, id: `Split ${panels.length + 1}` };
-      const { panels: newPanels, panelId: newId } = openCircuitTab(panels, subRef);
-      setPanels(newPanels);
-      setLayout(splitPane(layout, panelId, newId, direction));
-      if (status !== 'stopped') {
-        reset();
-      }
-    },
-    [panels, layout, setPanels, setLayout, status, reset]
-  );
-
-  const handleClosePane = useCallback(
-    (panelId: PanelId) => {
-      const newLayout = closePane(layout, panelId);
-      if (newLayout === null) return;
-      setLayout(newLayout);
-      if (panelId === activePanelId) {
-        // 隣接するパネルに切り替え
-        const idx = panels.findIndex((p) => p.id === panelId);
-        const nextIdx = idx > 0 ? idx - 1 : 0;
-        const nextPanelId = panels[nextIdx]?.id ?? panels[0].id;
-        setActivePanelId(nextPanelId);
-      }
-    },
-    [layout, activePanelId, panels, setLayout, setActivePanelId]
-  );
-
-  const handleRatioChange = useCallback(
-    (panelId: PanelId, ratio: number) => {
-      setLayout(updateRatio(layout, panelId, ratio));
-    },
-    [layout, setLayout]
-  );
-
-  const singlePane = isSinglePane(layout);
-
-  const renderPane = useCallback(
-    (panelId: PanelId) => {
-      return (
-        <PaneContent
-          panelId={panelId}
-          isActive={panelId === activePanelId}
-          isSinglePane={singlePane}
-          getCellStates={getCellStates}
-          selectedCells={panelId === activePanelId ? selectedCells : []}
-          onCellClick={handleCellClick}
-          onActivate={() => setActivePanelId(panelId)}
-          onSplitHorizontal={() => handleSplit(panelId, 'horizontal')}
-          onSplitVertical={() => handleSplit(panelId, 'vertical')}
-          onClosePane={() => handleClosePane(panelId)}
-        />
-      );
-    },
-    [
-      activePanelId,
-      singlePane,
-      getCellStates,
-      selectedCells,
-      handleCellClick,
-      setActivePanelId,
-      handleSplit,
-      handleClosePane,
-    ]
-  );
-
   return (
     <div className="circuit-container">
       <Toolbar mode={mode} onModeChange={setMode} cellSize={cellSize} onCellSizeChange={setCellSize} />
-      <TabBar
-        panels={panels}
-        activePanelId={activePanelId ?? ''}
-        onTabSelect={handleTabSelect}
-        onTabAdd={handleTabAdd}
-        onTabClose={handleTabClose}
-      />
-      <div className="circuit-container__split-area">
-        <SplitView layout={layout} renderPane={renderPane} onRatioChange={handleRatioChange} />
+      <div className="circuit-container__body">
+        <CircuitListSidebar
+          circuitRefs={circuitRefs}
+          activeCircuitRef={activeCircuitRef}
+          openCircuitRefs={openCircuitRefs}
+          onCircuitSelect={handleCircuitSelect}
+          onAddSubCircuit={() => setIsDialogOpen(true)}
+          onDeleteSubCircuit={handleDeleteSubCircuit}
+        />
+        <div className="circuit-container__editor">
+          <TabBar
+            panels={panels}
+            activePanelId={activePanelId}
+            onTabSelect={handleTabSelect}
+            onTabClose={handleTabClose}
+          />
+          <div className="circuit-container__grid-area">
+            {activePanelId !== null && (
+              <ActivePaneContent
+                activePanelId={activePanelId}
+                getCellStates={getCellStates}
+                selectedCells={selectedCells}
+                onCellClick={handleCellClick}
+              />
+            )}
+          </div>
+        </div>
       </div>
       <ExecutionPanel
         status={status}
@@ -184,37 +181,31 @@ export function CircuitContainer(): React.ReactNode {
         onPause={pause}
         onReset={reset}
       />
+      <CreateSubCircuitDialog
+        isOpen={isDialogOpen}
+        onClose={() => setIsDialogOpen(false)}
+        onSubmit={handleAddSubCircuit}
+        validateName={handleValidateName}
+      />
     </div>
   );
 }
 
-/** PaneContent — 各ペインの内容をレンダリングする内部コンポーネント */
-function PaneContent({
-  panelId,
-  isActive,
-  isSinglePane: singlePane,
+/** ActivePaneContent — アクティブパネルの内容をレンダリングする内部コンポーネント */
+function ActivePaneContent({
+  activePanelId,
   getCellStates,
   selectedCells,
   onCellClick,
-  onActivate,
-  onSplitHorizontal,
-  onSplitVertical,
-  onClosePane,
 }: {
-  panelId: PanelId;
-  isActive: boolean;
-  isSinglePane: boolean;
+  activePanelId: PanelId;
   getCellStates: (id: PanelId) => Map<string, boolean>;
   selectedCells: Pos[];
   onCellClick: (pos: Pos, cellExists: boolean) => void;
-  onActivate: () => void;
-  onSplitHorizontal: () => void;
-  onSplitVertical: () => void;
-  onClosePane: () => void;
 }): React.ReactNode {
   const panels = useAtomValue(panelsAtom);
   const panelAtomsList = useAtomValue(panelAtomsAtom);
-  const idx = panels.findIndex((p) => p.id === panelId);
+  const idx = panels.findIndex((p) => p.id === activePanelId);
   const panelAtom = panelAtomsList[idx];
   const panel = useAtomValue(panelAtom);
   const project = useAtomValue(projectAtom);
@@ -229,7 +220,7 @@ function PaneContent({
   }, [panel.circuitRef, project]);
 
   const circuit = useMemo(() => parseCircuit(paneCircuitInput), [paneCircuitInput]);
-  const cellStates = getCellStates(panelId);
+  const cellStates = getCellStates(activePanelId);
 
   // ペインごとの Atom を作成
   const vpAtom = useMemo(
@@ -261,7 +252,7 @@ function PaneContent({
     [panelAtom]
   );
 
-  // ペインごとの bounds sync atom
+  // bounds sync atom
   const prevBoundsAtom = useMemo(() => atom<{ minX: number; minY: number } | null>(null), []);
   const syncBoundsAtom = useMemo(
     () =>
@@ -292,33 +283,13 @@ function PaneContent({
     [vpAtom, csAtom, syncBoundsAtom]
   );
 
-  const handlePaneClick = useCallback(
-    (pos: Pos, cellExists: boolean) => {
-      if (!isActive) {
-        onActivate();
-        return;
-      }
-      onCellClick(pos, cellExists);
-    },
-    [isActive, onActivate, onCellClick]
-  );
-
   return (
     <PaneAtomsContext.Provider value={paneAtoms}>
-      <PaneHeader
-        panelTitle={circuitRefDisplayName(panel.circuitRef)}
-        isActive={isActive}
-        isSinglePane={singlePane}
-        onSplitHorizontal={onSplitHorizontal}
-        onSplitVertical={onSplitVertical}
-        onClosePane={onClosePane}
-        onActivate={onActivate}
-      />
       <GridView
         circuit={circuit}
         cellStates={cellStates}
         selectedCells={selectedCells}
-        onCellClick={handlePaneClick}
+        onCellClick={onCellClick}
         cellSize={panel.cellSize}
       />
     </PaneAtomsContext.Provider>

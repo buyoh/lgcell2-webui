@@ -21,7 +21,6 @@ describe('TabBar', () => {
         panels={panels}
         activePanelId="panel-1"
         onTabSelect={jest.fn()}
-        onTabAdd={jest.fn()}
         onTabClose={jest.fn()}
       />
     );
@@ -38,7 +37,6 @@ describe('TabBar', () => {
         panels={panels}
         activePanelId="panel-2"
         onTabSelect={jest.fn()}
-        onTabAdd={jest.fn()}
         onTabClose={jest.fn()}
       />
     );
@@ -55,7 +53,6 @@ describe('TabBar', () => {
         panels={panels}
         activePanelId="panel-1"
         onTabSelect={onTabSelect}
-        onTabAdd={jest.fn()}
         onTabClose={jest.fn()}
       />
     );
@@ -64,24 +61,7 @@ describe('TabBar', () => {
     expect(onTabSelect).toHaveBeenCalledWith('panel-2');
   });
 
-  it('+ボタンクリックで onTabAdd が呼ばれる', () => {
-    const panels = makePanels(1);
-    const onTabAdd = jest.fn();
-    render(
-      <TabBar
-        panels={panels}
-        activePanelId="panel-1"
-        onTabSelect={jest.fn()}
-        onTabAdd={onTabAdd}
-        onTabClose={jest.fn()}
-      />
-    );
-
-    fireEvent.click(screen.getByText('+'));
-    expect(onTabAdd).toHaveBeenCalledTimes(1);
-  });
-
-  it('パネルが複数あるとき、×ボタンクリックで onTabClose が呼ばれる', () => {
+  it('×ボタンクリックで onTabClose が呼ばれる', () => {
     const panels = makePanels(2);
     const onTabClose = jest.fn();
     render(
@@ -89,7 +69,6 @@ describe('TabBar', () => {
         panels={panels}
         activePanelId="panel-1"
         onTabSelect={jest.fn()}
-        onTabAdd={jest.fn()}
         onTabClose={onTabClose}
       />
     );
@@ -99,18 +78,52 @@ describe('TabBar', () => {
     expect(onTabClose).toHaveBeenCalledWith('panel-1');
   });
 
-  it('パネルが1つのとき、×ボタンが表示されない', () => {
+  it('パネルが1つでも×ボタンが表示される', () => {
     const panels = makePanels(1);
     render(
       <TabBar
         panels={panels}
         activePanelId="panel-1"
         onTabSelect={jest.fn()}
-        onTabAdd={jest.fn()}
         onTabClose={jest.fn()}
       />
     );
 
-    expect(screen.queryAllByText('×')).toHaveLength(0);
+    expect(screen.getAllByText('×')).toHaveLength(1);
+  });
+
+  it('Main タブに --main クラスがつく', () => {
+    const panels = makePanels(2);
+    render(
+      <TabBar
+        panels={panels}
+        activePanelId="panel-1"
+        onTabSelect={jest.fn()}
+        onTabClose={jest.fn()}
+      />
+    );
+
+    const mainTab = screen.getByText('Main').closest('button')!;
+    expect(mainTab.className).toContain('tab-bar__tab--main');
+
+    const subTab = screen.getByText('Circuit 2').closest('button')!;
+    expect(subTab.className).not.toContain('tab-bar__tab--main');
+  });
+
+  it('activePanelId が null のとき、active クラスがつかない', () => {
+    const panels = makePanels(2);
+    render(
+      <TabBar
+        panels={panels}
+        activePanelId={null}
+        onTabSelect={jest.fn()}
+        onTabClose={jest.fn()}
+      />
+    );
+
+    const buttons = screen.getAllByRole('button');
+    buttons.forEach((btn) => {
+      expect(btn.className).not.toContain('tab-bar__tab--active');
+    });
   });
 });

@@ -5,7 +5,20 @@
   height: 100%;
   width: 100%;
 
-  &__split-area {
+  &__body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  &__editor {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  &__grid-area {
     flex: 1;
     overflow: hidden;
     position: relative;

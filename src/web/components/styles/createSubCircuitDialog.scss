@@ -1,0 +1,96 @@
+@use '../../styles/colors' as *;
+
+.create-sub-circuit-dialog__overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.create-sub-circuit-dialog {
+  background-color: $white;
+  border-radius: 8px;
+  padding: 24px;
+  min-width: 320px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.create-sub-circuit-dialog__title {
+  margin: 0 0 16px;
+  font-size: 1rem;
+  color: $text-primary;
+}
+
+.create-sub-circuit-dialog__label {
+  display: block;
+  font-size: 0.85rem;
+  color: $text-secondary;
+  margin-bottom: 4px;
+}
+
+.create-sub-circuit-dialog__input {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  margin-top: 4px;
+  border: 1px solid $surface-panel-border;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: $color-positive;
+    box-shadow: 0 0 0 2px $focus-shadow;
+  }
+}
+
+.create-sub-circuit-dialog__error {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: $color-negative;
+}
+
+.create-sub-circuit-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.create-sub-circuit-dialog__btn {
+  padding: 6px 16px;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  &--cancel {
+    background-color: $surface-panel;
+    color: $text-primary;
+
+    &:hover {
+      background-color: $surface-panel-border;
+    }
+  }
+
+  &--submit {
+    background-color: $color-positive;
+    color: $white;
+
+    &:hover {
+      opacity: 0.9;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+}

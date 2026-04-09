@@ -1,0 +1,100 @@
+@use '../../styles/colors' as *;
+
+.circuit-list-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 180px;
+  min-width: 180px;
+  background-color: $primary-dark;
+  border-right: 1px solid $primary-border;
+  overflow-y: auto;
+}
+
+.circuit-list-sidebar__header {
+  padding: 8px 12px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: $text-light;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid $primary-border;
+}
+
+.circuit-list-sidebar__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+}
+
+.circuit-list-sidebar__item {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  color: $text-light;
+  cursor: pointer;
+  font-size: 0.8rem;
+  gap: 4px;
+
+  &:hover {
+    background-color: $primary-mid;
+  }
+
+  &--active {
+    background-color: $primary-mid;
+    border-left: 3px solid $color-positive;
+    padding-left: 9px;
+  }
+
+  &--main {
+    font-weight: bold;
+  }
+}
+
+.circuit-list-sidebar__item-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.circuit-list-sidebar__item-open-indicator {
+  font-size: 0.5rem;
+  color: $color-positive;
+}
+
+.circuit-list-sidebar__item-delete {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+
+  .circuit-list-sidebar__item:hover & {
+    display: inline-flex;
+  }
+
+  &:hover {
+    background-color: $color-negative;
+    color: $white;
+  }
+}
+
+.circuit-list-sidebar__add {
+  padding: 8px 12px;
+  border: none;
+  background-color: transparent;
+  color: $text-light;
+  cursor: pointer;
+  font-size: 0.8rem;
+  text-align: left;
+  border-top: 1px solid $primary-border;
+
+  &:hover {
+    background-color: $primary-mid;
+  }
+}
