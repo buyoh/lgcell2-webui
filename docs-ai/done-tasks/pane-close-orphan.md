@@ -2,6 +2,9 @@
 
 **重要度: medium**
 **元タスク: code-review-2.md #3**
+**ステータス: 対象コード削除により解消**
+
+> `handleClosePane` と `layoutAtom` は sub-circuit-ui タスクで SplitView とともに削除されたため、この問題は解消済み。
 
 ## 問題点
 

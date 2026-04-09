@@ -8,12 +8,14 @@
 `CircuitContainer.tsx` が以下の責務を1ファイルに集約している：
 
 - タブ管理（追加・削除・選択）
-- レイアウトツリー管理（分割・閉じる・比率変更）
+- サブ回路管理（追加・削除・バリデーション）
 - シミュレーション制御の接続
 - セル選択の接続
-- ペインごとの Atom 生成（`PaneContent` 内部コンポーネント）
+- ペインごとの Atom 生成（`ActivePaneContent` 内部コンポーネント）
 
-特に `PaneContent` は `useMemo` で複数の派生 Atom（`vpAtom`, `csAtom`, `syncBoundsAtom`）を生成しており、実質的にストア層のロジックがコンポーネント内に埋め込まれている。
+特に `ActivePaneContent` は `useMemo` で複数の派生 Atom（`vpAtom`, `csAtom`, `syncBoundsAtom`）を生成しており、実質的にストア層のロジックがコンポーネント内に埋め込まれている。
+
+> **注**: 以前はレイアウトツリー管理も責務に含まれていたが、sub-circuit-ui タスクで SplitView が削除されたため解消。
 
 ## 違反するルール / 設計原則
 
