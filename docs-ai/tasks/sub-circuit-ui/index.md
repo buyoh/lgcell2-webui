@@ -2,13 +2,13 @@
 
 ## ステータス
 
-- [ ] Phase 1: データモデル・状態管理の変更
-  - [ ] `CircuitRef` 判別共用体型の定義（`MainCircuitRef | SubCircuitRef`）
-  - [ ] `projectAtom` の導入（単一 `WasmCircuitInput` をプロジェクト全体の真のソースとする）
-  - [ ] `PanelState` から `circuitInput` を除去し、`circuitRef: CircuitRef` に変更
-  - [ ] `circuitInputAtom` を `projectAtom` + `activeCircuitRefAtom` からの派生に書き換え
-  - [ ] サブ回路 CRUD 操作関数の実装
-  - [ ] テストの作成・既存テストの修正
+- [x] Phase 1: データモデル・状態管理の変更
+  - [x] `CircuitRef` 判別共用体型の定義（`MainCircuitRef | SubCircuitRef`）
+  - [x] `projectAtom` の導入（単一 `WasmCircuitInput` をプロジェクト全体の真のソースとする）
+  - [x] `PanelState` から `circuitInput` を除去し、`circuitRef: CircuitRef` に変更
+  - [x] `circuitInputAtom` を `projectAtom` + `activeCircuitRefAtom` からの派生に書き換え
+  - [x] サブ回路 CRUD 操作関数の実装
+  - [x] テストの作成・既存テストの修正
 - [ ] Phase 2: UI コンポーネントの変更
   - [ ] 画面分割機能の削除（SplitView, PaneHeader, layoutAtom）
   - [ ] CircuitListSidebar コンポーネントの新規実装

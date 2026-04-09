@@ -1,13 +1,14 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TabBar } from '../../web/components/TabBar';
-import type { PanelState } from '../../web/types/circuit';
+import type { PanelState, CircuitRef } from '../../web/types/circuit';
 
 const makePanels = (count: number): PanelState[] =>
   Array.from({ length: count }, (_, i) => ({
     id: `panel-${i + 1}`,
-    title: `Circuit ${i + 1}`,
-    circuitInput: { wires: [] },
+    circuitRef: i === 0
+      ? { main: true } as CircuitRef
+      : { main: false, id: `Circuit ${i + 1}` } as CircuitRef,
     viewportOffset: { x: 0, y: 0 },
     cellSize: 60,
   }));
@@ -25,7 +26,7 @@ describe('TabBar', () => {
       />
     );
 
-    expect(screen.getByText('Circuit 1')).toBeDefined();
+    expect(screen.getByText('Main')).toBeDefined();
     expect(screen.getByText('Circuit 2')).toBeDefined();
     expect(screen.getByText('Circuit 3')).toBeDefined();
   });

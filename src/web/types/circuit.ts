@@ -41,11 +41,39 @@ export type SimulationStatus = 'stopped' | 'running' | 'paused';
 /** パネル識別子 */
 export type PanelId = string;
 
-/** パネルの全状態（回路データ + ビュー状態） */
+/** Main 回路を指す参照 */
+export interface MainCircuitRef {
+  main: true;
+}
+
+/** サブ回路を指す参照 */
+export interface SubCircuitRef {
+  main: false;
+  id: string;
+}
+
+/** 回路への参照。Main かサブ回路かを構造で識別する */
+export type CircuitRef = MainCircuitRef | SubCircuitRef;
+
+/** Main 回路の参照定数 */
+export const MAIN_CIRCUIT_REF: MainCircuitRef = { main: true };
+
+/** CircuitRef の表示名を返す */
+export function circuitRefDisplayName(ref: CircuitRef): string {
+  return ref.main ? 'Main' : ref.id;
+}
+
+/** 2 つの CircuitRef が同じ回路を指すか */
+export function circuitRefEquals(a: CircuitRef, b: CircuitRef): boolean {
+  if (a.main && b.main) return true;
+  if (!a.main && !b.main) return a.id === b.id;
+  return false;
+}
+
+/** パネルの全状態（回路参照 + ビュー状態） */
 export interface PanelState {
   id: PanelId;
-  title: string;
-  circuitInput: import('../libs/lgcell2-core/lgcell2_core').WasmCircuitInput;
+  circuitRef: CircuitRef;
   viewportOffset: Pos;
   cellSize: number;
 }

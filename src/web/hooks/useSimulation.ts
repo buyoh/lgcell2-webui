@@ -7,6 +7,7 @@ import {
 } from '../services/simulationService';
 import type { CellStateMap, PanelId, SimulationStatus } from '../types/circuit';
 import { panelsAtom } from '../stores/panelAtom';
+import { projectAtom } from '../stores/projectAtom';
 
 const TICK_INTERVAL_MS = 200;
 
@@ -59,10 +60,20 @@ export function useSimulation(
 
       // 全パネルの状態を取得してシミュレータを生成
       const panels = store.get(panelsAtom);
+      const project = store.get(projectAtom);
       const newSimulators = new Map<PanelId, ISimulator>();
       const newCellStatesMap = new Map<PanelId, CellStateMap>();
       for (const panel of panels) {
-        const sim = factoryRef.current.create(panel.circuitInput);
+        // パネルの circuitRef に基づいて回路データを取得
+        const ref = panel.circuitRef;
+        let circuitInput;
+        if (ref.main) {
+          circuitInput = { wires: project.wires, modules: project.modules, generators: project.generators };
+        } else {
+          const sub = project.sub_circuits?.get(ref.id);
+          circuitInput = sub ? { wires: sub.wires } : { wires: [] };
+        }
+        const sim = factoryRef.current.create(circuitInput);
         newSimulators.set(panel.id, sim);
         newCellStatesMap.set(panel.id, toCellStateMap(sim.getState()));
       }

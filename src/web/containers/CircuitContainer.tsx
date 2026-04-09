@@ -4,10 +4,10 @@ import { cellSizeAtom, circuitAtom, circuitInputAtom } from '../stores/circuitAt
 import { editorModeAtom } from '../stores/editorAtom';
 import {
   activePanelIdAtom,
-  createPanel,
+  openCircuitTab,
+  closeTab,
   panelAtomsAtom,
   panelsAtom,
-  removePanel,
 } from '../stores/panelAtom';
 import {
   layoutAtom,
@@ -17,6 +17,7 @@ import {
   isSinglePane,
   removePanelFromLayout,
 } from '../stores/layoutAtom';
+import { projectAtom } from '../stores/projectAtom';
 import { CELL_GAP } from '../utils/gridGeometry';
 import { parseCircuit } from '../services/circuitParser';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
@@ -31,6 +32,7 @@ import { TabBar } from '../components/TabBar';
 import { SplitView } from '../components/SplitView';
 import { PaneHeader } from '../components/PaneHeader';
 import type { PanelId, Pos } from '../types/circuit';
+import { circuitRefDisplayName } from '../types/circuit';
 import './styles/circuitContainer.scss';
 
 /** CircuitContainer — 回路エディタのメインコンテナ */
@@ -55,9 +57,10 @@ export function CircuitContainer(): React.ReactNode {
   );
 
   const handleTabAdd = useCallback(() => {
-    const { panels: newPanels, newId } = createPanel(panels);
+    const subRef = { main: false as const, id: `Circuit ${panels.length + 1}` };
+    const { panels: newPanels, panelId } = openCircuitTab(panels, subRef);
     setPanels(newPanels);
-    setActivePanelId(newId);
+    setActivePanelId(panelId);
     if (status !== 'stopped') {
       reset();
     }
@@ -65,13 +68,17 @@ export function CircuitContainer(): React.ReactNode {
 
   const handleTabClose = useCallback(
     (id: string) => {
-      const result = removePanel(panels, id);
+      const result = closeTab(panels, id);
       if (result === null) return;
       setPanels(result);
       if (id === activePanelId) {
-        const idx = panels.findIndex((p) => p.id === id);
-        const nextPanel = result[Math.min(idx, result.length - 1)];
-        setActivePanelId(nextPanel.id);
+        if (result.length > 0) {
+          const idx = panels.findIndex((p) => p.id === id);
+          const nextPanel = result[Math.min(idx, result.length - 1)];
+          setActivePanelId(nextPanel.id);
+        } else {
+          setActivePanelId(null);
+        }
       }
       // レイアウトからも除去
       const newLayout = removePanelFromLayout(layout, id);
@@ -92,7 +99,8 @@ export function CircuitContainer(): React.ReactNode {
 
   const handleSplit = useCallback(
     (panelId: PanelId, direction: 'horizontal' | 'vertical') => {
-      const { panels: newPanels, newId } = createPanel(panels);
+      const subRef = { main: false as const, id: `Split ${panels.length + 1}` };
+      const { panels: newPanels, panelId: newId } = openCircuitTab(panels, subRef);
       setPanels(newPanels);
       setLayout(splitPane(layout, panelId, newId, direction));
       if (status !== 'stopped') {
@@ -161,7 +169,7 @@ export function CircuitContainer(): React.ReactNode {
       <Toolbar mode={mode} onModeChange={setMode} cellSize={cellSize} onCellSizeChange={setCellSize} />
       <TabBar
         panels={panels}
-        activePanelId={activePanelId}
+        activePanelId={activePanelId ?? ''}
         onTabSelect={handleTabSelect}
         onTabAdd={handleTabAdd}
         onTabClose={handleTabClose}
@@ -209,8 +217,18 @@ function PaneContent({
   const idx = panels.findIndex((p) => p.id === panelId);
   const panelAtom = panelAtomsList[idx];
   const panel = useAtomValue(panelAtom);
+  const project = useAtomValue(projectAtom);
 
-  const circuit = useMemo(() => parseCircuit(panel.circuitInput), [panel.circuitInput]);
+  const paneCircuitInput = useMemo(() => {
+    const ref = panel.circuitRef;
+    if (ref.main) {
+      return { wires: project.wires, modules: project.modules, generators: project.generators };
+    }
+    const sub = project.sub_circuits?.get(ref.id);
+    return sub ? { wires: sub.wires } : { wires: [] };
+  }, [panel.circuitRef, project]);
+
+  const circuit = useMemo(() => parseCircuit(paneCircuitInput), [paneCircuitInput]);
   const cellStates = getCellStates(panelId);
 
   // ペインごとの Atom を作成
@@ -288,7 +306,7 @@ function PaneContent({
   return (
     <PaneAtomsContext.Provider value={paneAtoms}>
       <PaneHeader
-        panelTitle={panel.title}
+        panelTitle={circuitRefDisplayName(panel.circuitRef)}
         isActive={isActive}
         isSinglePane={singlePane}
         onSplitHorizontal={onSplitHorizontal}
