@@ -119,23 +119,23 @@
 
 ```typescript
 interface CircuitListSidebarProps {
-  circuitNames: string[];           // 回路名一覧（Main が先頭）
-  activeCircuitName: string;        // 現在アクティブな回路名
-  openCircuitNames: string[];       // 現在タブで開いている回路名の一覧
-  onCircuitSelect: (name: string) => void;    // 回路クリック（タブ開く + アクティブ化）
-  onAddSubCircuit: () => void;                // 追加ボタンクリック
-  onDeleteSubCircuit: (name: string) => void; // サブ回路削除
+  circuitRefs: CircuitRef[];        // 回路参照一覧（Main が先頭）
+  activeCircuitRef: CircuitRef | null; // 現在アクティブな回路参照（タブが無い場合 null）
+  openCircuitRefs: CircuitRef[];    // 現在タブで開いている回路参照の一覧
+  onCircuitSelect: (ref: CircuitRef) => void;    // 回路クリック（タブ開く + アクティブ化）
+  onAddSubCircuit: () => void;                   // 追加ボタンクリック
+  onDeleteSubCircuit: (ref: SubCircuitRef) => void; // サブ回路削除
 }
 ```
 
 **仕様:**
 
 - Main 回路は常にリストの先頭に表示
-- Main 回路はアイコン（★）またはラベルで視覚的に区別
+- Main 回路は `ref.main === true` で識別し、アイコン（★）またはラベルで視覚的に区別
 - Main 回路には削除ボタンを表示しない
 - サブ回路はアルファベット順にソートして表示
 - サブ回路にはホバー時に削除ボタン（×）を表示
-- アクティブな回路は背景色で強調
+- アクティブな回路は背景色で強調（`activeCircuitRef` が null の場合、強調なし）
 - タブで開いている回路は開いているインジケータを表示（省略可）
 - 「+ 追加」ボタンクリックで `CreateSubCircuitDialog` を表示
 
@@ -185,8 +185,8 @@ interface CreateSubCircuitDialogProps {
 - 識別子入力フィールドにフォーカスを自動設定
 - 入力時にリアルタイムでバリデーション表示
   - 空文字: 「識別子を入力してください」
-  - "Main": 「"Main" は予約名です」
   - 重複: 「同名のサブ回路が既に存在します」
+  - 注: `"Main"` は予約名チェック不要。`CircuitRef` が構造的に区別するため
 - Enter キーで追加、Escape キーでキャンセル
 - バリデーションエラーがある場合は「追加」ボタンを無効化
 
@@ -203,23 +203,25 @@ interface CreateSubCircuitDialogProps {
 **変更点:**
 
 1. 「+」ボタンの削除（サブ回路追加はサイドバーから）
-2. Main タブに「×」ボタンを表示しない（削除不可）
-3. Main タブに視覚的な区別スタイルを適用
-4. Props の変更
+2. Main タブに「★」アイコンを付けて視覚的に区別（`circuitRef.main` で判定）
+3. Props の変更（`activePanelId` が `null` 許容、`onTabAdd` 削除）
 
 **新しい Props:**
 
 ```typescript
 interface TabBarProps {
   panels: PanelState[];
-  activePanelId: PanelId;
+  activePanelId: PanelId | null;  // タブが0個の場合は null
   onTabSelect: (id: PanelId) => void;
   onTabClose: (id: PanelId) => void;
 }
 ```
 
 - `onTabAdd` を削除
-- `panels` は `PanelState[]`（`circuitName` を使ってタブ表示名とスタイルを決定）
+- `activePanelId` が `null` の場合（タブ 0 個）はタブバーは空で表示
+- `panels` は `PanelState[]`（`circuitRef` を使ってタブ表示名とスタイルを決定）
+- Main タブの判定は `panel.circuitRef.main` で行う（文字列比較ではない）
+- すべてのタブに「×」ボタンを表示（Main 含む。タブを閉じても回路は削除されない）
 
 **スタイル変更:**
 
@@ -234,6 +236,8 @@ interface TabBarProps {
   }
 }
 ```
+
+Main タブかどうかの判定は `panel.circuitRef.main` を使用し、CSS クラス `tab-bar__tab--main` を付与する。
 
 ### CircuitContainer の変更
 

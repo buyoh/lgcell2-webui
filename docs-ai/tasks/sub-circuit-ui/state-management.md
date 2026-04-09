@@ -30,9 +30,56 @@ projectAtom: WasmCircuitInput
        └── ...
 ```
 
+### 回路参照型 (`CircuitRef`)
+
+Main 回路とサブ回路を文字列比較ではなく、判別共用体（discriminated union）で構造的に識別する。
+
+```typescript
+// src/web/types/circuit.ts に追加
+
+/** Main 回路を指す参照 */
+interface MainCircuitRef {
+  main: true;
+}
+
+/** サブ回路を指す参照 */
+interface SubCircuitRef {
+  main: false;
+  id: string;  // subs マップのキー名
+}
+
+/** 回路への参照。Main かサブ回路かを構造で識別する */
+type CircuitRef = MainCircuitRef | SubCircuitRef;
+```
+
+**利点:**
+
+- サブ回路の識別子に `"Main"` という文字列が使われても衝突しない
+- `ref.main` の boolean チェックで型が絞り込まれる（TypeScript の型ガード）
+- 予約名バリデーションが不要になる
+
+**ユーティリティ関数:**
+
+```typescript
+/** CircuitRef の表示名を返す */
+function circuitRefDisplayName(ref: CircuitRef): string {
+  return ref.main ? 'Main' : ref.id;
+}
+
+/** 2 つの CircuitRef が同じ回路を指すか */
+function circuitRefEquals(a: CircuitRef, b: CircuitRef): boolean {
+  if (a.main && b.main) return true;
+  if (!a.main && !b.main) return a.id === b.id;
+  return false;
+}
+
+/** Main 回路の参照定数 */
+const MAIN_CIRCUIT_REF: MainCircuitRef = { main: true };
+```
+
 ### PanelState の変更
 
-パネルは回路データを保持せず、プロジェクト内の回路への参照（名前）を持つ。
+パネルは回路データを保持せず、プロジェクト内の回路への構造的参照を持つ。
 
 ```typescript
 // 変更前
@@ -47,21 +94,14 @@ interface PanelState {
 // 変更後
 interface PanelState {
   id: PanelId;
-  circuitName: string;  // "Main" または subs のキー名
+  circuitRef: CircuitRef;  // 構造的に Main / サブ回路を識別
   viewportOffset: Pos;
   cellSize: number;
 }
 ```
 
-- `title` フィールドを削除。表示名は `circuitName` をそのまま使用する
+- `title` フィールドを削除。表示名は `circuitRefDisplayName(circuitRef)` で導出
 - `circuitInput` フィールドを削除。回路データは `projectAtom` から派生
-
-### 定数
-
-```typescript
-/** Main 回路の識別子名 */
-const MAIN_CIRCUIT_NAME = 'Main';
-```
 
 ## Atom 設計
 
@@ -70,20 +110,21 @@ const MAIN_CIRCUIT_NAME = 'Main';
 ```
 projectAtom (WasmCircuitInput) ← プロジェクト全体の真のソース
     │
-    ├── circuitNamesAtom (派生: string[])
-    │   → ["Main", "inverter", "nand", ...]
+    ├── circuitRefsAtom (派生: CircuitRef[])
+    │   → [{main:true}, {main:false,id:"inverter"}, {main:false,id:"nand"}, ...]
     │
-panelsAtom (PanelState[]) ← 開いているタブの状態
+panelsAtom (PanelState[]) ← 開いているタブの状態（0個も許容）
     │
     ├── splitAtom → panelAtomsAtom
     │
-    └── activePanelIdAtom
+    └── activePanelIdAtom (PanelId | null)
             │
-            └── activeCircuitNameAtom (派生: string)
+            └── activeCircuitRefAtom (派生: CircuitRef | null)
                     │
                     ├── circuitInputAtom (派生: WasmCircuitInput から当該回路の wires を抽出)
-                    │   読み取り: projectAtom から circuitName に対応するワイヤ群を返す
+                    │   読み取り: projectAtom から circuitRef に対応するワイヤ群を返す
                     │   書き込み: projectAtom の該当部分を更新
+                    │   (タブが0個の場合は空の回路を返す)
                     │
                     ├── viewportOffsetAtom (focusAtom)
                     └── cellSizeAtom (focusAtom)
@@ -99,11 +140,13 @@ panelsAtom (PanelState[]) ← 開いているタブの状態
 /** プロジェクト全体のデータ（Main 回路 + サブ回路定義） */
 export const projectAtom = atom<WasmCircuitInput>(defaultProject);
 
-/** プロジェクト内の回路名一覧（Main + サブ回路キー） */
-export const circuitNamesAtom = atom<string[]>((get) => {
+/** プロジェクト内の回路参照一覧（Main + サブ回路） */
+export const circuitRefsAtom = atom<CircuitRef[]>((get) => {
   const project = get(projectAtom);
-  const subNames = project.subs ? Array.from(project.subs.keys()) : [];
-  return [MAIN_CIRCUIT_NAME, ...subNames];
+  const subRefs: CircuitRef[] = project.subs
+    ? Array.from(project.subs.keys()).map((id) => ({ main: false, id }))
+    : [];
+  return [MAIN_CIRCUIT_REF, ...subRefs];
 });
 ```
 
@@ -114,36 +157,39 @@ export const circuitNamesAtom = atom<string[]>((get) => {
 ```typescript
 // src/web/stores/circuitAtom.ts
 
-/** アクティブパネルの回路名 */
-export const activeCircuitNameAtom = atom<string>((get) => {
+/** アクティブパネルの回路参照（タブが無い場合は null） */
+export const activeCircuitRefAtom = atom<CircuitRef | null>((get) => {
   const panel = get(activePanelAtom);
-  return panel ? get(panel).circuitName : MAIN_CIRCUIT_NAME;
+  return panel ? get(panel).circuitRef : null;
 });
 
 /**
  * アクティブ回路の編集用データ。
- * 読み取り: circuitName に対応するワイヤ群を WasmCircuitInput として返す。
+ * 読み取り: circuitRef に対応するワイヤ群を WasmCircuitInput として返す。
+ *           タブが0個（activeCircuitRef === null）の場合は空の回路を返す。
  * 書き込み: projectAtom の該当部分を更新する。
  */
 export const circuitInputAtom = atom(
   (get): WasmCircuitInput => {
     const project = get(projectAtom);
-    const name = get(activeCircuitNameAtom);
-    if (name === MAIN_CIRCUIT_NAME) {
+    const ref = get(activeCircuitRefAtom);
+    if (!ref) return { wires: [] };
+    if (ref.main) {
       // Main 回路: ルートレベルの wires/modules を返す
       return { wires: project.wires, modules: project.modules, generators: project.generators };
     }
-    // サブ回路: subs[name] のデータを WasmCircuitInput として返す
-    const sub = project.subs?.get(name);
+    // サブ回路: subs[ref.id] のデータを WasmCircuitInput として返す
+    const sub = project.subs?.get(ref.id);
     if (!sub) return { wires: [] };
     return { wires: sub.wires };
   },
   (get, set, update: WasmCircuitInput | ((prev: WasmCircuitInput) => WasmCircuitInput)) => {
-    const name = get(activeCircuitNameAtom);
+    const ref = get(activeCircuitRefAtom);
+    if (!ref) return; // タブが無い場合は書き込み不可
     const project = get(projectAtom);
     const newInput = typeof update === 'function' ? update(get(circuitInputAtom)) : update;
 
-    if (name === MAIN_CIRCUIT_NAME) {
+    if (ref.main) {
       set(projectAtom, {
         ...project,
         wires: newInput.wires,
@@ -152,9 +198,9 @@ export const circuitInputAtom = atom(
       });
     } else {
       const newSubs = new Map(project.subs ?? new Map());
-      const existing = newSubs.get(name);
+      const existing = newSubs.get(ref.id);
       if (existing) {
-        newSubs.set(name, { ...existing, wires: newInput.wires });
+        newSubs.set(ref.id, { ...existing, wires: newInput.wires });
       }
       set(projectAtom, { ...project, subs: newSubs });
     }
@@ -165,7 +211,8 @@ export const circuitInputAtom = atom(
 **ポイント:**
 
 - 既存のフック（`useCellSelection`, `useGridDrag` 等）が `circuitInputAtom` を読み書きしているため、このインターフェースを維持することで変更を最小限に抑える
-- Main 回路の場合はルートレベルのデータを、サブ回路の場合は `subs[name]` のデータを返す
+- `ref.main` の boolean で型レベルの分岐が行われ、Main とサブ回路の判定に文字列比較を使わない
+- タブが 0 個の場合は空の回路を返し、書き込みは無視する
 - サブ回路編集時に `modules` や `generators` を扱う必要がある場合は、追加フィールドを含めて返す
 
 ## サブ回路の CRUD 操作
@@ -193,15 +240,16 @@ export function removeSubCircuit(
   return { ...project, subs: newSubs };
 }
 
-/** サブ回路名のバリデーション */
+/** サブ回路識別子のバリデーション */
 export function validateSubCircuitName(
   project: WasmCircuitInput,
   name: string
 ): string | null {
   if (name.trim() === '') return '識別子を入力してください';
-  if (name === MAIN_CIRCUIT_NAME) return '"Main" は予約名です';
   if (project.subs?.has(name)) return '同名のサブ回路が既に存在します';
   return null; // バリデーション成功
+  // 注意: "Main" は予約名チェック不要。CircuitRef が構造的に
+  // Main ({main:true}) とサブ回路 ({main:false, id:"Main"}) を区別するため
 }
 ```
 
@@ -209,40 +257,38 @@ export function validateSubCircuitName(
 
 ### 変更点
 
-- `createPanel` → `openCircuitTab`: 回路名からタブを開く
+- `createPanel` → `openCircuitTab`: `CircuitRef` からタブを開く
 - `removePanel` → `closeTab`: タブを閉じる（回路データは削除しない）
-- Main パネルの保護: `closeTab` で Main タブを閉じられないようにする
-- 自動命名（`Circuit N`）の廃止: 回路名はサブ回路の識別子がそのまま使われる
+- タブが 0 個になることを許容（サブ回路は別途サイドバーで管理されるため）
+- 自動命名（`Circuit N`）の廃止: 表示名は `circuitRefDisplayName()` で導出
 
 ```typescript
-/** 回路名を開くタブを作成する。既に開いている場合はそのパネルIDを返す */
+/** 回路参照を開くタブを作成する。既に開いている場合はそのパネルIDを返す */
 export function openCircuitTab(
   panels: PanelState[],
-  circuitName: string,
+  circuitRef: CircuitRef,
   idGenerator: () => string = () => crypto.randomUUID()
 ): { panels: PanelState[]; panelId: PanelId } {
-  // 既に同じ回路名のタブが開いていれば、そのIDを返す
-  const existing = panels.find((p) => p.circuitName === circuitName);
+  // 既に同じ回路のタブが開いていれば、そのIDを返す
+  const existing = panels.find((p) => circuitRefEquals(p.circuitRef, circuitRef));
   if (existing) return { panels, panelId: existing.id };
 
   const newPanel: PanelState = {
     id: idGenerator(),
-    circuitName,
+    circuitRef,
     viewportOffset: { x: 0, y: 0 },
     cellSize: 60,
   };
   return { panels: [...panels, newPanel], panelId: newPanel.id };
 }
 
-/** タブを閉じる。Main タブは閉じられない。最後のタブも閉じられない */
+/** タブを閉じる。タブが0個になることも許容する */
 export function closeTab(
   panels: PanelState[],
   id: PanelId
 ): PanelState[] | null {
   const panel = panels.find((p) => p.id === id);
   if (!panel) return null;
-  if (panel.circuitName === MAIN_CIRCUIT_NAME) return null;
-  if (panels.length <= 1) return null;
   return panels.filter((p) => p.id !== id);
 }
 ```
@@ -257,7 +303,7 @@ export function createDefaultPanel(
 ): PanelState {
   return {
     id: idGenerator(),
-    circuitName: MAIN_CIRCUIT_NAME,
+    circuitRef: MAIN_CIRCUIT_REF,
     viewportOffset: { x: 0, y: 0 },
     cellSize: 60,
   };

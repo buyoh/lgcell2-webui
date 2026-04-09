@@ -3,21 +3,22 @@
 ## ステータス
 
 - [ ] Phase 1: データモデル・状態管理の変更
+  - [ ] `CircuitRef` 判別共用体型の定義（`MainCircuitRef | SubCircuitRef`）
   - [ ] `projectAtom` の導入（単一 `WasmCircuitInput` をプロジェクト全体の真のソースとする）
-  - [ ] `PanelState` から `circuitInput` を除去し、`circuitName` 参照に変更
-  - [ ] `circuitInputAtom` を `projectAtom` + アクティブ回路名からの派生に書き換え
+  - [ ] `PanelState` から `circuitInput` を除去し、`circuitRef: CircuitRef` に変更
+  - [ ] `circuitInputAtom` を `projectAtom` + `activeCircuitRefAtom` からの派生に書き換え
   - [ ] サブ回路 CRUD 操作関数の実装
   - [ ] テストの作成・既存テストの修正
 - [ ] Phase 2: UI コンポーネントの変更
   - [ ] 画面分割機能の削除（SplitView, PaneHeader, layoutAtom）
   - [ ] CircuitListSidebar コンポーネントの新規実装
   - [ ] CreateSubCircuitDialog コンポーネントの新規実装
-  - [ ] TabBar の変更（サブ回路対応・Main 視覚的区別）
+  - [ ] TabBar の変更（サブ回路対応・`circuitRef.main` による Main 視覚的区別・全タブ閉じる可）
   - [ ] CircuitContainer のレイアウト変更（左サイドバー追加）
   - [ ] テストの作成・既存テストの修正
 - [ ] Phase 3: 回路管理ロジックの統合
-  - [ ] Main 回路の保護（名前変更・削除不可）
-  - [ ] タブの開閉とサイドバーからの再オープン
+  - [ ] Main 回路の保護（サイドバーからの削除不可）
+  - [ ] タブの開閉とサイドバーからの再オープン（タブ 0 個許容）
   - [ ] サブ回路の識別子バリデーション
   - [ ] シミュレーションの統合（Main 回路 + サブ回路モジュール）
   - [ ] テストの作成
@@ -33,10 +34,10 @@
 
 ### 主要要件
 
-1. **Main 回路**: `Main` という固定名を持ち、削除不可。サブ回路と視覚的に区別するスタイルを適用
+1. **Main 回路**: `Main` という表示名を持ち、削除不可。`CircuitRef` 判別共用体（`{main: true}` vs `{main: false, id: "..."}`）により構造的に識別されるため、サブ回路の識別子に "Main" が使われても衝突しない。スタイルによる視覚的区別も適用
 2. **サブ回路作成**: ポップアップダイアログで識別子を指定して追加
 3. **左サイドバー**: 回路一覧（Main + サブ回路）を表示。サイドバーから回路を選択してタブとして開く
-4. **タブ**: 閉じることが可能（回路の削除ではなくタブを閉じるだけ）。サイドバーから再オープン可能
+4. **タブ**: すべてのタブを閉じることが可能（Main 含む、タブ 0 個許容）。タブを閉じても回路データは削除されない。サイドバーから再オープン可能
 5. **画面分割の削除**: 現在の SplitView / PaneHeader を削除
 
 ### 削除される機能
@@ -103,11 +104,11 @@
 ```
 src/web/
 ├── types/
-│   └── circuit.ts              (修正) PanelState からcircuitInput 除去、circuitName 追加
+│   └── circuit.ts              (修正) PanelState からcircuitInput 除去、circuitRef: CircuitRef 追加、CircuitRef 型定義
 ├── stores/
 │   ├── projectAtom.ts          (新規) プロジェクト全体の WasmCircuitInput 管理
-│   ├── panelAtom.ts            (修正) createPanel → circuitName ベースに変更
-│   └── circuitAtom.ts          (修正) circuitInputAtom を projectAtom から派生
+│   ├── panelAtom.ts            (修正) createPanel → openCircuitTab、circuitRef ベース、タブ 0 個許容
+│   └── circuitAtom.ts          (修正) circuitInputAtom を projectAtom + activeCircuitRefAtom から派生
 └── tests/web/
     ├── projectAtom.spec.ts     (新規) プロジェクト CRUD テスト
     └── panelAtom.spec.ts       (修正) 新しい PanelState に対応
