@@ -2,11 +2,39 @@
 
 ## ステータス
 
-**未着手**
+**完了**
 
-- [ ] `useSimulation.spec.tsx` の `makePanel()` を `circuitRef` ベースに更新し、`projectAtom` セットアップを追加
-- [ ] `circuitAtom.spec.ts` の `activePanel.circuitInput` アサーションを `circuitInputAtom` 経由に修正
-- [ ] 全テスト（20スイート）が PASS することを確認
+- [x] `useSimulation.spec.tsx` の `makePanel()` を `circuitRef` ベースに更新し、`projectAtom` セットアップを追加
+- [x] `circuitAtom.spec.ts` の `activePanel.circuitInput` アサーションを `circuitInputAtom` 経由に修正
+- [x] `useSimulation.spec.tsx` に Main/サブ回路参照の入力解決を検証するテストを追加
+- [x] 全テスト（20スイート）が PASS することを確認
+
+## 進捗
+
+### 2026-04-13 実施内容
+
+- `src/tests/web/useSimulation.spec.tsx`
+  - 旧 `PanelState` 前提の `makePanel(id, title, circuitInput)` を削除し、`makePanel(id, circuitRef)` に統一
+  - `setupStore` で `projectAtom` を設定するよう変更
+  - マルチパネル系テストを `circuitRef` + `project.sub_circuits` 前提へ更新
+  - `StubSimulatorFactory` の状態注入キーを参照同一性から構造同値へ変更（`withStates` が新規オブジェクト入力でも一致するように）
+  - 追加テスト: `Main とサブ回路参照で入力解決が切り替わる`
+
+- `src/tests/web/circuitAtom.spec.ts`
+  - `activePanel.circuitInput` 参照を廃止し、`circuitInputAtom` 再取得で更新結果を検証
+
+### テスト結果
+
+- 対象テスト:
+  - `npx jest src/tests/web/useSimulation.spec.tsx src/tests/web/circuitAtom.spec.ts --no-coverage --runInBand`
+  - 結果: 2/2 スイート PASS
+- 全体テスト:
+  - `npx jest --no-coverage --runInBand`
+  - 結果: 20/20 スイート PASS（176 tests passed）
+
+### 備考
+
+- 新規に失敗したテストは無し。したがって追加の失敗調査ドキュメントは未作成。
 
 ## 概要
 

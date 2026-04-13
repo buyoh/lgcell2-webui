@@ -26,10 +26,7 @@ describe('circuitAtom', () => {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
       store.set(circuitInputAtom, newInput);
-      const panels = store.get(panelsAtom);
-      const activeId = store.get(activePanelIdAtom);
-      const activePanel = panels.find(p => p.id === activeId)!;
-      expect(activePanel.circuitInput).toEqual(newInput);
+      expect(store.get(circuitInputAtom)).toEqual(newInput);
     });
   });
 
