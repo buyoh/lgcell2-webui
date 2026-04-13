@@ -10,6 +10,16 @@ export interface Pos {
   y: number;
 }
 
+/** 矩形選択中のドラッグ状態 */
+export interface SelectionRect {
+  /** SVG 座標系でのドラッグ開始点 */
+  startX: number;
+  startY: number;
+  /** SVG 座標系での現在のマウス位置 */
+  currentX: number;
+  currentY: number;
+}
+
 /** パース済みワイヤ */
 export interface Wire {
   src: Pos;

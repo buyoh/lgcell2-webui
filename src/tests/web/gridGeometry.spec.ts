@@ -4,6 +4,7 @@ import {
   getVisibleGridRange,
   gridToSvg,
   posKey,
+  svgToGrid,
 } from '../../web/utils/gridGeometry';
 
 describe('gridGeometry', () => {
@@ -47,6 +48,25 @@ describe('gridGeometry', () => {
       startGy: 4,
       visibleCols: 6,
       visibleRows: 5,
+    });
+  });
+
+  describe('svgToGrid', () => {
+    it('SVG 座標をグリッド座標に変換する', () => {
+      // gridToSvg(3, 5, 1, 2) => { x: 2 * 60, y: 3 * 60 } = { x: 120, y: 180 }
+      // svgToGrid(120, 180, 1, 2) => { gx: 3, gy: 5 }
+      expect(svgToGrid(120, 180, 1, 2)).toEqual({ gx: 3, gy: 5 });
+    });
+
+    it('セル内の任意の位置を正しく変換する', () => {
+      // セル(3,5)のSVG左上: 120, 180 → セル内中心: 150, 210
+      expect(svgToGrid(150, 210, 1, 2)).toEqual({ gx: 3, gy: 5 });
+    });
+
+    it('カスタム cellSize で変換する', () => {
+      const cs = 40;
+      // gridToSvg(2, 3, 0, 0, 40) => { x: 80, y: 120 }
+      expect(svgToGrid(80, 120, 0, 0, cs)).toEqual({ gx: 2, gy: 3 });
     });
   });
 });

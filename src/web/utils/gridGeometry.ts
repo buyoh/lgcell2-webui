@@ -33,6 +33,21 @@ export function cellCenter(
   return { cx: x + cellSize / 2, cy: y + cellSize / 2 };
 }
 
+/** SVG 座標をグリッド座標に変換する。 */
+export function svgToGrid(
+  svgX: number,
+  svgY: number,
+  minX: number,
+  minY: number,
+  cellSize: number = DEFAULT_CELL_SIZE
+): { gx: number; gy: number } {
+  const pitch = cellSize + CELL_GAP;
+  return {
+    gx: Math.floor((svgX - PADDING) / pitch) + minX,
+    gy: Math.floor((svgY - PADDING) / pitch) + minY,
+  };
+}
+
 /** viewBox から可視セル範囲の開始座標と描画数を求める。 */
 export function getVisibleGridRange(
   offset: { x: number; y: number },

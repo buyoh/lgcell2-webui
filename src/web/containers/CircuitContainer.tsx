@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { atom, useAtom, useAtomValue } from 'jotai';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { cellSizeAtom, circuitAtom, circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
 import { editorModeAtom } from '../stores/editorAtom';
+import { viewSelectedCellsAtom, clipboardAtom } from '../stores/selectionAtom';
 import {
   activePanelIdAtom,
   openCircuitTab,
@@ -15,6 +16,7 @@ import { parseCircuit } from '../services/circuitParser';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
 import { useSimulation } from '../hooks/useSimulation';
 import { useCellSelection } from '../hooks/useCellSelection';
+import { useRectangleSelection } from '../hooks/useRectangleSelection';
 import { PaneAtomsContext } from '../hooks/PaneAtomsContext';
 import type { PaneAtoms } from '../hooks/PaneAtomsContext';
 import { GridView } from '../components/GridView';
@@ -23,6 +25,9 @@ import { ExecutionPanel } from '../components/ExecutionPanel';
 import { TabBar } from '../components/TabBar';
 import { CircuitListSidebar } from '../components/CircuitListSidebar';
 import { CreateSubCircuitDialog } from '../components/CreateSubCircuitDialog';
+import { ContextMenu } from '../components/ContextMenu';
+import { ErrorPopup } from '../components/ErrorPopup';
+import { copySelection, pasteSelection, deleteSelectedWires, deleteRelatedWires } from '../services/circuitOperations';
 import type { PanelId, Pos, CircuitRef, SubCircuitRef } from '../types/circuit';
 import { circuitRefEquals } from '../types/circuit';
 import './styles/circuitContainer.scss';
@@ -46,11 +51,62 @@ export function CircuitContainer(): React.ReactNode {
   const { status, currentTick, getCellStates, start, pause, reset } =
     useSimulation(simulatorFactory);
 
-  const { selectedCells, handleCellClick } = useCellSelection(
+  const { selectedCells, handleCellClick, clearSelection } = useCellSelection(
     mode,
     circuitInput,
     setCircuitInput
   );
+
+  const [viewSelectedCells, setViewSelectedCells] = useAtom(viewSelectedCellsAtom);
+  const [clipboard, setClipboard] = useAtom(clipboardAtom);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // モード切替時に選択状態をクリア
+  useEffect(() => {
+    clearSelection();
+    setViewSelectedCells([]);
+  }, [mode, clearSelection, setViewSelectedCells]);
+
+  // 統合された selectedCells
+  const mergedSelectedCells = mode === 'view' ? viewSelectedCells : selectedCells;
+
+  // コピー
+  const handleCopy = useCallback(() => {
+    if (viewSelectedCells.length === 0) return;
+    const data = copySelection(circuitInput, viewSelectedCells);
+    setClipboard(data);
+  }, [viewSelectedCells, circuitInput, setClipboard]);
+
+  // ペースト
+  const handlePaste = useCallback(() => {
+    if (!clipboard || !contextMenu) return;
+    // コンテキストメニューの位置をペースト先とする（グリッド座標=0,0 を基準にペースト）
+    const result = pasteSelection(circuitInput, clipboard, { x: 0, y: 0 });
+    if (result.success) {
+      setCircuitInput(result.circuitInput);
+    } else {
+      setErrorMessage('Cannot paste: cells already exist at the target position.');
+    }
+  }, [clipboard, contextMenu, circuitInput, setCircuitInput]);
+
+  // 削除
+  const handleDelete = useCallback(() => {
+    if (viewSelectedCells.length === 0) return;
+    const updated = deleteSelectedWires(circuitInput, viewSelectedCells);
+    if (updated !== null) {
+      setCircuitInput(updated);
+    }
+  }, [viewSelectedCells, circuitInput, setCircuitInput]);
+
+  // 関連するWireも削除
+  const handleDeleteWithRelated = useCallback(() => {
+    if (viewSelectedCells.length === 0) return;
+    const updated = deleteRelatedWires(circuitInput, viewSelectedCells);
+    if (updated !== null) {
+      setCircuitInput(updated);
+    }
+  }, [viewSelectedCells, circuitInput, setCircuitInput]);
 
   // 開いているタブの CircuitRef 一覧
   const openCircuitRefs = useMemo(
@@ -167,8 +223,15 @@ export function CircuitContainer(): React.ReactNode {
               <ActivePaneContent
                 activePanelId={activePanelId}
                 getCellStates={getCellStates}
-                selectedCells={selectedCells}
+                selectedCells={mergedSelectedCells}
                 onCellClick={handleCellClick}
+                mode={mode}
+                circuitInput={circuitInput}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  if (mode !== 'view') return;
+                  setContextMenu({ x: e.clientX, y: e.clientY });
+                }}
               />
             )}
           </div>
@@ -187,6 +250,25 @@ export function CircuitContainer(): React.ReactNode {
         onSubmit={handleAddSubCircuit}
         validateName={handleValidateName}
       />
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          hasSelection={viewSelectedCells.length > 0}
+          hasClipboard={clipboard !== null}
+          onCopy={handleCopy}
+          onPaste={handlePaste}
+          onDelete={handleDelete}
+          onDeleteWithRelated={handleDeleteWithRelated}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
+      {errorMessage && (
+        <ErrorPopup
+          message={errorMessage}
+          onClose={() => setErrorMessage(null)}
+        />
+      )}
     </div>
   );
 }
@@ -197,11 +279,17 @@ function ActivePaneContent({
   getCellStates,
   selectedCells,
   onCellClick,
+  mode,
+  circuitInput,
+  onContextMenu,
 }: {
   activePanelId: PanelId;
   getCellStates: (id: PanelId) => Map<string, boolean>;
   selectedCells: Pos[];
   onCellClick: (pos: Pos, cellExists: boolean) => void;
+  mode: import('../types/circuit').EditorMode;
+  circuitInput: import('../libs/lgcell2-core/lgcell2_core').WasmCircuitInput;
+  onContextMenu: (event: React.MouseEvent) => void;
 }): React.ReactNode {
   const panels = useAtomValue(panelsAtom);
   const panelAtomsList = useAtomValue(panelAtomsAtom);
@@ -221,6 +309,14 @@ function ActivePaneContent({
 
   const circuit = useMemo(() => parseCircuit(paneCircuitInput), [paneCircuitInput]);
   const cellStates = getCellStates(activePanelId);
+
+  const svgRef = useRef<SVGSVGElement>(null);
+  const { selectionRect, handlers: selectionHandlers } = useRectangleSelection(
+    mode,
+    circuit,
+    svgRef,
+    panel.cellSize
+  );
 
   // ペインごとの Atom を作成
   const vpAtom = useMemo(
@@ -291,6 +387,10 @@ function ActivePaneContent({
         selectedCells={selectedCells}
         onCellClick={onCellClick}
         cellSize={panel.cellSize}
+        selectionRect={selectionRect}
+        selectionHandlers={selectionHandlers}
+        svgRef={svgRef}
+        onContextMenu={onContextMenu}
       />
     </PaneAtomsContext.Provider>
   );

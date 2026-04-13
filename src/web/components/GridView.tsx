@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
-import type { Circuit, CellStateMap, Pos } from '../types/circuit';
+import type { Circuit, CellStateMap, Pos, SelectionRect } from '../types/circuit';
 import { useGridDrag } from '../hooks/useGridDrag';
 import { useGridZoom } from '../hooks/useGridZoom';
 import { syncViewportWithBoundsAtom, viewportOffsetAtom } from '../stores/viewportAtom';
@@ -19,15 +19,25 @@ export interface GridViewProps {
   selectedCells: Pos[];
   onCellClick: (pos: Pos, cellExists: boolean) => void;
   cellSize: number;
+  selectionRect?: SelectionRect | null;
+  selectionHandlers?: {
+    onMouseDown: (event: React.MouseEvent<SVGSVGElement>) => void;
+    onMouseMove: (event: React.MouseEvent<SVGSVGElement>) => void;
+    onMouseUp: (event: React.MouseEvent<SVGSVGElement>) => void;
+  };
+  svgRef?: React.RefObject<SVGSVGElement>;
+  onContextMenu?: (event: React.MouseEvent) => void;
 }
 
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
-export function GridView({ circuit, cellStates, selectedCells, onCellClick, cellSize }: GridViewProps): React.ReactNode {
+export function GridView({ circuit, cellStates, selectedCells, onCellClick, cellSize, selectionRect, selectionHandlers, svgRef: externalSvgRef, onContextMenu }: GridViewProps): React.ReactNode {
   const { bounds, cells, wires } = circuit;
   const { minX, minY } = bounds;
 
   const paneAtoms = usePaneAtoms();
   const containerRef = useRef<HTMLDivElement>(null);
+  const internalSvgRef = useRef<SVGSVGElement>(null);
+  const svgRef = externalSvgRef ?? internalSvgRef;
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const { isDragging, handlers } = useGridDrag();
   useGridZoom(containerRef);
@@ -80,14 +90,18 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
       className={`grid-view${isDragging ? ' grid-view--dragging' : ''}`}
       ref={containerRef}
       onMouseDown={handlers.onMouseDown}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={onContextMenu ?? ((e) => e.preventDefault())}
     >
       <svg
+        ref={svgRef}
         width="100%"
         height="100%"
         viewBox={`${offset.x} ${offset.y} ${viewWidth} ${viewHeight}`}
         xmlns="http://www.w3.org/2000/svg"
         onClick={() => onCellClick({ x: 0, y: 0 }, false)} // cellExists=false: セル外クリック、座標はダミー値
+        onMouseDown={selectionHandlers?.onMouseDown}
+        onMouseMove={selectionHandlers?.onMouseMove}
+        onMouseUp={selectionHandlers?.onMouseUp}
       >
         <defs>
           <marker
@@ -199,6 +213,21 @@ export function GridView({ circuit, cellStates, selectedCells, onCellClick, cell
             />
           );
         })}
+
+        {/* 矩形選択オーバーレイ */}
+        {selectionRect && (
+          <rect
+            x={Math.min(selectionRect.startX, selectionRect.currentX)}
+            y={Math.min(selectionRect.startY, selectionRect.currentY)}
+            width={Math.abs(selectionRect.currentX - selectionRect.startX)}
+            height={Math.abs(selectionRect.currentY - selectionRect.startY)}
+            fill="rgba(66, 133, 244, 0.15)"
+            stroke="rgba(66, 133, 244, 0.6)"
+            strokeWidth={1}
+            strokeDasharray="4 2"
+            pointerEvents="none"
+          />
+        )}
       </svg>
     </div>
   );
