@@ -102,9 +102,10 @@ export function resolveCircuitInput(
 
 ## 既存タスクの陳腐化
 
-### 4. pane-close-orphan.md が参照するコードが存在しない
+### 4. pane-close-orphan.md が参照するコードが存在しない ✅ 完了
 
 **重要度: high（タスク管理上）**
+**ステータス: 完了** — `docs-ai/done-tasks/pane-close-orphan.md` に移動済み
 
 #### 問題点
 
@@ -116,9 +117,10 @@ export function resolveCircuitInput(
 
 ---
 
-### 5. circuit-container-srp.md の記述が一部陳腐化
+### 5. circuit-container-srp.md の記述が一部陳腐化 ✅ 完了
 
 **重要度: low（タスク管理上）**
+**ステータス: 完了** — 責務リスト更新済み、SRP対応実施後 `docs-ai/done-tasks/circuit-container-srp.md` に移動済み
 
 #### 問題点
 
