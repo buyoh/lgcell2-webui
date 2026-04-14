@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { cellSizeAtom, circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
-import { editorModeAtom } from '../stores/editorAtom';
+import { editorModeAtom, placementTargetAtom } from '../stores/editorAtom';
 import { viewSelectedCellsAtom, clipboardAtom } from '../stores/selectionAtom';
 import {
   activePanelIdAtom,
@@ -21,8 +21,8 @@ import { CreateSubCircuitDialog } from '../components/CreateSubCircuitDialog';
 import { ContextMenu } from '../components/ContextMenu';
 import { ErrorPopup } from '../components/ErrorPopup';
 import { PaneContainer } from './PaneContainer';
-import { copySelection, pasteSelection, deleteSelectedWires, deleteRelatedWires } from '../services/circuitOperations';
-import type { CircuitRef, SubCircuitRef } from '../types/circuit';
+import { copySelection, pasteSelection, deleteSelectedWires, deleteRelatedWires, validateModulePlacement, addModule } from '../services/circuitOperations';
+import type { CircuitRef, Pos, SubCircuitRef } from '../types/circuit';
 import { circuitRefEquals } from '../types/circuit';
 import './styles/circuitContainer.scss';
 
@@ -31,6 +31,7 @@ export function CircuitContainer(): React.ReactNode {
   const [circuitInput, setCircuitInput] = useAtom(circuitInputAtom);
   const [mode, setMode] = useAtom(editorModeAtom);
   const [cellSize, setCellSize] = useAtom(cellSizeAtom);
+  const [placementTarget, setPlacementTarget] = useAtom(placementTargetAtom);
 
   const [panels, setPanels] = useAtom(panelsAtom);
   const [activePanelId, setActivePanelId] = useAtom(activePanelIdAtom);
@@ -39,28 +40,57 @@ export function CircuitContainer(): React.ReactNode {
   const activeCircuitRef = useAtomValue(activeCircuitRefAtom);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const simulatorFactory = useMemo(() => new WasmSimulatorFactory(), []);
 
   const { status, currentTick, getCellStates, start, pause, reset } =
     useSimulation(simulatorFactory);
 
+  // サブ回路名一覧
+  const subCircuitNames = useMemo(() => {
+    const subs = project.sub_circuits;
+    return subs ? Array.from(subs.keys()) : [];
+  }, [project]);
+
+  // 配置ハンドラ
+  const handlePlaceModule = useCallback(
+    (pos: Pos) => {
+      if (!placementTarget) return;
+      const subDef = project.sub_circuits?.get(placementTarget);
+      if (!subDef) return;
+
+      const error = validateModulePlacement(circuitInput, subDef, pos);
+      if (error !== null) {
+        setErrorMessage(error);
+        return;
+      }
+
+      const updated = addModule(circuitInput, placementTarget, subDef, pos);
+      setCircuitInput(updated);
+    },
+    [placementTarget, project, circuitInput, setCircuitInput]
+  );
+
   const { selectedCells, handleCellClick, clearSelection } = useCellSelection(
     mode,
     circuitInput,
-    setCircuitInput
+    setCircuitInput,
+    { onPlaceModule: handlePlaceModule }
   );
 
   const [viewSelectedCells, setViewSelectedCells] = useAtom(viewSelectedCellsAtom);
   const [clipboard, setClipboard] = useAtom(clipboardAtom);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // モード切替時に選択状態をクリア
+  // モード切替時に選択状態をクリアし、place-sub 以外では配置対象をリセット
   useEffect(() => {
     clearSelection();
     setViewSelectedCells([]);
-  }, [mode, clearSelection, setViewSelectedCells]);
+    if (mode !== 'place-sub') {
+      setPlacementTarget(null);
+    }
+  }, [mode, clearSelection, setViewSelectedCells, setPlacementTarget]);
 
   // 統合された selectedCells
   const mergedSelectedCells = mode === 'view' ? viewSelectedCells : selectedCells;
@@ -193,9 +223,27 @@ export function CircuitContainer(): React.ReactNode {
     [setActivePanelId]
   );
 
+  const handleModeChange = useCallback(
+    (newMode: typeof mode) => {
+      setMode(newMode);
+      if (newMode === 'place-sub' && subCircuitNames.length > 0 && !placementTarget) {
+        setPlacementTarget(subCircuitNames[0]);
+      }
+    },
+    [setMode, subCircuitNames, placementTarget, setPlacementTarget]
+  );
+
   return (
     <div className="circuit-container">
-      <Toolbar mode={mode} onModeChange={setMode} cellSize={cellSize} onCellSizeChange={setCellSize} />
+      <Toolbar
+        mode={mode}
+        onModeChange={handleModeChange}
+        cellSize={cellSize}
+        onCellSizeChange={setCellSize}
+        subCircuitNames={subCircuitNames}
+        placementTarget={placementTarget}
+        onPlacementTargetChange={setPlacementTarget}
+      />
       <div className="circuit-container__body">
         <CircuitListSidebar
           circuitRefs={circuitRefs}

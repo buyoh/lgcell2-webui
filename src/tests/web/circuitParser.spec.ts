@@ -66,4 +66,79 @@ describe('parseCircuit', () => {
     const circuit = parseCircuit(input);
     expect(circuit.bounds).toEqual({ minX: -1, maxX: 1, minY: -2, maxY: 2 });
   });
+
+  it('モジュールを含む回路のパース: モジュールポートがセルとして含まれる', () => {
+    const input: WasmCircuitInput = {
+      wires: [],
+      modules: [{
+        type: 'sub',
+        sub_circuit: 'inverter',
+        input: [[0, 0], [0, 1]],
+        output: [[1, 0], [1, 1]],
+      }],
+    };
+    const circuit = parseCircuit(input);
+    expect(circuit.cells).toHaveLength(4);
+    expect(circuit.cells).toEqual(
+      expect.arrayContaining([
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+      ])
+    );
+  });
+
+  it('モジュールポートの座標が ModuleRect に正しく格納される', () => {
+    const input: WasmCircuitInput = {
+      wires: [],
+      modules: [{
+        type: 'sub',
+        sub_circuit: 'nand',
+        input: [[2, 3], [2, 4]],
+        output: [[3, 3]],
+      }],
+    };
+    const circuit = parseCircuit(input);
+    expect(circuit.modules).toHaveLength(1);
+    expect(circuit.modules[0]).toEqual({
+      subCircuit: 'nand',
+      inputPorts: [{ x: 2, y: 3 }, { x: 2, y: 4 }],
+      outputPorts: [{ x: 3, y: 3 }],
+    });
+  });
+
+  it('bounds がモジュールポートを含む', () => {
+    const input: WasmCircuitInput = {
+      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      modules: [{
+        type: 'sub',
+        sub_circuit: 'inverter',
+        input: [[5, 5]],
+        output: [[6, 6]],
+      }],
+    };
+    const circuit = parseCircuit(input);
+    expect(circuit.bounds).toEqual({ minX: 0, maxX: 6, minY: 0, maxY: 6 });
+  });
+
+  it('ワイヤもモジュールもない場合 modules は空配列', () => {
+    const input: WasmCircuitInput = { wires: [] };
+    const circuit = parseCircuit(input);
+    expect(circuit.modules).toEqual([]);
+  });
+
+  it('sub_circuit が undefined のモジュールは空文字列になる', () => {
+    const input: WasmCircuitInput = {
+      wires: [],
+      modules: [{
+        type: 'sub',
+        sub_circuit: undefined,
+        input: [[0, 0]],
+        output: [[1, 0]],
+      }],
+    };
+    const circuit = parseCircuit(input);
+    expect(circuit.modules[0].subCircuit).toBe('');
+  });
 });

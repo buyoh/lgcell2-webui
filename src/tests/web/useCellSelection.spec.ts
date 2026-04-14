@@ -18,6 +18,14 @@ function setup(mode: EditorMode, circuit = baseCircuit) {
   return { result, setCircuitInput };
 }
 
+function setupWithOptions(mode: EditorMode, options: { onPlaceModule?: (pos: { x: number; y: number }) => void }, circuit = baseCircuit) {
+  const setCircuitInput = jest.fn((input: WasmCircuitInput) => input);
+  const { result } = renderHook(() =>
+    useCellSelection(mode, circuit, setCircuitInput, options)
+  );
+  return { result, setCircuitInput };
+}
+
 describe('useCellSelection', () => {
   describe('view モード', () => {
     it('セルクリックしても何も起きない', () => {
@@ -212,6 +220,41 @@ describe('useCellSelection', () => {
       });
 
       expect(result.current.selectedCells).toEqual([]);
+    });
+  });
+
+  describe('place-sub モード', () => {
+    it('onPlaceModule コールバックが呼ばれる', () => {
+      const onPlaceModule = jest.fn();
+      const { result } = setupWithOptions('place-sub', { onPlaceModule });
+
+      act(() => {
+        result.current.handleCellClick({ x: 3, y: 4 }, true);
+      });
+
+      expect(onPlaceModule).toHaveBeenCalledTimes(1);
+      expect(onPlaceModule).toHaveBeenCalledWith({ x: 3, y: 4 });
+    });
+
+    it('onPlaceModule が未設定でもエラーにならない', () => {
+      const { result } = setupWithOptions('place-sub', {});
+
+      act(() => {
+        result.current.handleCellClick({ x: 3, y: 4 }, true);
+      });
+
+      expect(result.current.selectedCells).toEqual([]);
+    });
+
+    it('cellExists が false でも onPlaceModule が呼ばれる', () => {
+      const onPlaceModule = jest.fn();
+      const { result } = setupWithOptions('place-sub', { onPlaceModule });
+
+      act(() => {
+        result.current.handleCellClick({ x: 0, y: 0 }, false);
+      });
+
+      expect(onPlaceModule).toHaveBeenCalledTimes(1);
     });
   });
 });

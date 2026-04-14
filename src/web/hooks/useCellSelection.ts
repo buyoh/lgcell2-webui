@@ -13,7 +13,10 @@ export interface UseCellSelectionResult {
 export function useCellSelection(
   mode: EditorMode,
   circuitInput: WasmCircuitInput,
-  setCircuitInput: (input: WasmCircuitInput) => void
+  setCircuitInput: (input: WasmCircuitInput) => void,
+  options?: {
+    onPlaceModule?: (pos: Pos) => void;
+  }
 ): UseCellSelectionResult {
   const [selectedCells, setSelectedCells] = useState<Pos[]>([]);
 
@@ -24,6 +27,11 @@ export function useCellSelection(
   const handleCellClick = useCallback(
     (pos: Pos, cellExists: boolean) => {
       if (mode === 'view') return;
+
+      if (mode === 'place-sub') {
+        options?.onPlaceModule?.(pos);
+        return;
+      }
 
       if (!cellExists) {
         setSelectedCells([]);
@@ -64,7 +72,7 @@ export function useCellSelection(
 
       setSelectedCells([]);
     },
-    [mode, circuitInput, setCircuitInput, selectedCells]
+    [mode, circuitInput, setCircuitInput, selectedCells, options]
   );
 
   return { selectedCells, handleCellClick, clearSelection };

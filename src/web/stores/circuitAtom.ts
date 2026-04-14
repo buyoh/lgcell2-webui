@@ -45,7 +45,7 @@ export const circuitInputAtom = atom(
       const newSubs = new Map(project.sub_circuits ?? new Map());
       const existing = newSubs.get(ref.id);
       if (existing) {
-        newSubs.set(ref.id, { ...existing, wires: newInput.wires });
+        newSubs.set(ref.id, { ...existing, wires: newInput.wires, modules: newInput.modules });
       }
       set(projectAtom, { ...project, sub_circuits: newSubs });
     }

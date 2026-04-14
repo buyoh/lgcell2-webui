@@ -2,21 +2,21 @@
 
 ## ステータス
 
-- [ ] Phase 1: 配置ロジック・データモデル拡張
-  - [ ] `EditorMode` に `'place-sub'` を追加
-  - [ ] `placementTargetAtom` の追加
-  - [ ] `circuitInputAtom` の読み書きをサブ回路の `modules` に対応
-  - [ ] `parseCircuit` をモジュールポートセルに対応
-  - [ ] `Circuit` 型にモジュール描画情報を追加
-  - [ ] `circuitOperations.ts` に `addModule()` / `validateModulePlacement()` 追加
-  - [ ] テストの作成
-- [ ] Phase 2: UI コンポーネント・統合
-  - [ ] Toolbar に Place モードボタンとサブ回路セレクタを追加
-  - [ ] GridView にモジュールポート・境界の描画を追加
-  - [ ] `useCellSelection` を配置モードに対応
-  - [ ] `ErrorPopup` コンポーネントの作成
-  - [ ] `CircuitContainer` への統合
-  - [ ] テストの作成
+- [x] Phase 1: 配置ロジック・データモデル拡張
+  - [x] `EditorMode` に `'place-sub'` を追加
+  - [x] `placementTargetAtom` の追加
+  - [x] `circuitInputAtom` の読み書きをサブ回路の `modules` に対応
+  - [x] `parseCircuit` をモジュールポートセルに対応
+  - [x] `Circuit` 型にモジュール描画情報を追加
+  - [x] `circuitOperations.ts` に `addModule()` / `validateModulePlacement()` 追加
+  - [x] テストの作成
+- [x] Phase 2: UI コンポーネント・統合
+  - [x] Toolbar に Place モードボタンとサブ回路セレクタを追加
+  - [x] GridView にモジュールポート・境界の描画を追加
+  - [x] `useCellSelection` を配置モードに対応
+  - [x] `ErrorPopup` コンポーネントの作成（既存）
+  - [x] `CircuitContainer` への統合
+  - [x] テストの作成
 
 ## 概要
 

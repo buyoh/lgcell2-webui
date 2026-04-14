@@ -1,5 +1,5 @@
 import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
-import type { Circuit, GridBounds, Pos, Wire } from '../types/circuit';
+import type { Circuit, GridBounds, ModuleRect, Pos, Wire } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 
 /** WasmCircuitInput をパースし、描画用の Circuit に変換する */
@@ -13,6 +13,21 @@ export function parseCircuit(input: WasmCircuitInput): Circuit {
     cellSet.add(posKey(src.x, src.y));
     cellSet.add(posKey(dst.x, dst.y));
     wires.push({ src, dst, kind: w.kind });
+  }
+
+  // モジュールポートからセルを抽出
+  const modules: ModuleRect[] = [];
+  for (const m of input.modules ?? []) {
+    const inputPorts: Pos[] = m.input.map(([x, y]) => ({ x, y }));
+    const outputPorts: Pos[] = m.output.map(([x, y]) => ({ x, y }));
+    for (const p of [...inputPorts, ...outputPorts]) {
+      cellSet.add(posKey(p.x, p.y));
+    }
+    modules.push({
+      subCircuit: m.sub_circuit ?? '',
+      inputPorts,
+      outputPorts,
+    });
   }
 
   const cells: Pos[] = Array.from(cellSet).map((key) => {
@@ -37,5 +52,5 @@ export function parseCircuit(input: WasmCircuitInput): Circuit {
     bounds = { minX, maxX, minY, maxY };
   }
 
-  return { cells, wires, bounds };
+  return { cells, wires, bounds, modules };
 }

@@ -1,4 +1,4 @@
-import type { WasmCircuitInput, WasmWireInput } from '../libs/lgcell2-core/lgcell2_core';
+import type { WasmCircuitInput, WasmWireInput, WasmSubCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
 import type { Pos, WireKind } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 
@@ -173,4 +173,71 @@ export function deleteRelatedWires(
   );
   if (filtered.length === circuitInput.wires.length) return null;
   return { ...circuitInput, wires: filtered };
+}
+
+/** サブ回路のポート定義から配置セル座標を算出する */
+export function computeModulePorts(
+  subCircuit: WasmSubCircuitInput,
+  topLeft: Pos
+): { input: [number, number][]; output: [number, number][] } {
+  const input: [number, number][] = subCircuit.sub_input.map((_, i) => [
+    topLeft.x, topLeft.y + i,
+  ]);
+  const output: [number, number][] = subCircuit.sub_output.map((_, i) => [
+    topLeft.x + 1, topLeft.y + i,
+  ]);
+  return { input, output };
+}
+
+/** 配置バリデーション。null なら有効、string ならエラーメッセージ */
+export function validateModulePlacement(
+  circuitInput: WasmCircuitInput,
+  subCircuit: WasmSubCircuitInput,
+  topLeft: Pos
+): string | null {
+  if (subCircuit.sub_input.length + subCircuit.sub_output.length === 0) {
+    return 'サブ回路にポートが定義されていません';
+  }
+
+  const ports = computeModulePorts(subCircuit, topLeft);
+  const allNewPorts = new Set([...ports.input, ...ports.output].map(([x, y]) => posKey(x, y)));
+
+  // 既存モジュールポートとの重複チェック
+  for (const m of circuitInput.modules ?? []) {
+    for (const p of [...m.input, ...m.output]) {
+      if (allNewPorts.has(posKey(p[0], p[1]))) {
+        return '他のモジュールと重複しています';
+      }
+    }
+  }
+
+  // 出力ポートへの入力ワイヤチェック
+  const outputPortSet = new Set(ports.output.map(([x, y]) => posKey(x, y)));
+  for (const w of circuitInput.wires) {
+    if (outputPortSet.has(posKey(w.dst[0], w.dst[1]))) {
+      return '出力ポートに入力ワイヤが接続されています';
+    }
+  }
+
+  return null;
+}
+
+/** モジュールを回路に追加する */
+export function addModule(
+  circuitInput: WasmCircuitInput,
+  subCircuitName: string,
+  subCircuit: WasmSubCircuitInput,
+  topLeft: Pos
+): WasmCircuitInput {
+  const ports = computeModulePorts(subCircuit, topLeft);
+  const newModule = {
+    type: 'sub',
+    sub_circuit: subCircuitName,
+    input: ports.input,
+    output: ports.output,
+  };
+  return {
+    ...circuitInput,
+    modules: [...(circuitInput.modules ?? []), newModule],
+  };
 }

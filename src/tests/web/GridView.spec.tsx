@@ -28,6 +28,7 @@ const mockCircuit: Circuit = {
       kind: 'positive',
     },
   ],
+  modules: [],
 };
 
 const mockCellStates: CellStateMap = new Map([['0,0', true]]);

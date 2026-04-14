@@ -2,7 +2,7 @@
 export type WireKind = 'positive' | 'negative';
 
 /** エディタのモード */
-export type EditorMode = 'view' | 'positive' | 'negative' | 'delete';
+export type EditorMode = 'view' | 'positive' | 'negative' | 'delete' | 'place-sub';
 
 /** グリッド座標 */
 export interface Pos {
@@ -35,11 +35,19 @@ export interface GridBounds {
   maxY: number;
 }
 
+/** モジュールの描画情報 */
+export interface ModuleRect {
+  subCircuit: string;
+  inputPorts: Pos[];
+  outputPorts: Pos[];
+}
+
 /** パース済み回路データ（描画用） */
 export interface Circuit {
   cells: Pos[];
   wires: Wire[];
   bounds: GridBounds;
+  modules: ModuleRect[];
 }
 
 /** セル座標をキーとした状態マップ。キーは "x,y" 形式の文字列 */

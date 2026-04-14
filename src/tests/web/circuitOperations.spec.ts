@@ -8,6 +8,9 @@ import {
   pasteSelection,
   deleteSelectedWires,
   deleteRelatedWires,
+  computeModulePorts,
+  validateModulePlacement,
+  addModule,
 } from '../../web/services/circuitOperations';
 
 // --- テストデータ ---
@@ -257,5 +260,153 @@ describe('deleteRelatedWires', () => {
     const result = deleteRelatedWires(threeWireCircuit, selected);
     expect(result).not.toBeNull();
     expect(result!.wires).toHaveLength(0);
+  });
+});
+
+// --- computeModulePorts ---
+
+describe('computeModulePorts', () => {
+  it('入出力ポートの座標が正しく算出される', () => {
+    const subCircuit = {
+      wires: [],
+      sub_input: [[0, 0], [0, 1]] as [number, number][],
+      sub_output: [[1, 0], [1, 1], [1, 2]] as [number, number][],
+    };
+    const result = computeModulePorts(subCircuit, { x: 3, y: 5 });
+    expect(result.input).toEqual([[3, 5], [3, 6]]);
+    expect(result.output).toEqual([[4, 5], [4, 6], [4, 7]]);
+  });
+
+  it('入力のみのサブ回路', () => {
+    const subCircuit = {
+      wires: [],
+      sub_input: [[0, 0]] as [number, number][],
+      sub_output: [] as [number, number][],
+    };
+    const result = computeModulePorts(subCircuit, { x: 0, y: 0 });
+    expect(result.input).toEqual([[0, 0]]);
+    expect(result.output).toEqual([]);
+  });
+
+  it('出力のみのサブ回路', () => {
+    const subCircuit = {
+      wires: [],
+      sub_input: [] as [number, number][],
+      sub_output: [[1, 0]] as [number, number][],
+    };
+    const result = computeModulePorts(subCircuit, { x: 2, y: 3 });
+    expect(result.input).toEqual([]);
+    expect(result.output).toEqual([[3, 3]]);
+  });
+});
+
+// --- validateModulePlacement ---
+
+describe('validateModulePlacement', () => {
+  const subWithPorts = {
+    wires: [],
+    sub_input: [[0, 0]] as [number, number][],
+    sub_output: [[1, 0]] as [number, number][],
+  };
+
+  const subNoPorts = {
+    wires: [],
+    sub_input: [] as [number, number][],
+    sub_output: [] as [number, number][],
+  };
+
+  it('ポートなしサブ回路はエラー', () => {
+    const result = validateModulePlacement(emptyCircuit, subNoPorts, { x: 0, y: 0 });
+    expect(result).toBe('サブ回路にポートが定義されていません');
+  });
+
+  it('既存モジュールとの重複を検出', () => {
+    const circuit: WasmCircuitInput = {
+      wires: [],
+      modules: [{
+        type: 'sub',
+        sub_circuit: 'other',
+        input: [[0, 0]],
+        output: [[1, 0]],
+      }],
+    };
+    const result = validateModulePlacement(circuit, subWithPorts, { x: 0, y: 0 });
+    expect(result).toBe('他のモジュールと重複しています');
+  });
+
+  it('出力ポートへの入力ワイヤを検出', () => {
+    const circuit: WasmCircuitInput = {
+      wires: [{ src: [5, 5], dst: [1, 0], kind: 'positive' }],
+    };
+    const result = validateModulePlacement(circuit, subWithPorts, { x: 0, y: 0 });
+    expect(result).toBe('出力ポートに入力ワイヤが接続されています');
+  });
+
+  it('有効な配置は null を返す', () => {
+    const result = validateModulePlacement(emptyCircuit, subWithPorts, { x: 0, y: 0 });
+    expect(result).toBeNull();
+  });
+
+  it('重複しない位置への配置は有効', () => {
+    const circuit: WasmCircuitInput = {
+      wires: [],
+      modules: [{
+        type: 'sub',
+        sub_circuit: 'other',
+        input: [[0, 0]],
+        output: [[1, 0]],
+      }],
+    };
+    const result = validateModulePlacement(circuit, subWithPorts, { x: 5, y: 5 });
+    expect(result).toBeNull();
+  });
+});
+
+// --- addModule ---
+
+describe('addModule', () => {
+  it('正常な配置でモジュールが追加される', () => {
+    const subCircuit = {
+      wires: [],
+      sub_input: [[0, 0]] as [number, number][],
+      sub_output: [[1, 0]] as [number, number][],
+    };
+    const result = addModule(emptyCircuit, 'inverter', subCircuit, { x: 3, y: 2 });
+    expect(result.modules).toHaveLength(1);
+    expect(result.modules![0]).toEqual({
+      type: 'sub',
+      sub_circuit: 'inverter',
+      input: [[3, 2]],
+      output: [[4, 2]],
+    });
+  });
+
+  it('既存モジュールがある回路に追加できる', () => {
+    const circuit: WasmCircuitInput = {
+      wires: [],
+      modules: [{
+        type: 'sub',
+        sub_circuit: 'other',
+        input: [[0, 0]],
+        output: [[1, 0]],
+      }],
+    };
+    const subCircuit = {
+      wires: [],
+      sub_input: [[0, 0]] as [number, number][],
+      sub_output: [[1, 0]] as [number, number][],
+    };
+    const result = addModule(circuit, 'inverter', subCircuit, { x: 5, y: 5 });
+    expect(result.modules).toHaveLength(2);
+  });
+
+  it('元の回路のワイヤが保持される', () => {
+    const subCircuit = {
+      wires: [],
+      sub_input: [[0, 0]] as [number, number][],
+      sub_output: [[1, 0]] as [number, number][],
+    };
+    const result = addModule(threeWireCircuit, 'inverter', subCircuit, { x: 10, y: 10 });
+    expect(result.wires).toEqual(threeWireCircuit.wires);
   });
 });

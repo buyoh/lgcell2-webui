@@ -58,6 +58,15 @@
     &--view {
       background-color: $color-neutral;
     }
+
+    &--place-sub {
+      background-color: #8b5cf6;
+    }
+
+    &:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
   }
 
   &__size-input {
@@ -69,6 +78,22 @@
     background-color: $primary-mid;
     color: $text-light;
     text-align: center;
+    font-family: inherit;
+
+    &:focus {
+      outline: none;
+      border-color: $color-positive;
+      box-shadow: 0 0 0 2px $focus-shadow;
+    }
+  }
+
+  &__select {
+    padding: 2px 4px;
+    font-size: 0.8rem;
+    border: 1px solid $primary-border;
+    border-radius: 4px;
+    background-color: $primary-mid;
+    color: $text-light;
     font-family: inherit;
 
     &:focus {
