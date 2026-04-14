@@ -78,9 +78,18 @@ export function resolveCircuitInput(
 
 ---
 
-### 3. useSimulation のシミュレータ生成時エラーハンドリング不足
+### 3. useSimulation のシミュレータ生成時エラーハンドリング不足 ✅ 完了
 
 **重要度: low**
+**ステータス: 完了**
+
+#### 実施内容
+
+- `ISimulatorFactory.create` の戻り値を `ISimulator | null` に変更（案B）
+- `WasmSimulatorFactory.create` に try-catch を追加し、失敗時 null を返す
+- `useSimulation` の `start` で null チェックし失敗パネルをスキップ
+- テスト追加: 部分失敗ケース・全失敗ケースの 2 件
+- 全テスト pass (22 suites, 185 tests)
 
 #### 問題点
 

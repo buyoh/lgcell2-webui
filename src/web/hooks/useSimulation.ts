@@ -67,6 +67,7 @@ export function useSimulation(
       for (const panel of panels) {
         const circuitInput = resolveCircuitInput(project, panel.circuitRef);
         const sim = factoryRef.current.create(circuitInput);
+        if (!sim) continue; // シミュレータ生成失敗時はスキップ
         newSimulators.set(panel.id, sim);
         newCellStatesMap.set(panel.id, toCellStateMap(sim.getState()));
       }

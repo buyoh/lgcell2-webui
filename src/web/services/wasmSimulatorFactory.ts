@@ -6,7 +6,11 @@ import type { ISimulator, ISimulatorFactory } from './simulationService';
 
 /** WasmSimulator を生成する本番用ファクトリ */
 export class WasmSimulatorFactory implements ISimulatorFactory {
-  create(input: WasmCircuitInput): ISimulator {
-    return new WasmSimulator(input);
+  create(input: WasmCircuitInput): ISimulator | null {
+    try {
+      return new WasmSimulator(input);
+    } catch {
+      return null;
+    }
   }
 }

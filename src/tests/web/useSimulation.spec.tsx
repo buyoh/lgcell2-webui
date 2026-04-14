@@ -67,7 +67,7 @@ class StubSimulatorFactory implements ISimulatorFactory {
     return this;
   }
 
-  create(input: WasmCircuitInput): ISimulator {
+  create(input: WasmCircuitInput): ISimulator | null {
     this.createdInputs.push(input);
     const states = this.statesPerInput.get(this.keyOf(input)) ?? [];
     const sim = new StubSimulator(states);
@@ -391,6 +391,80 @@ describe('useSimulation', () => {
         generators: inputMain.generators,
       });
       expect(factory.createdInputs[1]).toEqual({ wires: inputSub.wires });
+    });
+  });
+
+  describe('シミュレータ生成失敗', () => {
+    /** create() が null を返すファクトリ */
+    class FailingSimulatorFactory implements ISimulatorFactory {
+      readonly createdInputs: WasmCircuitInput[] = [];
+      create(input: WasmCircuitInput): ISimulator | null {
+        this.createdInputs.push(input);
+        return null;
+      }
+    }
+
+    it('create() が null を返すパネルはスキップし、他のパネルは正常に動作する', () => {
+      const input1: WasmCircuitInput = { wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }] };
+      const input2: WasmCircuitInput = { wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }] };
+
+      const states1: WasmCellState[] = [{ x: 0, y: 0, value: true }];
+
+      /** 最初のパネルだけ成功し、2番目は null を返すファクトリ */
+      class PartialFailFactory implements ISimulatorFactory {
+        readonly created: StubSimulator[] = [];
+        private callCount = 0;
+        create(input: WasmCircuitInput): ISimulator | null {
+          this.callCount++;
+          if (this.callCount === 1) {
+            const sim = new StubSimulator(states1);
+            this.created.push(sim);
+            return sim;
+          }
+          return null;
+        }
+      }
+
+      const factory = new PartialFailFactory();
+      const subId = 'sub1';
+      const project = makeProjectWithSub(input1, subId, input2);
+      const store = setupStore([
+        makePanel('p1', MAIN_CIRCUIT_REF),
+        makePanel('p2', { main: false, id: subId }),
+      ], project);
+
+      const { result } = renderHook(() => useSimulation(factory), {
+        wrapper: createWrapper(store),
+      });
+
+      act(() => { result.current.start(); });
+
+      // 成功パネルの状態は取得できる
+      const cs1 = result.current.getCellStates('p1');
+      expect(cs1.get('0,0')).toBe(true);
+
+      // 失敗パネルは空
+      const cs2 = result.current.getCellStates('p2');
+      expect(cs2.size).toBe(0);
+
+      expect(result.current.status).toBe('running');
+    });
+
+    it('全パネルで create() が null を返しても start は正常に完了する', () => {
+      const factory = new FailingSimulatorFactory();
+      const store = setupStore([makePanel('p1'), makePanel('p2')]);
+      const { result } = renderHook(() => useSimulation(factory), {
+        wrapper: createWrapper(store),
+      });
+
+      act(() => { result.current.start(); });
+
+      expect(result.current.status).toBe('running');
+      expect(factory.createdInputs).toHaveLength(2);
+
+      // tick を進めてもクラッシュしない
+      act(() => { jest.advanceTimersByTime(200); });
+      expect(result.current.currentTick).toBe(0);
     });
   });
 });

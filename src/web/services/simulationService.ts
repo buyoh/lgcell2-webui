@@ -15,7 +15,7 @@ export interface ISimulator {
 
 /** ISimulator を生成するファクトリのインターフェース */
 export interface ISimulatorFactory {
-  create(input: WasmCircuitInput): ISimulator;
+  create(input: WasmCircuitInput): ISimulator | null;
 }
 
 /** WasmCellState[] を CellStateMap に変換する */
