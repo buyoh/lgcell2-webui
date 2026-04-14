@@ -22,7 +22,7 @@ describe('useGridDrag', () => {
     expect(result.current.isDragging).toBe(false);
   });
 
-  it('右クリック(button=2) の mousedown と mousemove で viewport offset が更新される', () => {
+  it('shift+左クリック(button=0, shiftKey=true) の mousedown と mousemove で viewport offset が更新される', () => {
     const store = createStore();
     const { result } = renderHook(() => useGridDrag(), {
       wrapper: createWrapper(store),
@@ -31,7 +31,8 @@ describe('useGridDrag', () => {
 
     act(() => {
       result.current.handlers.onMouseDown({
-        button: 2,
+        button: 0,
+        shiftKey: true,
         clientX: 100,
         clientY: 120,
         preventDefault,
@@ -47,7 +48,7 @@ describe('useGridDrag', () => {
     expect(result.current.isDragging).toBe(true);
   });
 
-  it('左クリック(button=0) の mousedown ではドラッグが開始されない', () => {
+  it('左クリック(button=0, shiftKey=false) の mousedown ではドラッグが開始されない', () => {
     const store = createStore();
     const { result } = renderHook(() => useGridDrag(), {
       wrapper: createWrapper(store),
@@ -80,7 +81,8 @@ describe('useGridDrag', () => {
 
     act(() => {
       result.current.handlers.onMouseDown({
-        button: 2,
+        button: 0,
+        shiftKey: true,
         clientX: 40,
         clientY: 50,
         preventDefault: jest.fn(),
@@ -104,5 +106,31 @@ describe('useGridDrag', () => {
     });
 
     expect(store.get(viewportOffsetAtom)).toEqual({ x: 30, y: 30 });
+  });
+
+  it('右クリック(button=2) の mousedown ではドラッグが開始されない', () => {
+    const store = createStore();
+    const { result } = renderHook(() => useGridDrag(), {
+      wrapper: createWrapper(store),
+    });
+    const preventDefault = jest.fn();
+
+    act(() => {
+      result.current.handlers.onMouseDown({
+        button: 2,
+        shiftKey: false,
+        clientX: 100,
+        clientY: 120,
+        preventDefault,
+      } as unknown as React.MouseEvent<HTMLElement>);
+    });
+
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 80, clientY: 90 }));
+    });
+
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(store.get(viewportOffsetAtom)).toEqual({ x: 0, y: 0 });
+    expect(result.current.isDragging).toBe(false);
   });
 });

@@ -15,7 +15,7 @@ const DRAG_THRESHOLD = 5; // px
 
 export interface UseGridDragResult {
   isDragging: boolean;
-  /** 直前の右クリックがドラッグだったかどうか */
+  /** 直前のshift+左ドラッグがドラッグだったかどうか */
   didDrag: boolean;
   handlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
@@ -80,7 +80,7 @@ export function useGridDrag(): UseGridDragResult {
   }, [handleMouseMove, handleMouseUp, isDragging, isPending]);
 
   const onMouseDown = useCallback((event: React.MouseEvent<HTMLElement>) => {
-    if (event.button !== 2) return; // 右クリックのみドラッグ開始
+    if (event.button !== 0 || !event.shiftKey) return; // shift+左クリックのみドラッグ開始
     event.preventDefault();
     pendingDragRef.current = {
       startX: event.clientX,

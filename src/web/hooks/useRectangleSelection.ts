@@ -53,6 +53,7 @@ export function useRectangleSelection(
     (event: React.MouseEvent<SVGSVGElement>) => {
       if (mode !== 'view') return;
       if (event.button !== 0) return;
+      if (event.shiftKey) return; // shift+左ドラッグはviewport移動用
 
       const svgPoint = clientToSvg(event, svgRef);
       if (!svgPoint) return;
