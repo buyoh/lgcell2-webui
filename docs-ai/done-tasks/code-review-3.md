@@ -50,9 +50,10 @@ export function resolveCircuitInput(
 
 ---
 
-### 2. デッドコード: 未使用の LayoutNode 関連型定義
+### 2. デッドコード: 未使用の LayoutNode 関連型定義 ✅ 完了
 
 **重要度: low**
+**ステータス: 完了** — 再実装の可能性があるため、独立タスク `docs-ai/tasks/layout-node-dead-code.md` として分離
 
 #### 問題点
 
