@@ -1,25 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { cellSizeAtom, circuitAtom, circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAtom, useAtomValue } from 'jotai';
+import { cellSizeAtom, circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
 import { editorModeAtom } from '../stores/editorAtom';
 import { viewSelectedCellsAtom, clipboardAtom } from '../stores/selectionAtom';
 import {
   activePanelIdAtom,
   openCircuitTab,
   closeTab,
-  panelAtomsAtom,
   panelsAtom,
 } from '../stores/panelAtom';
 import { projectAtom, circuitRefsAtom, addSubCircuit, removeSubCircuit, validateSubCircuitName } from '../stores/projectAtom';
-import { CELL_GAP } from '../utils/gridGeometry';
-import { parseCircuit } from '../services/circuitParser';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
 import { useSimulation } from '../hooks/useSimulation';
 import { useCellSelection } from '../hooks/useCellSelection';
-import { useRectangleSelection } from '../hooks/useRectangleSelection';
-import { PaneAtomsContext } from '../hooks/PaneAtomsContext';
-import type { PaneAtoms } from '../hooks/PaneAtomsContext';
-import { GridView } from '../components/GridView';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
 import { TabBar } from '../components/TabBar';
@@ -27,8 +20,9 @@ import { CircuitListSidebar } from '../components/CircuitListSidebar';
 import { CreateSubCircuitDialog } from '../components/CreateSubCircuitDialog';
 import { ContextMenu } from '../components/ContextMenu';
 import { ErrorPopup } from '../components/ErrorPopup';
+import { PaneContainer } from './PaneContainer';
 import { copySelection, pasteSelection, deleteSelectedWires, deleteRelatedWires } from '../services/circuitOperations';
-import type { PanelId, Pos, CircuitRef, SubCircuitRef } from '../types/circuit';
+import type { CircuitRef, SubCircuitRef } from '../types/circuit';
 import { circuitRefEquals } from '../types/circuit';
 import './styles/circuitContainer.scss';
 
@@ -220,13 +214,12 @@ export function CircuitContainer(): React.ReactNode {
           />
           <div className="circuit-container__grid-area">
             {activePanelId !== null && (
-              <ActivePaneContent
+              <PaneContainer
                 activePanelId={activePanelId}
                 getCellStates={getCellStates}
                 selectedCells={mergedSelectedCells}
                 onCellClick={handleCellClick}
                 mode={mode}
-                circuitInput={circuitInput}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   if (mode !== 'view') return;
@@ -270,128 +263,5 @@ export function CircuitContainer(): React.ReactNode {
         />
       )}
     </div>
-  );
-}
-
-/** ActivePaneContent — アクティブパネルの内容をレンダリングする内部コンポーネント */
-function ActivePaneContent({
-  activePanelId,
-  getCellStates,
-  selectedCells,
-  onCellClick,
-  mode,
-  circuitInput,
-  onContextMenu,
-}: {
-  activePanelId: PanelId;
-  getCellStates: (id: PanelId) => Map<string, boolean>;
-  selectedCells: Pos[];
-  onCellClick: (pos: Pos, cellExists: boolean) => void;
-  mode: import('../types/circuit').EditorMode;
-  circuitInput: import('../libs/lgcell2-core/lgcell2_core').WasmCircuitInput;
-  onContextMenu: (event: React.MouseEvent) => void;
-}): React.ReactNode {
-  const panels = useAtomValue(panelsAtom);
-  const panelAtomsList = useAtomValue(panelAtomsAtom);
-  const idx = panels.findIndex((p) => p.id === activePanelId);
-  const panelAtom = panelAtomsList[idx];
-  const panel = useAtomValue(panelAtom);
-  const project = useAtomValue(projectAtom);
-
-  const paneCircuitInput = useMemo(() => {
-    const ref = panel.circuitRef;
-    if (ref.main) {
-      return { wires: project.wires, modules: project.modules, generators: project.generators };
-    }
-    const sub = project.sub_circuits?.get(ref.id);
-    return sub ? { wires: sub.wires } : { wires: [] };
-  }, [panel.circuitRef, project]);
-
-  const circuit = useMemo(() => parseCircuit(paneCircuitInput), [paneCircuitInput]);
-  const cellStates = getCellStates(activePanelId);
-
-  const svgRef = useRef<SVGSVGElement>(null);
-  const { selectionRect, handlers: selectionHandlers } = useRectangleSelection(
-    mode,
-    circuit,
-    svgRef,
-    panel.cellSize
-  );
-
-  // ペインごとの Atom を作成
-  const vpAtom = useMemo(
-    () =>
-      atom(
-        (get) => get(panelAtom).viewportOffset,
-        (get, set, update: Pos | ((prev: Pos) => Pos)) => {
-          if (typeof update === 'function') {
-            set(panelAtom, (prev) => ({
-              ...prev,
-              viewportOffset: update(prev.viewportOffset),
-            }));
-          } else {
-            set(panelAtom, (prev) => ({ ...prev, viewportOffset: update }));
-          }
-        }
-      ),
-    [panelAtom]
-  );
-
-  const csAtom = useMemo(
-    () =>
-      atom(
-        (get) => get(panelAtom).cellSize,
-        (get, set, update: number) => {
-          set(panelAtom, (prev) => ({ ...prev, cellSize: update }));
-        }
-      ),
-    [panelAtom]
-  );
-
-  // bounds sync atom
-  const prevBoundsAtom = useMemo(() => atom<{ minX: number; minY: number } | null>(null), []);
-  const syncBoundsAtom = useMemo(
-    () =>
-      atom(null, (get, set, bounds: { minX: number; minY: number }) => {
-        const prev = get(prevBoundsAtom);
-        if (prev) {
-          const pitch = get(csAtom) + CELL_GAP;
-          const dx = (prev.minX - bounds.minX) * pitch;
-          const dy = (prev.minY - bounds.minY) * pitch;
-          if (dx !== 0 || dy !== 0) {
-            set(vpAtom, (prevOffset: Pos) => ({
-              x: prevOffset.x + dx,
-              y: prevOffset.y + dy,
-            }));
-          }
-        }
-        set(prevBoundsAtom, bounds);
-      }),
-    [prevBoundsAtom, csAtom, vpAtom]
-  );
-
-  const paneAtoms: PaneAtoms = useMemo(
-    () => ({
-      viewportOffsetAtom: vpAtom,
-      cellSizeAtom: csAtom,
-      syncBoundsAtom,
-    }),
-    [vpAtom, csAtom, syncBoundsAtom]
-  );
-
-  return (
-    <PaneAtomsContext.Provider value={paneAtoms}>
-      <GridView
-        circuit={circuit}
-        cellStates={cellStates}
-        selectedCells={selectedCells}
-        onCellClick={onCellClick}
-        cellSize={panel.cellSize}
-        selectionRect={selectionRect}
-        selectionHandlers={selectionHandlers}
-        svgRef={svgRef}
-        onContextMenu={onContextMenu}
-      />
-    </PaneAtomsContext.Provider>
   );
 }

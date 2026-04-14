@@ -32,3 +32,27 @@
 
 - `CircuitContainer.tsx` → 新規ファイル作成
 - 既存テストへの影響は小さい（内部リファクタリング）
+
+## 実施内容
+
+- `ActivePaneContent` を `PaneContainer.tsx` へ分離
+- ペインごとの Atom 生成・bounds 同期ロジックを `usePaneScopedAtoms.ts` に抽出
+- `CircuitContainer.tsx` はオーケストレーション責務に限定し、分離コンテナを呼び出す形に変更
+
+## テスト
+
+- 追加: `src/tests/web/usePaneScopedAtoms.spec.tsx`
+	- `viewportOffsetAtom` / `cellSizeAtom` の read-write 反映
+	- `syncBoundsAtom` の差分補正
+	- `cellSize` 変更時の補正量反映
+- 実行結果:
+	- `npm test -- usePaneScopedAtoms.spec.tsx` : pass
+	- `npm test` : pass (21 suites, 179 tests)
+
+## 進捗
+
+- [x] 設計修正方針の確定
+- [x] 実装
+- [x] テスト追加
+- [x] テスト実行
+- [x] 完了（done-tasks へ移動予定）
