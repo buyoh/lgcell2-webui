@@ -21,7 +21,15 @@ const MODES: { value: EditorMode; label: string }[] = [
 ];
 
 /** Toolbar — エディタモード選択UI */
-export function Toolbar({ mode, onModeChange, cellSize, onCellSizeChange, subCircuitNames, placementTarget, onPlacementTargetChange }: ToolbarProps): React.ReactNode {
+export function Toolbar({
+  mode,
+  onModeChange,
+  cellSize,
+  onCellSizeChange,
+  subCircuitNames,
+  placementTarget,
+  onPlacementTargetChange,
+}: ToolbarProps): React.ReactNode {
   const handleSizeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = parseInt(e.target.value, 10);
     // 範囲外の値をクランプする
@@ -55,7 +63,9 @@ export function Toolbar({ mode, onModeChange, cellSize, onCellSizeChange, subCir
             onChange={(e) => onPlacementTargetChange(e.target.value || null)}
           >
             {subCircuitNames.map((name) => (
-              <option key={name} value={name}>{name}</option>
+              <option key={name} value={name}>
+                {name}
+              </option>
             ))}
           </select>
         </>

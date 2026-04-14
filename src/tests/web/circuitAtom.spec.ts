@@ -1,5 +1,9 @@
 import { createStore } from 'jotai';
-import { cellSizeAtom, circuitAtom, circuitInputAtom } from '../../web/stores/circuitAtom';
+import {
+  cellSizeAtom,
+  circuitAtom,
+  circuitInputAtom,
+} from '../../web/stores/circuitAtom';
 import { panelsAtom, activePanelIdAtom } from '../../web/stores/panelAtom';
 import defaultCircuitJson from '../../web/resources/default-circuit.json';
 import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
@@ -47,7 +51,10 @@ describe('circuitAtom', () => {
       store.set(circuitInputAtom, newInput);
       const circuit = store.get(circuitAtom);
       expect(circuit.cells).toHaveLength(2);
-      expect(circuit.wires[0]).toMatchObject({ src: { x: 5, y: 5 }, dst: { x: 6, y: 5 } });
+      expect(circuit.wires[0]).toMatchObject({
+        src: { x: 5, y: 5 },
+        dst: { x: 6, y: 5 },
+      });
     });
   });
 
@@ -68,7 +75,7 @@ describe('circuitAtom', () => {
       store.set(cellSizeAtom, 120);
       const panels = store.get(panelsAtom);
       const activeId = store.get(activePanelIdAtom);
-      const activePanel = panels.find(p => p.id === activeId)!;
+      const activePanel = panels.find((p) => p.id === activeId)!;
       expect(activePanel.cellSize).toBe(120);
     });
 

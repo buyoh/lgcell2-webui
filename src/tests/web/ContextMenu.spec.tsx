@@ -85,7 +85,11 @@ describe('ContextMenu', () => {
 
   it('disabled ボタンクリック時にコールバックが呼ばれない', () => {
     const { getByText } = render(
-      <ContextMenu {...defaultProps} hasSelection={false} hasClipboard={false} />
+      <ContextMenu
+        {...defaultProps}
+        hasSelection={false}
+        hasClipboard={false}
+      />
     );
     fireEvent.click(getByText('Copy'));
     fireEvent.click(getByText('Paste'));

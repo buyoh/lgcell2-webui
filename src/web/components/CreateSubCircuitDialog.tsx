@@ -77,9 +77,7 @@ export function CreateSubCircuitDialog({
             onKeyDown={handleKeyDown}
           />
         </label>
-        {error && (
-          <p className="create-sub-circuit-dialog__error">{error}</p>
-        )}
+        {error && <p className="create-sub-circuit-dialog__error">{error}</p>}
         <div className="create-sub-circuit-dialog__actions">
           <button
             className="create-sub-circuit-dialog__btn create-sub-circuit-dialog__btn--cancel"

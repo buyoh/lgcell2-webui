@@ -54,7 +54,12 @@ export function getVisibleGridRange(
   viewportSize: { width: number; height: number },
   boundsOrigin: { minX: number; minY: number },
   cellSize: number = DEFAULT_CELL_SIZE
-): { startGx: number; startGy: number; visibleCols: number; visibleRows: number } {
+): {
+  startGx: number;
+  startGy: number;
+  visibleCols: number;
+  visibleRows: number;
+} {
   const pitch = cellSize + CELL_GAP;
 
   return {

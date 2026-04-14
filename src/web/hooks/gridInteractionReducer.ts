@@ -4,13 +4,25 @@ import type { Pos, SelectionRect } from '../types/circuit';
 export type InteractionState =
   | { kind: 'idle' }
   | { kind: 'cell-selected'; cell: Pos }
-  | { kind: 'dragging'; startX: number; startY: number; offsetX: number; offsetY: number }
+  | {
+      kind: 'dragging';
+      startX: number;
+      startY: number;
+      offsetX: number;
+      offsetY: number;
+    }
   | { kind: 'rectangle-selecting'; rect: SelectionRect };
 
 /** グリッド操作のアクション */
 export type InteractionAction =
   | { type: 'CELL_CLICK'; pos: Pos; cellExists: boolean }
-  | { type: 'SHIFT_MOUSE_DOWN'; startX: number; startY: number; offsetX: number; offsetY: number }
+  | {
+      type: 'SHIFT_MOUSE_DOWN';
+      startX: number;
+      startY: number;
+      offsetX: number;
+      offsetY: number;
+    }
   | { type: 'RECT_SELECT_START'; svgPoint: { x: number; y: number } }
   | { type: 'MOUSE_UP' }
   | { type: 'CLEAR' };
@@ -18,7 +30,7 @@ export type InteractionAction =
 /** グリッド操作の状態遷移 reducer。副作用を含まない純粋関数。 */
 export function interactionReducer(
   state: InteractionState,
-  action: InteractionAction,
+  action: InteractionAction
 ): InteractionState {
   switch (action.type) {
     case 'CELL_CLICK':

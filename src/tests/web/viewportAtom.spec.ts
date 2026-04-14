@@ -24,7 +24,7 @@ describe('viewportAtom', () => {
     store.set(viewportOffsetAtom, { x: 50, y: 75 });
     const panels = store.get(panelsAtom);
     const activeId = store.get(activePanelIdAtom);
-    const activePanel = panels.find(p => p.id === activeId)!;
+    const activePanel = panels.find((p) => p.id === activeId)!;
     expect(activePanel.viewportOffset).toEqual({ x: 50, y: 75 });
   });
 

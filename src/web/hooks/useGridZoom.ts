@@ -14,7 +14,7 @@ const MAX_CELL_SIZE = 256;
  * 固定されるよう viewport offset を補正する。
  */
 export function useGridZoom(
-  containerRef: React.RefObject<HTMLElement | null>,
+  containerRef: React.RefObject<HTMLElement | null>
 ): void {
   const paneAtoms = usePaneAtoms();
   const csAtom = paneAtoms?.cellSizeAtom ?? cellSizeAtom;
@@ -55,7 +55,10 @@ export function useGridZoom(
       // deltaY の符号のみ使用し、1ステップ分のズーム倍率を適用
       const factor = event.deltaY > 0 ? 1 / ZOOM_FACTOR : ZOOM_FACTOR;
       const newCellSize = Math.round(
-        Math.max(MIN_CELL_SIZE, Math.min(MAX_CELL_SIZE, cellSizeRef.current * factor))
+        Math.max(
+          MIN_CELL_SIZE,
+          Math.min(MAX_CELL_SIZE, cellSizeRef.current * factor)
+        )
       );
 
       // クランプにより変化なしの場合は何もしない

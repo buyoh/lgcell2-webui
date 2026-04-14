@@ -1,8 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
-import type { Circuit, CellStateMap, Pos, SelectionRect } from '../types/circuit';
+import type {
+  Circuit,
+  CellStateMap,
+  Pos,
+  SelectionRect,
+} from '../types/circuit';
 import { useGridZoom } from '../hooks/useGridZoom';
-import { syncViewportWithBoundsAtom, viewportOffsetAtom } from '../stores/viewportAtom';
+import {
+  syncViewportWithBoundsAtom,
+  viewportOffsetAtom,
+} from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
 import {
   cellCenter,
@@ -33,7 +41,19 @@ export interface GridViewProps {
 }
 
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
-export function GridView({ circuit, cellStates, selectedCells, handleCellClick, cellSize, selectionRect, isDragging, containerHandlers, svgHandlers, svgRef: externalSvgRef, onContextMenu }: GridViewProps): React.ReactNode {
+export function GridView({
+  circuit,
+  cellStates,
+  selectedCells,
+  handleCellClick,
+  cellSize,
+  selectionRect,
+  isDragging,
+  containerHandlers,
+  svgHandlers,
+  svgRef: externalSvgRef,
+  onContextMenu,
+}: GridViewProps): React.ReactNode {
   const { bounds, cells, wires, modules } = circuit;
   const { minX, minY } = bounds;
 
@@ -238,7 +258,8 @@ export function GridView({ circuit, cellStates, selectedCells, handleCellClick, 
           const x2 = dst.cx - ux * (cellSize / 4);
           const y2 = dst.cy - uy * (cellSize / 4);
 
-          const color = wire.kind === 'positive' ? COLOR.positive : COLOR.negative;
+          const color =
+            wire.kind === 'positive' ? COLOR.positive : COLOR.negative;
           const markerId =
             wire.kind === 'positive' ? 'arrow-positive' : 'arrow-negative';
 

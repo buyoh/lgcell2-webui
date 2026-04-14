@@ -80,7 +80,10 @@ const sampleInput: WasmCircuitInput = {
   wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
 };
 
-function makePanel(id: string, circuitRef: CircuitRef = MAIN_CIRCUIT_REF): PanelState {
+function makePanel(
+  id: string,
+  circuitRef: CircuitRef = MAIN_CIRCUIT_REF
+): PanelState {
   return {
     id,
     circuitRef,
@@ -89,7 +92,10 @@ function makePanel(id: string, circuitRef: CircuitRef = MAIN_CIRCUIT_REF): Panel
   };
 }
 
-function setupStore(panels?: PanelState[], project: WasmCircuitInput = sampleInput) {
+function setupStore(
+  panels?: PanelState[],
+  project: WasmCircuitInput = sampleInput
+) {
   const store = createStore();
   if (panels) {
     store.set(panelsAtom, panels);
@@ -99,7 +105,11 @@ function setupStore(panels?: PanelState[], project: WasmCircuitInput = sampleInp
   return store;
 }
 
-function makeProjectWithSub(mainInput: WasmCircuitInput, subId: string, subInput: WasmCircuitInput): WasmCircuitInput {
+function makeProjectWithSub(
+  mainInput: WasmCircuitInput,
+  subId: string,
+  subInput: WasmCircuitInput
+): WasmCircuitInput {
   const sub: WasmSubCircuitInput = {
     wires: subInput.wires,
     sub_input: [],
@@ -156,10 +166,7 @@ describe('useSimulation', () => {
 
   it('start() で全パネルのシミュレータが生成される', () => {
     const factory = new StubSimulatorFactory();
-    const store = setupStore([
-      makePanel('p1'),
-      makePanel('p2'),
-    ]);
+    const store = setupStore([makePanel('p1'), makePanel('p2')]);
     const { result } = renderHook(() => useSimulation(factory), {
       wrapper: createWrapper(store),
     });
@@ -241,11 +248,21 @@ describe('useSimulation', () => {
       wrapper: createWrapper(store),
     });
 
-    act(() => { result.current.start(); });
-    act(() => { jest.advanceTimersByTime(200); });
-    act(() => { result.current.pause(); });
-    act(() => { result.current.start(); });
-    act(() => { jest.advanceTimersByTime(200); });
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    act(() => {
+      result.current.pause();
+    });
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
 
     expect(result.current.status).toBe('running');
     expect(result.current.currentTick).toBe(2);
@@ -258,9 +275,15 @@ describe('useSimulation', () => {
       wrapper: createWrapper(store),
     });
 
-    act(() => { result.current.start(); });
-    act(() => { jest.advanceTimersByTime(400); });
-    act(() => { result.current.reset(); });
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      jest.advanceTimersByTime(400);
+    });
+    act(() => {
+      result.current.reset();
+    });
 
     expect(result.current.status).toBe('stopped');
     expect(result.current.currentTick).toBe(0);
@@ -273,9 +296,15 @@ describe('useSimulation', () => {
       wrapper: createWrapper(store),
     });
 
-    act(() => { result.current.start(); });
-    act(() => { result.current.reset(); });
-    act(() => { jest.advanceTimersByTime(400); });
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      result.current.reset();
+    });
+    act(() => {
+      jest.advanceTimersByTime(400);
+    });
 
     expect(result.current.currentTick).toBe(0);
   });
@@ -287,13 +316,21 @@ describe('useSimulation', () => {
       wrapper: createWrapper(store),
     });
 
-    act(() => { result.current.start(); });
-    act(() => { jest.advanceTimersByTime(200); });
-    act(() => { result.current.pause(); });
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    act(() => {
+      result.current.pause();
+    });
 
     const countBeforeResume = factory.createdSimulators.length;
 
-    act(() => { result.current.start(); }); // resume
+    act(() => {
+      result.current.start();
+    }); // resume
 
     expect(factory.createdSimulators).toHaveLength(countBeforeResume);
     expect(result.current.status).toBe('running');
@@ -301,8 +338,12 @@ describe('useSimulation', () => {
 
   describe('マルチパネルシミュレーション', () => {
     it('複数パネルの同時シミュレーション: 各パネルの getCellStates で独立した結果を検証', () => {
-      const input1: WasmCircuitInput = { wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }] };
-      const input2: WasmCircuitInput = { wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }] };
+      const input1: WasmCircuitInput = {
+        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      };
+      const input2: WasmCircuitInput = {
+        wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }],
+      };
 
       const states1: WasmCellState[] = [{ x: 0, y: 0, value: true }];
       const states2: WasmCellState[] = [{ x: 2, y: 2, value: false }];
@@ -312,15 +353,20 @@ describe('useSimulation', () => {
       const subId = 'sub1';
       const project = makeProjectWithSub(input1, subId, input2);
 
-      const store = setupStore([
-        makePanel('p1', MAIN_CIRCUIT_REF),
-        makePanel('p2', { main: false, id: subId }),
-      ], project);
+      const store = setupStore(
+        [
+          makePanel('p1', MAIN_CIRCUIT_REF),
+          makePanel('p2', { main: false, id: subId }),
+        ],
+        project
+      );
       const { result } = renderHook(() => useSimulation(factory), {
         wrapper: createWrapper(store),
       });
 
-      act(() => { result.current.start(); });
+      act(() => {
+        result.current.start();
+      });
 
       // start 直後に各パネルの初期状態が取得できる
       const cs1 = result.current.getCellStates('p1');
@@ -336,28 +382,39 @@ describe('useSimulation', () => {
         wrapper: createWrapper(store),
       });
 
-      act(() => { result.current.start(); });
+      act(() => {
+        result.current.start();
+      });
 
       const cs = result.current.getCellStates('nonexistent');
       expect(cs.size).toBe(0);
     });
 
     it('パネルごとに異なる回路でシミュレータが生成される', () => {
-      const input1: WasmCircuitInput = { wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }] };
-      const input2: WasmCircuitInput = { wires: [{ src: [5, 5], dst: [6, 5], kind: 'negative' }] };
+      const input1: WasmCircuitInput = {
+        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      };
+      const input2: WasmCircuitInput = {
+        wires: [{ src: [5, 5], dst: [6, 5], kind: 'negative' }],
+      };
 
       const factory = new StubSimulatorFactory();
       const subId = 'sub1';
       const project = makeProjectWithSub(input1, subId, input2);
-      const store = setupStore([
-        makePanel('p1', MAIN_CIRCUIT_REF),
-        makePanel('p2', { main: false, id: subId }),
-      ], project);
+      const store = setupStore(
+        [
+          makePanel('p1', MAIN_CIRCUIT_REF),
+          makePanel('p2', { main: false, id: subId }),
+        ],
+        project
+      );
       const { result } = renderHook(() => useSimulation(factory), {
         wrapper: createWrapper(store),
       });
 
-      act(() => { result.current.start(); });
+      act(() => {
+        result.current.start();
+      });
 
       expect(factory.createdInputs).toHaveLength(2);
       expect(factory.createdInputs[0]).toMatchObject({ wires: input1.wires });
@@ -375,16 +432,21 @@ describe('useSimulation', () => {
       const subId = 'sub2';
       const project = makeProjectWithSub(inputMain, subId, inputSub);
       const factory = new StubSimulatorFactory();
-      const store = setupStore([
-        makePanel('p1', MAIN_CIRCUIT_REF),
-        makePanel('p2', { main: false, id: subId }),
-      ], project);
+      const store = setupStore(
+        [
+          makePanel('p1', MAIN_CIRCUIT_REF),
+          makePanel('p2', { main: false, id: subId }),
+        ],
+        project
+      );
 
       const { result } = renderHook(() => useSimulation(factory), {
         wrapper: createWrapper(store),
       });
 
-      act(() => { result.current.start(); });
+      act(() => {
+        result.current.start();
+      });
 
       expect(factory.createdInputs[0]).toMatchObject({
         wires: inputMain.wires,
@@ -405,8 +467,12 @@ describe('useSimulation', () => {
     }
 
     it('create() が null を返すパネルはスキップし、他のパネルは正常に動作する', () => {
-      const input1: WasmCircuitInput = { wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }] };
-      const input2: WasmCircuitInput = { wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }] };
+      const input1: WasmCircuitInput = {
+        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      };
+      const input2: WasmCircuitInput = {
+        wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }],
+      };
 
       const states1: WasmCellState[] = [{ x: 0, y: 0, value: true }];
 
@@ -428,16 +494,21 @@ describe('useSimulation', () => {
       const factory = new PartialFailFactory();
       const subId = 'sub1';
       const project = makeProjectWithSub(input1, subId, input2);
-      const store = setupStore([
-        makePanel('p1', MAIN_CIRCUIT_REF),
-        makePanel('p2', { main: false, id: subId }),
-      ], project);
+      const store = setupStore(
+        [
+          makePanel('p1', MAIN_CIRCUIT_REF),
+          makePanel('p2', { main: false, id: subId }),
+        ],
+        project
+      );
 
       const { result } = renderHook(() => useSimulation(factory), {
         wrapper: createWrapper(store),
       });
 
-      act(() => { result.current.start(); });
+      act(() => {
+        result.current.start();
+      });
 
       // 成功パネルの状態は取得できる
       const cs1 = result.current.getCellStates('p1');
@@ -457,13 +528,17 @@ describe('useSimulation', () => {
         wrapper: createWrapper(store),
       });
 
-      act(() => { result.current.start(); });
+      act(() => {
+        result.current.start();
+      });
 
       expect(result.current.status).toBe('running');
       expect(factory.createdInputs).toHaveLength(2);
 
       // tick を進めてもクラッシュしない
-      act(() => { jest.advanceTimersByTime(200); });
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
       expect(result.current.currentTick).toBe(0);
     });
   });

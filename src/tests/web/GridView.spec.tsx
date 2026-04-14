@@ -12,8 +12,12 @@ class StubResizeObserver {
 }
 global.ResizeObserver = StubResizeObserver as unknown as typeof ResizeObserver;
 
-function createWrapper(store = createStore()): React.ComponentType<React.PropsWithChildren> {
-  return function Wrapper({ children }: React.PropsWithChildren): React.ReactNode {
+function createWrapper(
+  store = createStore()
+): React.ComponentType<React.PropsWithChildren> {
+  return function Wrapper({
+    children,
+  }: React.PropsWithChildren): React.ReactNode {
     return <Provider store={store}>{children}</Provider>;
   };
 }
@@ -35,7 +39,11 @@ const mockCellStates: CellStateMap = new Map([['0,0', true]]);
 
 const noopHandler = jest.fn();
 const defaultContainerHandlers = { onMouseDown: noopHandler };
-const defaultSvgHandlers = { onMouseDown: noopHandler, onMouseMove: noopHandler, onMouseUp: noopHandler };
+const defaultSvgHandlers = {
+  onMouseDown: noopHandler,
+  onMouseMove: noopHandler,
+  onMouseUp: noopHandler,
+};
 
 describe('GridView', () => {
   it('cellSize props が正常に受け取られる', () => {

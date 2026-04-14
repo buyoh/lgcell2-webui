@@ -6,9 +6,10 @@ import type { PanelState, CircuitRef } from '../../web/types/circuit';
 const makePanels = (count: number): PanelState[] =>
   Array.from({ length: count }, (_, i) => ({
     id: `panel-${i + 1}`,
-    circuitRef: i === 0
-      ? { main: true } as CircuitRef
-      : { main: false, id: `Circuit ${i + 1}` } as CircuitRef,
+    circuitRef:
+      i === 0
+        ? ({ main: true } as CircuitRef)
+        : ({ main: false, id: `Circuit ${i + 1}` } as CircuitRef),
     viewportOffset: { x: 0, y: 0 },
     cellSize: 60,
   }));

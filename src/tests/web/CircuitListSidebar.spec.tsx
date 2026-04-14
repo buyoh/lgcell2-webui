@@ -88,7 +88,9 @@ describe('CircuitListSidebar', () => {
       />
     );
 
-    const deleteButtons = document.querySelectorAll('.circuit-list-sidebar__item-delete');
+    const deleteButtons = document.querySelectorAll(
+      '.circuit-list-sidebar__item-delete'
+    );
     expect(deleteButtons).toHaveLength(1);
     fireEvent.click(deleteButtons[0]);
     expect(onDeleteSubCircuit).toHaveBeenCalledWith(sub1);
@@ -106,7 +108,9 @@ describe('CircuitListSidebar', () => {
       />
     );
 
-    const deleteButtons = document.querySelectorAll('.circuit-list-sidebar__item-delete');
+    const deleteButtons = document.querySelectorAll(
+      '.circuit-list-sidebar__item-delete'
+    );
     expect(deleteButtons).toHaveLength(0);
   });
 

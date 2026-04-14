@@ -5,8 +5,12 @@ import { usePaneScopedAtoms } from '../../web/hooks/usePaneScopedAtoms';
 import type { PanelState } from '../../web/types/circuit';
 import { CELL_GAP } from '../../web/utils/gridGeometry';
 
-function createWrapper(store = createStore()): React.ComponentType<React.PropsWithChildren> {
-  return function Wrapper({ children }: React.PropsWithChildren): React.ReactNode {
+function createWrapper(
+  store = createStore()
+): React.ComponentType<React.PropsWithChildren> {
+  return function Wrapper({
+    children,
+  }: React.PropsWithChildren): React.ReactNode {
     return <Provider store={store}>{children}</Provider>;
   };
 }
@@ -25,7 +29,10 @@ describe('usePaneScopedAtoms', () => {
       wrapper: createWrapper(store),
     });
 
-    expect(store.get(result.current.viewportOffsetAtom)).toEqual({ x: 0, y: 0 });
+    expect(store.get(result.current.viewportOffsetAtom)).toEqual({
+      x: 0,
+      y: 0,
+    });
     expect(store.get(result.current.cellSizeAtom)).toBe(60);
 
     act(() => {

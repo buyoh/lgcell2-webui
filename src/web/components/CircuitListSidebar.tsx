@@ -26,7 +26,9 @@ export function CircuitListSidebar({
       <div className="circuit-list-sidebar__header">Circuits</div>
       <ul className="circuit-list-sidebar__list">
         {circuitRefs.map((ref) => {
-          const isActive = activeCircuitRef !== null && circuitRefEquals(ref, activeCircuitRef);
+          const isActive =
+            activeCircuitRef !== null &&
+            circuitRefEquals(ref, activeCircuitRef);
           const isOpen = openCircuitRefs.some((o) => circuitRefEquals(o, ref));
           const displayName = circuitRefDisplayName(ref);
           return (
@@ -43,7 +45,11 @@ export function CircuitListSidebar({
                 {ref.main ? '★ ' : ''}
                 {displayName}
               </span>
-              {isOpen && <span className="circuit-list-sidebar__item-open-indicator">●</span>}
+              {isOpen && (
+                <span className="circuit-list-sidebar__item-open-indicator">
+                  ●
+                </span>
+              )}
               {!ref.main && (
                 <span
                   className="circuit-list-sidebar__item-delete"

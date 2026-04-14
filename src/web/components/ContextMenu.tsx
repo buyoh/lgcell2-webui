@@ -63,14 +63,20 @@ export function ContextMenu({
       <button
         className="context-menu__item"
         disabled={!hasSelection}
-        onClick={() => { onCopy(); onClose(); }}
+        onClick={() => {
+          onCopy();
+          onClose();
+        }}
       >
         Copy
       </button>
       <button
         className="context-menu__item"
         disabled={!hasClipboard}
-        onClick={() => { onPaste(); onClose(); }}
+        onClick={() => {
+          onPaste();
+          onClose();
+        }}
       >
         Paste
       </button>
@@ -78,14 +84,20 @@ export function ContextMenu({
       <button
         className="context-menu__item"
         disabled={!hasSelection}
-        onClick={() => { onDelete(); onClose(); }}
+        onClick={() => {
+          onDelete();
+          onClose();
+        }}
       >
         Delete
       </button>
       <button
         className="context-menu__item"
         disabled={!hasSelection}
-        onClick={() => { onDeleteWithRelated(); onClose(); }}
+        onClick={() => {
+          onDeleteWithRelated();
+          onClose();
+        }}
       >
         Delete with Related Wires
       </button>

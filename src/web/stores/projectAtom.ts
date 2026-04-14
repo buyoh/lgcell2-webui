@@ -13,7 +13,10 @@ export const projectAtom = atom<WasmCircuitInput>(defaultProject);
 export const circuitRefsAtom = atom<CircuitRef[]>((get) => {
   const project = get(projectAtom);
   const subRefs: CircuitRef[] = project.sub_circuits
-    ? Array.from(project.sub_circuits.keys()).map((id) => ({ main: false as const, id }))
+    ? Array.from(project.sub_circuits.keys()).map((id) => ({
+        main: false as const,
+        id,
+      }))
     : [];
   return [MAIN_CIRCUIT_REF, ...subRefs];
 });

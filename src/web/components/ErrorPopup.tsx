@@ -9,7 +9,10 @@ export interface ErrorPopupProps {
 }
 
 /** ErrorPopup — 画面右上に表示されるエラーポップアップコンポーネント */
-export function ErrorPopup({ message, onClose }: ErrorPopupProps): React.ReactNode {
+export function ErrorPopup({
+  message,
+  onClose,
+}: ErrorPopupProps): React.ReactNode {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -26,7 +29,9 @@ export function ErrorPopup({ message, onClose }: ErrorPopupProps): React.ReactNo
   return (
     <div className="error-popup">
       <span className="error-popup__message">{message}</span>
-      <button className="error-popup__close" onClick={onClose}>×</button>
+      <button className="error-popup__close" onClick={onClose}>
+        ×
+      </button>
     </div>
   );
 }

@@ -24,7 +24,10 @@ describe('projectAtom', () => {
 
     it('サブ回路がある場合、Main + サブ回路を返す', () => {
       const store = createStore();
-      const project = addSubCircuit(addSubCircuit(minimalProject(), 'inv'), 'nand');
+      const project = addSubCircuit(
+        addSubCircuit(minimalProject(), 'inv'),
+        'nand'
+      );
       store.set(projectAtom, project);
       const refs = store.get(circuitRefsAtom);
       expect(refs).toHaveLength(3);
@@ -60,7 +63,11 @@ describe('projectAtom', () => {
       let project = addSubCircuit(minimalProject(), 'inv');
       // wires を手動で設定
       const subs = new Map(project.sub_circuits!);
-      subs.set('inv', { wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }], sub_input: [], sub_output: [] });
+      subs.set('inv', {
+        wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+        sub_input: [],
+        sub_output: [],
+      });
       project = { ...project, sub_circuits: subs };
       // 同名で再追加すると空に上書き
       const overwritten = addSubCircuit(project, 'inv');
@@ -70,7 +77,10 @@ describe('projectAtom', () => {
 
   describe('removeSubCircuit', () => {
     it('サブ回路を削除できる', () => {
-      const project = addSubCircuit(addSubCircuit(minimalProject(), 'inv'), 'nand');
+      const project = addSubCircuit(
+        addSubCircuit(minimalProject(), 'inv'),
+        'nand'
+      );
       const result = removeSubCircuit(project, 'inv');
       expect(result.sub_circuits!.has('inv')).toBe(false);
       expect(result.sub_circuits!.has('nand')).toBe(true);
@@ -91,17 +101,23 @@ describe('projectAtom', () => {
 
     it('空文字はエラー', () => {
       const project = minimalProject();
-      expect(validateSubCircuitName(project, '')).toBe('識別子を入力してください');
+      expect(validateSubCircuitName(project, '')).toBe(
+        '識別子を入力してください'
+      );
     });
 
     it('空白のみはエラー', () => {
       const project = minimalProject();
-      expect(validateSubCircuitName(project, '  ')).toBe('識別子を入力してください');
+      expect(validateSubCircuitName(project, '  ')).toBe(
+        '識別子を入力してください'
+      );
     });
 
     it('重複する名前はエラー', () => {
       const project = addSubCircuit(minimalProject(), 'inv');
-      expect(validateSubCircuitName(project, 'inv')).toBe('同名のサブ回路が既に存在します');
+      expect(validateSubCircuitName(project, 'inv')).toBe(
+        '同名のサブ回路が既に存在します'
+      );
     });
 
     it('"Main" をサブ回路名として使える（CircuitRef が構造的に区別するため）', () => {

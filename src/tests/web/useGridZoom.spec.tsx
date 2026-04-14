@@ -5,8 +5,12 @@ import { useGridZoom } from '../../web/hooks/useGridZoom';
 import { cellSizeAtom } from '../../web/stores/circuitAtom';
 import { viewportOffsetAtom } from '../../web/stores/viewportAtom';
 
-function createWrapper(store = createStore()): React.ComponentType<React.PropsWithChildren> {
-  return function Wrapper({ children }: React.PropsWithChildren): React.ReactNode {
+function createWrapper(
+  store = createStore()
+): React.ComponentType<React.PropsWithChildren> {
+  return function Wrapper({
+    children,
+  }: React.PropsWithChildren): React.ReactNode {
     return <Provider store={store}>{children}</Provider>;
   };
 }
@@ -19,7 +23,17 @@ describe('useGridZoom', () => {
     document.body.appendChild(container);
     // JSDOM はレイアウト計算を行わないため getBoundingClientRect をモック
     container.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, right: 200, bottom: 200, width: 200, height: 200, x: 0, y: 0, toJSON: () => {} } as DOMRect);
+      ({
+        left: 0,
+        top: 0,
+        right: 200,
+        bottom: 200,
+        width: 200,
+        height: 200,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      }) as DOMRect;
   });
 
   afterEach(() => {
@@ -30,10 +44,18 @@ describe('useGridZoom', () => {
     const store = createStore();
     const containerRef = { current: container };
 
-    renderHook(() => useGridZoom(containerRef), { wrapper: createWrapper(store) });
+    renderHook(() => useGridZoom(containerRef), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => {
-      container.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+      container.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: 100,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
     });
 
     // round(60 / 1.1) = round(54.54) = 55
@@ -44,10 +66,18 @@ describe('useGridZoom', () => {
     const store = createStore();
     const containerRef = { current: container };
 
-    renderHook(() => useGridZoom(containerRef), { wrapper: createWrapper(store) });
+    renderHook(() => useGridZoom(containerRef), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => {
-      container.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+      container.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: -100,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
     });
 
     // round(60 * 1.1) = 66
@@ -58,14 +88,24 @@ describe('useGridZoom', () => {
     const store = createStore();
     const containerRef = { current: container };
 
-    renderHook(() => useGridZoom(containerRef), { wrapper: createWrapper(store) });
+    renderHook(() => useGridZoom(containerRef), {
+      wrapper: createWrapper(store),
+    });
 
     // cursor at (50, 50), containerRect.left = 0, top = 0
     // svgX = 0 + 50 = 50, svgY = 0 + 50 = 50
     // zoom in: scale = 66/60 = 1.1
     // newOffsetX = 50 * 1.1 - 50 = 5, newOffsetY = 50 * 1.1 - 50 = 5
     act(() => {
-      container.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 50, clientY: 50, bubbles: true, cancelable: true }));
+      container.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: -100,
+          clientX: 50,
+          clientY: 50,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
     });
 
     const result = store.get(viewportOffsetAtom);
@@ -78,7 +118,9 @@ describe('useGridZoom', () => {
     store.set(viewportOffsetAtom, { x: 120, y: 60 });
     const containerRef = { current: container };
 
-    renderHook(() => useGridZoom(containerRef), { wrapper: createWrapper(store) });
+    renderHook(() => useGridZoom(containerRef), {
+      wrapper: createWrapper(store),
+    });
 
     // cursor at (50, 50), containerRect.left = 0, top = 0
     // svgX = 120 + 50 = 170, svgY = 60 + 50 = 110
@@ -86,7 +128,15 @@ describe('useGridZoom', () => {
     // newOffsetX = 170 * 1.1 - 50 = 187 - 50 = 137
     // newOffsetY = 110 * 1.1 - 50 = 121 - 50 = 71
     act(() => {
-      container.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 50, clientY: 50, bubbles: true, cancelable: true }));
+      container.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: -100,
+          clientX: 50,
+          clientY: 50,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
     });
 
     const result = store.get(viewportOffsetAtom);
@@ -99,10 +149,18 @@ describe('useGridZoom', () => {
     store.set(cellSizeAtom, 16);
     const containerRef = { current: container };
 
-    renderHook(() => useGridZoom(containerRef), { wrapper: createWrapper(store) });
+    renderHook(() => useGridZoom(containerRef), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => {
-      container.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+      container.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: 100,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
     });
 
     // round(16 / 1.1) = round(14.54) = 15 → clamps to 16 → no change
@@ -114,10 +172,18 @@ describe('useGridZoom', () => {
     store.set(cellSizeAtom, 256);
     const containerRef = { current: container };
 
-    renderHook(() => useGridZoom(containerRef), { wrapper: createWrapper(store) });
+    renderHook(() => useGridZoom(containerRef), {
+      wrapper: createWrapper(store),
+    });
 
     act(() => {
-      container.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+      container.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: -100,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
     });
 
     // round(256 * 1.1) = round(281.6) = 282 → clamps to 256 → no change
@@ -128,7 +194,9 @@ describe('useGridZoom', () => {
     const store = createStore();
     const containerRef = { current: null };
 
-    renderHook(() => useGridZoom(containerRef), { wrapper: createWrapper(store) });
+    renderHook(() => useGridZoom(containerRef), {
+      wrapper: createWrapper(store),
+    });
 
     // null の場合はリスナーが登録されないため、セルサイズは変化しない
     expect(store.get(cellSizeAtom)).toBe(60);

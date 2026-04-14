@@ -29,7 +29,9 @@ export function TabBar({
           }
           onClick={() => onTabSelect(panel.id)}
         >
-          <span className="tab-bar__tab-title">{circuitRefDisplayName(panel.circuitRef)}</span>
+          <span className="tab-bar__tab-title">
+            {circuitRefDisplayName(panel.circuitRef)}
+          </span>
           <span
             className="tab-bar__tab-close"
             onClick={(e) => {

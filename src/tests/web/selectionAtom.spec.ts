@@ -1,5 +1,9 @@
 import { createStore } from 'jotai';
-import { viewSelectedCellsAtom, selectionRectAtom, clipboardAtom } from '../../web/stores/selectionAtom';
+import {
+  viewSelectedCellsAtom,
+  selectionRectAtom,
+  clipboardAtom,
+} from '../../web/stores/selectionAtom';
 import type { ClipboardData } from '../../web/services/circuitOperations';
 
 describe('selectionAtom', () => {
@@ -10,8 +14,14 @@ describe('selectionAtom', () => {
 
   it('viewSelectedCellsAtom にセルを設定できる', () => {
     const store = createStore();
-    store.set(viewSelectedCellsAtom, [{ x: 1, y: 2 }, { x: 3, y: 4 }]);
-    expect(store.get(viewSelectedCellsAtom)).toEqual([{ x: 1, y: 2 }, { x: 3, y: 4 }]);
+    store.set(viewSelectedCellsAtom, [
+      { x: 1, y: 2 },
+      { x: 3, y: 4 },
+    ]);
+    expect(store.get(viewSelectedCellsAtom)).toEqual([
+      { x: 1, y: 2 },
+      { x: 3, y: 4 },
+    ]);
   });
 
   it('selectionRectAtom の初期値は null', () => {

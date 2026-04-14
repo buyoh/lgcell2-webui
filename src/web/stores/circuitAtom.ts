@@ -26,13 +26,16 @@ export const circuitInputAtom = atom(
     if (!ref) return { wires: [] };
     return resolveCircuitInput(project, ref);
   },
-  (get, set, update: WasmCircuitInput | ((prev: WasmCircuitInput) => WasmCircuitInput)) => {
+  (
+    get,
+    set,
+    update: WasmCircuitInput | ((prev: WasmCircuitInput) => WasmCircuitInput)
+  ) => {
     const ref = get(activeCircuitRefAtom);
     if (!ref) return;
     const project = get(projectAtom);
-    const newInput = typeof update === 'function'
-      ? update(get(circuitInputAtom))
-      : update;
+    const newInput =
+      typeof update === 'function' ? update(get(circuitInputAtom)) : update;
 
     if (ref.main) {
       set(projectAtom, {
@@ -45,7 +48,11 @@ export const circuitInputAtom = atom(
       const newSubs = new Map(project.sub_circuits ?? new Map());
       const existing = newSubs.get(ref.id);
       if (existing) {
-        newSubs.set(ref.id, { ...existing, wires: newInput.wires, modules: newInput.modules });
+        newSubs.set(ref.id, {
+          ...existing,
+          wires: newInput.wires,
+          modules: newInput.modules,
+        });
       }
       set(projectAtom, { ...project, sub_circuits: newSubs });
     }

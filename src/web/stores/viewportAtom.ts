@@ -21,7 +21,11 @@ export const viewportOffsetAtom = atom(
     const panelAtom = get(activePanelAtom);
     return get(panelAtom).viewportOffset;
   },
-  (get, set, update: ViewportOffset | ((prev: ViewportOffset) => ViewportOffset)) => {
+  (
+    get,
+    set,
+    update: ViewportOffset | ((prev: ViewportOffset) => ViewportOffset)
+  ) => {
     const panelAtom = get(activePanelAtom);
     if (typeof update === 'function') {
       set(panelAtom, (prev) => ({

@@ -1,4 +1,8 @@
-import type { WasmCircuitInput, WasmWireInput, WasmSubCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
+import type {
+  WasmCircuitInput,
+  WasmWireInput,
+  WasmSubCircuitInput,
+} from '../libs/lgcell2-core/lgcell2_core';
 import type { Pos, WireKind } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 
@@ -68,7 +72,9 @@ export function collectSelectedWires(
 ): WasmWireInput[] {
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   return circuitInput.wires.filter(
-    (w) => selectedSet.has(posKey(w.src[0], w.src[1])) && selectedSet.has(posKey(w.dst[0], w.dst[1]))
+    (w) =>
+      selectedSet.has(posKey(w.src[0], w.src[1])) &&
+      selectedSet.has(posKey(w.dst[0], w.dst[1]))
   );
 }
 
@@ -79,7 +85,9 @@ export function collectRelatedWires(
 ): WasmWireInput[] {
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   return circuitInput.wires.filter(
-    (w) => selectedSet.has(posKey(w.src[0], w.src[1])) || selectedSet.has(posKey(w.dst[0], w.dst[1]))
+    (w) =>
+      selectedSet.has(posKey(w.src[0], w.src[1])) ||
+      selectedSet.has(posKey(w.dst[0], w.dst[1]))
   );
 }
 
@@ -156,7 +164,11 @@ export function deleteSelectedWires(
 ): WasmCircuitInput | null {
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   const filtered = circuitInput.wires.filter(
-    (w) => !(selectedSet.has(posKey(w.src[0], w.src[1])) && selectedSet.has(posKey(w.dst[0], w.dst[1])))
+    (w) =>
+      !(
+        selectedSet.has(posKey(w.src[0], w.src[1])) &&
+        selectedSet.has(posKey(w.dst[0], w.dst[1]))
+      )
   );
   if (filtered.length === circuitInput.wires.length) return null;
   return { ...circuitInput, wires: filtered };
@@ -169,7 +181,11 @@ export function deleteRelatedWires(
 ): WasmCircuitInput | null {
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   const filtered = circuitInput.wires.filter(
-    (w) => !(selectedSet.has(posKey(w.src[0], w.src[1])) || selectedSet.has(posKey(w.dst[0], w.dst[1])))
+    (w) =>
+      !(
+        selectedSet.has(posKey(w.src[0], w.src[1])) ||
+        selectedSet.has(posKey(w.dst[0], w.dst[1]))
+      )
   );
   if (filtered.length === circuitInput.wires.length) return null;
   return { ...circuitInput, wires: filtered };
@@ -181,10 +197,12 @@ export function computeModulePorts(
   topLeft: Pos
 ): { input: [number, number][]; output: [number, number][] } {
   const input: [number, number][] = subCircuit.sub_input.map((_, i) => [
-    topLeft.x, topLeft.y + i,
+    topLeft.x,
+    topLeft.y + i,
   ]);
   const output: [number, number][] = subCircuit.sub_output.map((_, i) => [
-    topLeft.x + 1, topLeft.y + i,
+    topLeft.x + 1,
+    topLeft.y + i,
   ]);
   return { input, output };
 }
@@ -200,7 +218,9 @@ export function validateModulePlacement(
   }
 
   const ports = computeModulePorts(subCircuit, topLeft);
-  const allNewPorts = new Set([...ports.input, ...ports.output].map(([x, y]) => posKey(x, y)));
+  const allNewPorts = new Set(
+    [...ports.input, ...ports.output].map(([x, y]) => posKey(x, y))
+  );
 
   // 既存モジュールポートとの重複チェック
   for (const m of circuitInput.modules ?? []) {

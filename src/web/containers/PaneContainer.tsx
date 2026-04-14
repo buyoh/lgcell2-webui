@@ -53,7 +53,10 @@ export function PaneContainer({
     [panel.circuitRef, project]
   );
 
-  const circuit = useMemo(() => parseCircuit(paneCircuitInput), [paneCircuitInput]);
+  const circuit = useMemo(
+    () => parseCircuit(paneCircuitInput),
+    [paneCircuitInput]
+  );
   const cellStates = getCellStates(activePanelId);
   const svgRef = useRef<SVGSVGElement>(null);
 

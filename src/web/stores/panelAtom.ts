@@ -21,7 +21,9 @@ export function openCircuitTab(
   circuitRef: CircuitRef,
   idGenerator: () => string = () => crypto.randomUUID()
 ): { panels: PanelState[]; panelId: PanelId } {
-  const existing = panels.find((p) => circuitRefEquals(p.circuitRef, circuitRef));
+  const existing = panels.find((p) =>
+    circuitRefEquals(p.circuitRef, circuitRef)
+  );
   if (existing) return { panels, panelId: existing.id };
 
   const newPanel: PanelState = {

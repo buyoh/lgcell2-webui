@@ -2,7 +2,12 @@
 export type WireKind = 'positive' | 'negative';
 
 /** エディタのモード */
-export type EditorMode = 'view' | 'positive' | 'negative' | 'delete' | 'place-sub';
+export type EditorMode =
+  | 'view'
+  | 'positive'
+  | 'negative'
+  | 'delete'
+  | 'place-sub';
 
 /** グリッド座標 */
 export interface Pos {

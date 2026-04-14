@@ -1,5 +1,11 @@
 import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
-import type { Circuit, GridBounds, ModuleRect, Pos, Wire } from '../types/circuit';
+import type {
+  Circuit,
+  GridBounds,
+  ModuleRect,
+  Pos,
+  Wire,
+} from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 
 /** WasmCircuitInput をパースし、描画用の Circuit に変換する */

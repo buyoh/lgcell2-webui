@@ -7,7 +7,11 @@ export function resolveCircuitInput(
   ref: CircuitRef
 ): WasmCircuitInput {
   if (ref.main) {
-    return { wires: project.wires, modules: project.modules, generators: project.generators };
+    return {
+      wires: project.wires,
+      modules: project.modules,
+      generators: project.generators,
+    };
   }
   const sub = project.sub_circuits?.get(ref.id);
   return sub ? { wires: sub.wires, modules: sub.modules } : { wires: [] };

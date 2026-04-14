@@ -3,7 +3,10 @@ import { useAtom } from 'jotai';
 import type React from 'react';
 import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
 import type { Circuit, EditorMode, Pos, SelectionRect } from '../types/circuit';
-import { viewSelectedCellsAtom, selectionRectAtom } from '../stores/selectionAtom';
+import {
+  viewSelectedCellsAtom,
+  selectionRectAtom,
+} from '../stores/selectionAtom';
 import { addWire, removeWire } from '../services/circuitOperations';
 import { CELL_GAP, posKey } from '../utils/gridGeometry';
 import { interactionReducer } from './gridInteractionReducer';
@@ -54,11 +57,25 @@ function clientToSvg(
 }
 
 /** useGridInteraction — セル選択・ドラッグパン・矩形選択を統合管理するカスタムフック。 */
-export function useGridInteraction(params: UseGridInteractionParams): UseGridInteractionResult {
-  const { mode, circuitInput, setCircuitInput, circuit, svgRef, cellSize, offset, setOffset, onPlaceModule } = params;
+export function useGridInteraction(
+  params: UseGridInteractionParams
+): UseGridInteractionResult {
+  const {
+    mode,
+    circuitInput,
+    setCircuitInput,
+    circuit,
+    svgRef,
+    cellSize,
+    offset,
+    setOffset,
+    onPlaceModule,
+  } = params;
 
   const [state, dispatch] = useReducer(interactionReducer, { kind: 'idle' });
-  const [viewSelectedCells, setViewSelectedCells] = useAtom(viewSelectedCellsAtom);
+  const [viewSelectedCells, setViewSelectedCells] = useAtom(
+    viewSelectedCellsAtom
+  );
   const [selectionRect, setSelectionRect] = useAtom(selectionRectAtom);
 
   // ドラッグ直後のクリック抑制用フラグ
@@ -203,10 +220,22 @@ export function useGridInteraction(params: UseGridInteractionParams): UseGridInt
       const pitch = cellSize + CELL_GAP;
       const rect = state.rect;
 
-      const rx1 = Math.min(rect.startX, selectionRect?.currentX ?? rect.currentX);
-      const ry1 = Math.min(rect.startY, selectionRect?.currentY ?? rect.currentY);
-      const rx2 = Math.max(rect.startX, selectionRect?.currentX ?? rect.currentX);
-      const ry2 = Math.max(rect.startY, selectionRect?.currentY ?? rect.currentY);
+      const rx1 = Math.min(
+        rect.startX,
+        selectionRect?.currentX ?? rect.currentX
+      );
+      const ry1 = Math.min(
+        rect.startY,
+        selectionRect?.currentY ?? rect.currentY
+      );
+      const rx2 = Math.max(
+        rect.startX,
+        selectionRect?.currentX ?? rect.currentX
+      );
+      const ry2 = Math.max(
+        rect.startY,
+        selectionRect?.currentY ?? rect.currentY
+      );
 
       const newCells: Pos[] = [];
       for (const cell of circuit.cells) {
@@ -218,7 +247,9 @@ export function useGridInteraction(params: UseGridInteractionParams): UseGridInt
       }
 
       if (event.ctrlKey || event.metaKey) {
-        const existingKeys = new Set(viewSelectedCells.map((c) => posKey(c.x, c.y)));
+        const existingKeys = new Set(
+          viewSelectedCells.map((c) => posKey(c.x, c.y))
+        );
         const merged = [...viewSelectedCells];
         for (const c of newCells) {
           if (!existingKeys.has(posKey(c.x, c.y))) {
@@ -233,7 +264,15 @@ export function useGridInteraction(params: UseGridInteractionParams): UseGridInt
       setSelectionRect(null);
       dispatch({ type: 'MOUSE_UP' });
     },
-    [state, circuit, cellSize, selectionRect, viewSelectedCells, setViewSelectedCells, setSelectionRect]
+    [
+      state,
+      circuit,
+      cellSize,
+      selectionRect,
+      viewSelectedCells,
+      setViewSelectedCells,
+      setSelectionRect,
+    ]
   );
 
   // --- 選択中のセル ---
@@ -252,6 +291,10 @@ export function useGridInteraction(params: UseGridInteractionParams): UseGridInt
     handleCellClick,
     clearSelection,
     containerHandlers: { onMouseDown: onContainerMouseDown },
-    svgHandlers: { onMouseDown: onSvgMouseDown, onMouseMove: onSvgMouseMove, onMouseUp: onSvgMouseUp },
+    svgHandlers: {
+      onMouseDown: onSvgMouseDown,
+      onMouseMove: onSvgMouseMove,
+      onMouseUp: onSvgMouseUp,
+    },
   };
 }

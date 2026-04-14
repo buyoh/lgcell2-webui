@@ -27,9 +27,9 @@ export function useSimulation(
   const store = useStore();
   const [status, setStatus] = useState<SimulationStatus>('stopped');
   const [currentTick, setCurrentTick] = useState(0);
-  const [cellStatesMap, setCellStatesMap] = useState<Map<PanelId, CellStateMap>>(
-    new Map()
-  );
+  const [cellStatesMap, setCellStatesMap] = useState<
+    Map<PanelId, CellStateMap>
+  >(new Map());
 
   const simulatorsRef = useRef<Map<PanelId, ISimulator>>(new Map());
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);

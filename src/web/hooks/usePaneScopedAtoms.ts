@@ -8,7 +8,9 @@ import { CELL_GAP } from '../utils/gridGeometry';
  * パネル状態Atomから、ペイン内で使う派生Atom群を生成する。
  * ビューポート同期ロジックをコンポーネントから分離するためのフック。
  */
-export function usePaneScopedAtoms(panelAtom: PrimitiveAtom<PanelState>): PaneAtoms {
+export function usePaneScopedAtoms(
+  panelAtom: PrimitiveAtom<PanelState>
+): PaneAtoms {
   const viewportOffsetAtom = useMemo(
     () =>
       atom(
@@ -38,7 +40,10 @@ export function usePaneScopedAtoms(panelAtom: PrimitiveAtom<PanelState>): PaneAt
     [panelAtom]
   );
 
-  const prevBoundsAtom = useMemo(() => atom<{ minX: number; minY: number } | null>(null), []);
+  const prevBoundsAtom = useMemo(
+    () => atom<{ minX: number; minY: number } | null>(null),
+    []
+  );
 
   const syncBoundsAtom = useMemo(
     () =>

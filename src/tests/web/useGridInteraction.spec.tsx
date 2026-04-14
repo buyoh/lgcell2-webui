@@ -16,7 +16,11 @@ const baseCircuit: WasmCircuitInput = {
 
 const parsedCircuit: Circuit = {
   bounds: { minX: 0, minY: 0, maxX: 2, maxY: 0 },
-  cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }],
+  cells: [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+    { x: 2, y: 0 },
+  ],
   wires: [
     { src: { x: 0, y: 0 }, dst: { x: 1, y: 0 }, kind: 'positive' },
     { src: { x: 1, y: 0 }, dst: { x: 2, y: 0 }, kind: 'negative' },
@@ -24,8 +28,12 @@ const parsedCircuit: Circuit = {
   modules: [],
 };
 
-function createWrapper(store = createStore()): React.ComponentType<React.PropsWithChildren> {
-  return function Wrapper({ children }: React.PropsWithChildren): React.ReactNode {
+function createWrapper(
+  store = createStore()
+): React.ComponentType<React.PropsWithChildren> {
+  return function Wrapper({
+    children,
+  }: React.PropsWithChildren): React.ReactNode {
     return <Provider store={store}>{children}</Provider>;
   };
 }
@@ -297,7 +305,9 @@ describe('useGridInteraction', () => {
       });
 
       act(() => {
-        window.dispatchEvent(new MouseEvent('mousemove', { clientX: 80, clientY: 90 }));
+        window.dispatchEvent(
+          new MouseEvent('mousemove', { clientX: 80, clientY: 90 })
+        );
       });
 
       expect(setOffset).toHaveBeenCalledWith({ x: 20, y: 30 });
@@ -317,7 +327,9 @@ describe('useGridInteraction', () => {
       });
 
       act(() => {
-        window.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 20 }));
+        window.dispatchEvent(
+          new MouseEvent('mousemove', { clientX: 10, clientY: 20 })
+        );
       });
 
       act(() => {
@@ -342,7 +354,9 @@ describe('useGridInteraction', () => {
       });
 
       act(() => {
-        window.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 20 }));
+        window.dispatchEvent(
+          new MouseEvent('mousemove', { clientX: 10, clientY: 20 })
+        );
       });
 
       act(() => {
@@ -352,7 +366,9 @@ describe('useGridInteraction', () => {
       setOffset.mockClear();
 
       act(() => {
-        window.dispatchEvent(new MouseEvent('mousemove', { clientX: 0, clientY: 0 }));
+        window.dispatchEvent(
+          new MouseEvent('mousemove', { clientX: 0, clientY: 0 })
+        );
       });
 
       expect(setOffset).not.toHaveBeenCalled();
@@ -442,7 +458,7 @@ describe('useGridInteraction', () => {
         window.dispatchEvent(new MouseEvent('mouseup'));
       });
 
-      // mouseup 直後のクリック → 抑制される 
+      // mouseup 直後のクリック → 抑制される
       act(() => {
         result.current.handleCellClick({ x: 2, y: 0 }, true);
       });

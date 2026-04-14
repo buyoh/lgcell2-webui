@@ -51,7 +51,8 @@ describe('CreateSubCircuitDialog', () => {
   });
 
   it('バリデーションエラー時に追加ボタンが無効化される', () => {
-    const validateName = (name: string) => (name === '' ? '名前は必須です' : null);
+    const validateName = (name: string) =>
+      name === '' ? '名前は必須です' : null;
     render(
       <CreateSubCircuitDialog
         isOpen={true}

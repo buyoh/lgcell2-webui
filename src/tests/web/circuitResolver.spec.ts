@@ -8,7 +8,16 @@ describe('resolveCircuitInput', () => {
     modules: [{ id: 'sub1', pos: { x: 2, y: 2 } }],
     generators: [{ pos: { x: 3, y: 3 }, interval: 5 }],
     sub_circuits: new Map([
-      ['sub1', { wires: [{ src: { x: 0, y: 0 }, dst: { x: 0, y: 1 }, kind: 'negative' }], sub_input: [], sub_output: [] }],
+      [
+        'sub1',
+        {
+          wires: [
+            { src: { x: 0, y: 0 }, dst: { x: 0, y: 1 }, kind: 'negative' },
+          ],
+          sub_input: [],
+          sub_output: [],
+        },
+      ],
     ]),
   };
 
@@ -25,7 +34,9 @@ describe('resolveCircuitInput', () => {
     const ref: CircuitRef = { main: false, id: 'sub1' };
     const result = resolveCircuitInput(baseProject, ref);
 
-    expect(result.wires).toEqual([{ src: { x: 0, y: 0 }, dst: { x: 0, y: 1 }, kind: 'negative' }]);
+    expect(result.wires).toEqual([
+      { src: { x: 0, y: 0 }, dst: { x: 0, y: 1 }, kind: 'negative' },
+    ]);
   });
 
   it('存在しないサブ回路 ID の場合、空 wires を返す', () => {
