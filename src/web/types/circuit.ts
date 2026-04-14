@@ -15,12 +15,12 @@ export interface Pos {
   y: number;
 }
 
-/** 矩形選択中のドラッグ状態 */
+/** 矩形選択中のドラッグ状態（SVG ピクセル座標） */
 export interface SelectionRect {
-  /** SVG 座標系でのドラッグ開始点 */
+  /** SVG 座標系でのドラッグ開始点（px） */
   startX: number;
   startY: number;
-  /** SVG 座標系での現在のマウス位置 */
+  /** SVG 座標系での現在のマウス位置（px） */
   currentX: number;
   currentY: number;
 }
@@ -32,7 +32,7 @@ export interface Wire {
   kind: WireKind;
 }
 
-/** グリッドの範囲 */
+/** グリッドの範囲（セル単位のグリッド座標） */
 export interface GridBounds {
   minX: number;
   maxX: number;
@@ -97,7 +97,9 @@ export function circuitRefEquals(a: CircuitRef, b: CircuitRef): boolean {
 export interface PanelState {
   id: PanelId;
   circuitRef: CircuitRef;
+  /** SVG viewBox のオフセット（SVG ピクセル座標） */
   viewportOffset: Pos;
+  /** 1 セルあたりの描画サイズ（px） */
   cellSize: number;
 }
 
@@ -108,6 +110,7 @@ export type SplitDirection = 'horizontal' | 'vertical';
 export interface SplitNode {
   type: 'split';
   direction: SplitDirection;
+  /** first ペインが占める割合（0–1） */
   ratio: number;
   first: LayoutNode;
   second: LayoutNode;
