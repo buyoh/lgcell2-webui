@@ -71,5 +71,11 @@ ResizeObserver は `.grid-view` の `contentRect` を測定するため、
 
 ## テスト
 
-- ブラウザで画面を縦長にリサイズし、SVG 領域が画面全体を埋めることを目視確認
-- 既存の GridView 関連テストに変更は不要（CSS のみの変更）
+- CSS のみの変更のため jsdom 環境ではレイアウトの検証不可。ブラウザで目視確認が必要
+- 既存テスト 22 スイート / 205 テスト全パス確認済み
+
+## 進捗
+
+- [x] 原因調査・設計
+- [x] `gridView.scss` に `width: 100%; height: 100%;` 追加
+- [x] 全テストパス確認（22 suites / 205 tests passed）
