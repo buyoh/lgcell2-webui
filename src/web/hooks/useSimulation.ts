@@ -8,6 +8,7 @@ import {
 import type { CellStateMap, PanelId, SimulationStatus } from '../types/circuit';
 import { panelsAtom } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
+import { resolveCircuitInput } from '../utils/circuitResolver';
 
 const TICK_INTERVAL_MS = 200;
 
@@ -64,15 +65,7 @@ export function useSimulation(
       const newSimulators = new Map<PanelId, ISimulator>();
       const newCellStatesMap = new Map<PanelId, CellStateMap>();
       for (const panel of panels) {
-        // パネルの circuitRef に基づいて回路データを取得
-        const ref = panel.circuitRef;
-        let circuitInput;
-        if (ref.main) {
-          circuitInput = { wires: project.wires, modules: project.modules, generators: project.generators };
-        } else {
-          const sub = project.sub_circuits?.get(ref.id);
-          circuitInput = sub ? { wires: sub.wires } : { wires: [] };
-        }
+        const circuitInput = resolveCircuitInput(project, panel.circuitRef);
         const sim = factoryRef.current.create(circuitInput);
         newSimulators.set(panel.id, sim);
         newCellStatesMap.set(panel.id, toCellStateMap(sim.getState()));

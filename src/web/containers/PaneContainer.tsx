@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 import { panelsAtom, panelAtomsAtom } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { parseCircuit } from '../services/circuitParser';
+import { resolveCircuitInput } from '../utils/circuitResolver';
 import { useRectangleSelection } from '../hooks/useRectangleSelection';
 import { PaneAtomsContext } from '../hooks/PaneAtomsContext';
 import { usePaneScopedAtoms } from '../hooks/usePaneScopedAtoms';
@@ -39,18 +40,10 @@ export function PaneContainer({
 
   const panel = useAtomValue(panelAtom);
 
-  const paneCircuitInput = useMemo(() => {
-    const ref = panel.circuitRef;
-    if (ref.main) {
-      return {
-        wires: project.wires,
-        modules: project.modules,
-        generators: project.generators,
-      };
-    }
-    const sub = project.sub_circuits?.get(ref.id);
-    return sub ? { wires: sub.wires } : { wires: [] };
-  }, [panel.circuitRef, project]);
+  const paneCircuitInput = useMemo(
+    () => resolveCircuitInput(project, panel.circuitRef),
+    [panel.circuitRef, project]
+  );
 
   const circuit = useMemo(() => parseCircuit(paneCircuitInput), [paneCircuitInput]);
   const cellStates = getCellStates(activePanelId);

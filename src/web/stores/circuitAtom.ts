@@ -2,6 +2,7 @@ import { atom } from 'jotai';
 import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
 import { parseCircuit } from '../services/circuitParser';
 import type { Circuit, CircuitRef } from '../types/circuit';
+import { resolveCircuitInput } from '../utils/circuitResolver';
 import { activePanelAtom } from './panelAtom';
 import { projectAtom } from './projectAtom';
 
@@ -23,12 +24,7 @@ export const circuitInputAtom = atom(
     const project = get(projectAtom);
     const ref = get(activeCircuitRefAtom);
     if (!ref) return { wires: [] };
-    if (ref.main) {
-      return { wires: project.wires, modules: project.modules, generators: project.generators };
-    }
-    const sub = project.sub_circuits?.get(ref.id);
-    if (!sub) return { wires: [] };
-    return { wires: sub.wires };
+    return resolveCircuitInput(project, ref);
   },
   (get, set, update: WasmCircuitInput | ((prev: WasmCircuitInput) => WasmCircuitInput)) => {
     const ref = get(activeCircuitRefAtom);

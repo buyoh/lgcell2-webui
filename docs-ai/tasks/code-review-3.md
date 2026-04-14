@@ -4,9 +4,17 @@
 
 ## 新規指摘事項
 
-### 1. DRY 違反: CircuitRef → 回路入力データの解決ロジックが 3 箇所に重複
+### 1. DRY 違反: CircuitRef → 回路入力データの解決ロジックが 3 箇所に重複 ✅ 完了
 
 **重要度: medium**
+**ステータス: 完了**
+
+#### 実施内容
+
+- `src/web/utils/circuitResolver.ts` に `resolveCircuitInput(project, ref)` を新規作成
+- 3 箇所（`circuitAtom.ts`, `PaneContainer.tsx`, `useSimulation.ts`）の重複ロジックを置き換え
+- テスト `src/tests/web/circuitResolver.spec.ts` を追加（4 ケース）
+- 全テスト pass (22 suites, 183 tests)
 
 #### 問題点
 
