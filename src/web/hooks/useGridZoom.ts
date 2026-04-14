@@ -1,5 +1,5 @@
 import { useAtom } from 'jotai';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type React from 'react';
 import { cellSizeAtom } from '../stores/circuitAtom';
 import { viewportOffsetAtom } from '../stores/viewportAtom';
@@ -22,6 +22,20 @@ export function useGridZoom(
   const [cellSize, setCellSize] = useAtom(csAtom);
   const [offset, setOffset] = useAtom(vpAtom);
 
+  // ref に保持してイベントハンドラー内で最新値を参照
+  const cellSizeRef = useRef(cellSize);
+  const offsetRef = useRef(offset);
+  const setCellSizeRef = useRef(setCellSize);
+  const setOffsetRef = useRef(setOffset);
+
+  // ref の値を常に最新に保つ
+  useEffect(() => {
+    cellSizeRef.current = cellSize;
+    offsetRef.current = offset;
+    setCellSizeRef.current = setCellSize;
+    setOffsetRef.current = setOffset;
+  }, [cellSize, offset, setCellSize, setOffset]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -35,28 +49,28 @@ export function useGridZoom(
       const cursorLocalY = event.clientY - containerRect.top;
 
       // カーソル下の SVG 座標（viewBox と 1:1 対応）
-      const svgX = offset.x + cursorLocalX;
-      const svgY = offset.y + cursorLocalY;
+      const svgX = offsetRef.current.x + cursorLocalX;
+      const svgY = offsetRef.current.y + cursorLocalY;
 
       // deltaY の符号のみ使用し、1ステップ分のズーム倍率を適用
       const factor = event.deltaY > 0 ? 1 / ZOOM_FACTOR : ZOOM_FACTOR;
       const newCellSize = Math.round(
-        Math.max(MIN_CELL_SIZE, Math.min(MAX_CELL_SIZE, cellSize * factor))
+        Math.max(MIN_CELL_SIZE, Math.min(MAX_CELL_SIZE, cellSizeRef.current * factor))
       );
 
       // クランプにより変化なしの場合は何もしない
-      if (newCellSize === cellSize) return;
+      if (newCellSize === cellSizeRef.current) return;
 
       // カーソル下のグリッド座標が移動しないよう offset を補正
-      const scale = newCellSize / cellSize;
+      const scale = newCellSize / cellSizeRef.current;
       const newOffsetX = svgX * scale - cursorLocalX;
       const newOffsetY = svgY * scale - cursorLocalY;
 
-      setCellSize(newCellSize);
-      setOffset({ x: newOffsetX, y: newOffsetY });
+      setCellSizeRef.current(newCellSize);
+      setOffsetRef.current({ x: newOffsetX, y: newOffsetY });
     };
 
     el.addEventListener('wheel', handler, { passive: false });
     return () => el.removeEventListener('wheel', handler);
-  }, [containerRef, cellSize, offset, setCellSize, setOffset]);
+  }, [containerRef]);
 }
