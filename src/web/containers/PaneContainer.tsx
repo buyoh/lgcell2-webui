@@ -1,32 +1,37 @@
 import React, { useMemo, useRef } from 'react';
-import { useAtomValue } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import { panelsAtom, panelAtomsAtom } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { parseCircuit } from '../services/circuitParser';
 import { resolveCircuitInput } from '../utils/circuitResolver';
-import { useRectangleSelection } from '../hooks/useRectangleSelection';
+import { useGridInteraction } from '../hooks/useGridInteraction';
 import { PaneAtomsContext } from '../hooks/PaneAtomsContext';
 import { usePaneScopedAtoms } from '../hooks/usePaneScopedAtoms';
 import { GridView } from '../components/GridView';
+import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
 import type { PanelId, Pos, EditorMode } from '../types/circuit';
 
 export interface PaneContainerProps {
   activePanelId: PanelId;
   getCellStates: (id: PanelId) => Map<string, boolean>;
-  selectedCells: Pos[];
-  onCellClick: (pos: Pos, cellExists: boolean) => void;
   mode: EditorMode;
+  circuitInput: WasmCircuitInput;
+  setCircuitInput: (input: WasmCircuitInput) => void;
+  onPlaceModule?: (pos: Pos) => void;
   onContextMenu: (event: React.MouseEvent) => void;
+  onClearSelection: () => void;
 }
 
 /** アクティブパネルの描画とペイン専用Atomバインディングを担当するコンテナ。 */
 export function PaneContainer({
   activePanelId,
   getCellStates,
-  selectedCells,
-  onCellClick,
   mode,
+  circuitInput,
+  setCircuitInput,
+  onPlaceModule,
   onContextMenu,
+  onClearSelection,
 }: PaneContainerProps): React.ReactNode {
   const panels = useAtomValue(panelsAtom);
   const panelAtomsList = useAtomValue(panelAtomsAtom);
@@ -39,6 +44,9 @@ export function PaneContainer({
   }
 
   const panel = useAtomValue(panelAtom);
+  const paneAtoms = usePaneScopedAtoms(panelAtom);
+  const offsetAtom = paneAtoms.viewportOffsetAtom;
+  const [offset, setOffset] = useAtom(offsetAtom);
 
   const paneCircuitInput = useMemo(
     () => resolveCircuitInput(project, panel.circuitRef),
@@ -48,24 +56,31 @@ export function PaneContainer({
   const circuit = useMemo(() => parseCircuit(paneCircuitInput), [paneCircuitInput]);
   const cellStates = getCellStates(activePanelId);
   const svgRef = useRef<SVGSVGElement>(null);
-  const { selectionRect, handlers: selectionHandlers } = useRectangleSelection(
+
+  const interaction = useGridInteraction({
     mode,
+    circuitInput,
+    setCircuitInput,
     circuit,
     svgRef,
-    panel.cellSize
-  );
-  const paneAtoms = usePaneScopedAtoms(panelAtom);
+    cellSize: panel.cellSize,
+    offset,
+    setOffset,
+    onPlaceModule,
+  });
 
   return (
     <PaneAtomsContext.Provider value={paneAtoms}>
       <GridView
         circuit={circuit}
         cellStates={cellStates}
-        selectedCells={selectedCells}
-        onCellClick={onCellClick}
+        selectedCells={interaction.selectedCells}
+        handleCellClick={interaction.handleCellClick}
         cellSize={panel.cellSize}
-        selectionRect={selectionRect}
-        selectionHandlers={selectionHandlers}
+        selectionRect={interaction.selectionRect}
+        isDragging={interaction.isDragging}
+        containerHandlers={interaction.containerHandlers}
+        svgHandlers={interaction.svgHandlers}
         svgRef={svgRef}
         onContextMenu={onContextMenu}
       />

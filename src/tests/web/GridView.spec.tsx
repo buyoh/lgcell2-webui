@@ -33,6 +33,10 @@ const mockCircuit: Circuit = {
 
 const mockCellStates: CellStateMap = new Map([['0,0', true]]);
 
+const noopHandler = jest.fn();
+const defaultContainerHandlers = { onMouseDown: noopHandler };
+const defaultSvgHandlers = { onMouseDown: noopHandler, onMouseMove: noopHandler, onMouseUp: noopHandler };
+
 describe('GridView', () => {
   it('cellSize props が正常に受け取られる', () => {
     const store = createStore();
@@ -43,8 +47,11 @@ describe('GridView', () => {
         circuit={mockCircuit}
         cellStates={mockCellStates}
         selectedCells={[]}
-        onCellClick={mockClick}
+        handleCellClick={mockClick}
         cellSize={60}
+        isDragging={false}
+        containerHandlers={defaultContainerHandlers}
+        svgHandlers={defaultSvgHandlers}
       />,
       { wrapper: createWrapper(store) }
     );
@@ -61,8 +68,11 @@ describe('GridView', () => {
         circuit={mockCircuit}
         cellStates={mockCellStates}
         selectedCells={[]}
-        onCellClick={mockClick}
+        handleCellClick={mockClick}
         cellSize={24}
+        isDragging={false}
+        containerHandlers={defaultContainerHandlers}
+        svgHandlers={defaultSvgHandlers}
       />,
       { wrapper: createWrapper(store) }
     );
@@ -85,8 +95,11 @@ describe('GridView', () => {
         circuit={mockCircuit}
         cellStates={mockCellStates}
         selectedCells={[]}
-        onCellClick={mockClick}
+        handleCellClick={mockClick}
         cellSize={25}
+        isDragging={false}
+        containerHandlers={defaultContainerHandlers}
+        svgHandlers={defaultSvgHandlers}
       />,
       { wrapper: createWrapper(store) }
     );
@@ -109,8 +122,11 @@ describe('GridView', () => {
         circuit={mockCircuit}
         cellStates={mockCellStates}
         selectedCells={[]}
-        onCellClick={mockClick}
+        handleCellClick={mockClick}
         cellSize={16}
+        isDragging={false}
+        containerHandlers={defaultContainerHandlers}
+        svgHandlers={defaultSvgHandlers}
       />,
       { wrapper: createWrapper(store) }
     );
@@ -132,8 +148,11 @@ describe('GridView', () => {
         circuit={mockCircuit}
         cellStates={mockCellStates}
         selectedCells={[]}
-        onCellClick={mockClick}
+        handleCellClick={mockClick}
         cellSize={256}
+        isDragging={false}
+        containerHandlers={defaultContainerHandlers}
+        svgHandlers={defaultSvgHandlers}
       />,
       { wrapper: createWrapper(store) }
     );
@@ -156,8 +175,11 @@ describe('GridView', () => {
         circuit={mockCircuit}
         cellStates={mockCellStates}
         selectedCells={[]}
-        onCellClick={mockClick}
+        handleCellClick={mockClick}
         cellSize={testCellSize}
+        isDragging={false}
+        containerHandlers={defaultContainerHandlers}
+        svgHandlers={defaultSvgHandlers}
       />,
       { wrapper: createWrapper(store) }
     );

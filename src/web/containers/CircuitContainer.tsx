@@ -12,7 +12,6 @@ import {
 import { projectAtom, circuitRefsAtom, addSubCircuit, removeSubCircuit, validateSubCircuitName } from '../stores/projectAtom';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
 import { useSimulation } from '../hooks/useSimulation';
-import { useCellSelection } from '../hooks/useCellSelection';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
 import { TabBar } from '../components/TabBar';
@@ -72,28 +71,19 @@ export function CircuitContainer(): React.ReactNode {
     [placementTarget, project, circuitInput, setCircuitInput]
   );
 
-  const { selectedCells, handleCellClick, clearSelection } = useCellSelection(
-    mode,
-    circuitInput,
-    setCircuitInput,
-    { onPlaceModule: handlePlaceModule }
-  );
-
   const [viewSelectedCells, setViewSelectedCells] = useAtom(viewSelectedCellsAtom);
   const [clipboard, setClipboard] = useAtom(clipboardAtom);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
   // モード切替時に選択状態をクリアし、place-sub 以外では配置対象をリセット
+  // clearSelection は PaneContainer 内の useGridInteraction が管理するため、
+  // ここでは viewSelectedCells のクリアと placementTarget のリセットのみ行う
   useEffect(() => {
-    clearSelection();
     setViewSelectedCells([]);
     if (mode !== 'place-sub') {
       setPlacementTarget(null);
     }
-  }, [mode, clearSelection, setViewSelectedCells, setPlacementTarget]);
-
-  // 統合された selectedCells
-  const mergedSelectedCells = mode === 'view' ? viewSelectedCells : selectedCells;
+  }, [mode, setViewSelectedCells, setPlacementTarget]);
 
   // コピー
   const handleCopy = useCallback(() => {
@@ -265,14 +255,16 @@ export function CircuitContainer(): React.ReactNode {
               <PaneContainer
                 activePanelId={activePanelId}
                 getCellStates={getCellStates}
-                selectedCells={mergedSelectedCells}
-                onCellClick={handleCellClick}
                 mode={mode}
+                circuitInput={circuitInput}
+                setCircuitInput={setCircuitInput}
+                onPlaceModule={handlePlaceModule}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   if (mode !== 'view') return;
                   setContextMenu({ x: e.clientX, y: e.clientY });
                 }}
+                onClearSelection={() => setViewSelectedCells([])}
               />
             )}
           </div>
