@@ -18,6 +18,8 @@ export interface PaneContainerProps {
   circuitInput: WasmCircuitInput;
   setCircuitInput: (input: WasmCircuitInput) => void;
   onPlaceModule?: (pos: Pos) => void;
+  onPlaceInputPort?: (pos: Pos) => void;
+  onPlaceOutputPort?: (pos: Pos) => void;
   onContextMenu: (event: React.MouseEvent) => void;
   onClearSelection: () => void;
 }
@@ -30,6 +32,8 @@ export function PaneContainer({
   circuitInput,
   setCircuitInput,
   onPlaceModule,
+  onPlaceInputPort,
+  onPlaceOutputPort,
   onContextMenu,
   onClearSelection,
 }: PaneContainerProps): React.ReactNode {
@@ -70,6 +74,8 @@ export function PaneContainer({
     offset,
     setOffset,
     onPlaceModule,
+    onPlaceInputPort,
+    onPlaceOutputPort,
   });
 
   return (

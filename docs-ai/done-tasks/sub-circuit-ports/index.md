@@ -3,7 +3,7 @@
 サブ回路の入出力ポート（端子）を定義・配置するUIと、サブ回路に対するシミュレーション制限を実装する。
 
 作成日: 2026-04-15
-ステータス: 設計完了（未実装）
+ステータス: 完了
 
 ## 背景・動機
 
@@ -36,28 +36,29 @@
 
 ## ステップ
 
-- [ ] Phase 1: CreateSubCircuitDialog にポート数入力を追加
-  - [ ] `addSubCircuit` をポート数引数に対応
-  - [ ] ダイアログ UI の変更
-  - [ ] バリデーション
-  - [ ] テスト
-- [ ] Phase 2: サブ回路グリッドにおけるポート端子の表示・配置
-  - [ ] `Circuit` 型に `subPorts` 情報を追加
-  - [ ] `parseCircuit` でサブ回路端子を抽出
-  - [ ] GridView に端子マーカーを描画
-  - [ ] EditorMode に `place-input-port` / `place-output-port` を追加
-  - [ ] Toolbar にポート配置ボタンを追加（サブ回路編集時のみ）
-  - [ ] 端子配置ロジックの実装
-  - [ ] `circuitInputAtom` の書き込みで `sub_input` / `sub_output` を更新
-  - [ ] テスト
-- [ ] Phase 3: サブ回路のシミュレーション制限
-  - [ ] `useSimulation` でサブ回路パネルをスキップ
-  - [ ] ExecutionPanel にサブ回路非対応表示
-  - [ ] テスト
-- [ ] Phase 4: サブ回路モジュール配置の修正・統合
-  - [ ] `computeModulePorts` に占有領域（2×max(入力数,出力数)）を追加
-  - [ ] `validateModulePlacement` を占有領域全体で重複チェック
-  - [ ] 自己参照チェック（自身の配置を禁止）
+- [x] Phase 1: CreateSubCircuitDialog にポート数入力を追加
+  - [x] `addSubCircuit` をポート数引数に対応
+  - [x] ダイアログ UI の変更
+  - [x] バリデーション
+  - [x] テスト
+- [x] Phase 2: サブ回路グリッドにおけるポート端子の表示・配置
+  - [x] `Circuit` 型に `subPorts` 情報を追加
+  - [x] `circuitAtom` でサブ回路端子を抽出・注入
+  - [x] GridView に端子マーカーを描画（`GridSubPorts` コンポーネント）
+  - [x] EditorMode に `place-input-port` / `place-output-port` を追加
+  - [x] Toolbar にポート配置ボタンを追加（サブ回路編集時のみ）
+  - [x] 端子配置ロジックの実装（`relocateSubInput` / `relocateSubOutput`）
+  - [x] `useGridInteraction` でポート配置クリックハンドラを追加
+  - [x] テスト
+- [x] Phase 3: サブ回路のシミュレーション制限
+  - [x] `useSimulation` でサブ回路パネルをスキップ
+  - [x] ExecutionPanel にサブ回路非対応表示
+  - [x] テスト
+- [x] Phase 4: サブ回路モジュール配置の修正・統合
+  - [x] `computeModulePorts` に占有領域（`occupiedCells`）を追加
+  - [x] `validateModulePlacement` を占有領域全体で重複チェック（ワイヤ端点含む）
+  - [x] 自己参照・循環参照チェック（`hasCircularDependency`）
+  - [x] テスト
   - [ ] 循環依存チェック（`hasCircularDependency`）
   - [ ] 配置対象セレクタから自回路・循環参照先を除外
   - [ ] テスト

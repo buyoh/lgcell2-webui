@@ -19,6 +19,10 @@ import {
   addSubCircuit,
   removeSubCircuit,
   validateSubCircuitName,
+  relocateSubInput,
+  relocateSubOutput,
+  validatePortRelocation,
+  hasCircularDependency,
 } from '../stores/projectAtom';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
 import { useSimulation } from '../hooks/useSimulation';
@@ -63,18 +67,48 @@ export function CircuitContainer(): React.ReactNode {
   const { status, currentTick, getCellStates, start, pause, reset } =
     useSimulation(simulatorFactory);
 
+  // サブ回路かどうか判定
+  const isSubCircuit = activeCircuitRef ? !activeCircuitRef.main : false;
+
   // サブ回路名一覧
   const subCircuitNames = useMemo(() => {
     const subs = project.sub_circuits;
     return subs ? Array.from(subs.keys()) : [];
   }, [project]);
 
+  // 配置対象のサブ回路名一覧（自身と循環参照先を除外）
+  const placeableSubCircuitNames = useMemo(() => {
+    const names = project.sub_circuits
+      ? Array.from(project.sub_circuits.keys())
+      : [];
+    if (!activeCircuitRef || activeCircuitRef.main) return names;
+    return names.filter((name) => {
+      if (name === activeCircuitRef.id) return false;
+      return !hasCircularDependency(project, activeCircuitRef.id, name);
+    });
+  }, [project, activeCircuitRef]);
+
   // 配置ハンドラ
   const handlePlaceModule = useCallback(
     (pos: Pos) => {
-      if (!placementTarget) return;
+      if (!placementTarget || !activeCircuitRef) return;
       const subDef = project.sub_circuits?.get(placementTarget);
       if (!subDef) return;
+
+      // 自己参照チェック
+      if (!activeCircuitRef.main && activeCircuitRef.id === placementTarget) {
+        setErrorMessage('自身を配置することはできません');
+        return;
+      }
+
+      // 循環依存チェック
+      if (
+        !activeCircuitRef.main &&
+        hasCircularDependency(project, activeCircuitRef.id, placementTarget)
+      ) {
+        setErrorMessage('循環参照が発生します');
+        return;
+      }
 
       const error = validateModulePlacement(circuitInput, subDef, pos);
       if (error !== null) {
@@ -85,7 +119,42 @@ export function CircuitContainer(): React.ReactNode {
       const updated = addModule(circuitInput, placementTarget, subDef, pos);
       setCircuitInput(updated);
     },
-    [placementTarget, project, circuitInput, setCircuitInput]
+    [placementTarget, activeCircuitRef, project, circuitInput, setCircuitInput]
+  );
+
+  // ポート配置ハンドラ
+  const handlePlaceInputPort = useCallback(
+    (pos: Pos) => {
+      if (!activeCircuitRef || activeCircuitRef.main) return;
+      const sub = project.sub_circuits?.get(activeCircuitRef.id);
+      if (!sub) return;
+
+      const error = validatePortRelocation(sub, 'input', pos);
+      if (error) {
+        setErrorMessage(error);
+        return;
+      }
+
+      setProject(relocateSubInput(project, activeCircuitRef.id, pos));
+    },
+    [activeCircuitRef, project, setProject]
+  );
+
+  const handlePlaceOutputPort = useCallback(
+    (pos: Pos) => {
+      if (!activeCircuitRef || activeCircuitRef.main) return;
+      const sub = project.sub_circuits?.get(activeCircuitRef.id);
+      if (!sub) return;
+
+      const error = validatePortRelocation(sub, 'output', pos);
+      if (error) {
+        setErrorMessage(error);
+        return;
+      }
+
+      setProject(relocateSubOutput(project, activeCircuitRef.id, pos));
+    },
+    [activeCircuitRef, project, setProject]
   );
 
   const [viewSelectedCells, setViewSelectedCells] = useAtom(
@@ -106,6 +175,16 @@ export function CircuitContainer(): React.ReactNode {
       setPlacementTarget(null);
     }
   }, [mode, setViewSelectedCells, setPlacementTarget]);
+
+  // サブ回路でないのにポート配置モードになった場合のガード
+  useEffect(() => {
+    if (
+      !isSubCircuit &&
+      (mode === 'place-input-port' || mode === 'place-output-port')
+    ) {
+      setMode('view');
+    }
+  }, [isSubCircuit, mode, setMode]);
 
   // コピー
   const handleCopy = useCallback(() => {
@@ -162,8 +241,8 @@ export function CircuitContainer(): React.ReactNode {
   );
 
   const handleAddSubCircuit = useCallback(
-    (name: string) => {
-      setProject(addSubCircuit(project, name));
+    (name: string, inputCount: number, outputCount: number) => {
+      setProject(addSubCircuit(project, name, inputCount, outputCount));
       setIsDialogOpen(false);
       // 新しいサブ回路をタブで開く
       const newRef: CircuitRef = { main: false, id: name };
@@ -251,13 +330,13 @@ export function CircuitContainer(): React.ReactNode {
       setMode(newMode);
       if (
         newMode === 'place-sub' &&
-        subCircuitNames.length > 0 &&
+        placeableSubCircuitNames.length > 0 &&
         !placementTarget
       ) {
-        setPlacementTarget(subCircuitNames[0]);
+        setPlacementTarget(placeableSubCircuitNames[0]);
       }
     },
-    [setMode, subCircuitNames, placementTarget, setPlacementTarget]
+    [setMode, placeableSubCircuitNames, placementTarget, setPlacementTarget]
   );
 
   return (
@@ -267,9 +346,10 @@ export function CircuitContainer(): React.ReactNode {
         onModeChange={handleModeChange}
         cellSize={cellSize}
         onCellSizeChange={setCellSize}
-        subCircuitNames={subCircuitNames}
+        subCircuitNames={placeableSubCircuitNames}
         placementTarget={placementTarget}
         onPlacementTargetChange={setPlacementTarget}
+        isSubCircuit={isSubCircuit}
       />
       <div className="circuit-container__body">
         <CircuitListSidebar
@@ -296,6 +376,8 @@ export function CircuitContainer(): React.ReactNode {
                 circuitInput={circuitInput}
                 setCircuitInput={setCircuitInput}
                 onPlaceModule={handlePlaceModule}
+                onPlaceInputPort={handlePlaceInputPort}
+                onPlaceOutputPort={handlePlaceOutputPort}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   if (mode !== 'view') return;
@@ -313,6 +395,7 @@ export function CircuitContainer(): React.ReactNode {
         onStart={start}
         onPause={pause}
         onReset={reset}
+        isSubCircuit={isSubCircuit}
       />
       <CreateSubCircuitDialog
         isOpen={isDialogOpen}

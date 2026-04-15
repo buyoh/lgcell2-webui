@@ -19,6 +19,7 @@ import { COLOR } from '../styles/colors';
 import { GridCells } from './GridCells';
 import { GridWires } from './GridWires';
 import { GridModules } from './GridModules';
+import { GridSubPorts } from './GridSubPorts';
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -152,6 +153,15 @@ export function GridView({
           showLabels={showLabels}
           handleCellClick={handleCellClick}
         />
+
+        {/* サブ回路ポート端子 */}
+        {circuit.subPorts && (
+          <GridSubPorts
+            subPorts={circuit.subPorts}
+            cellSize={cellSize}
+            showLabels={showLabels}
+          />
+        )}
 
         {/* モジュール境界 */}
         <GridModules

@@ -15,7 +15,9 @@ export type EditorMode =
   | 'positive'
   | 'negative'
   | 'delete'
-  | 'place-sub';
+  | 'place-sub'
+  | 'place-input-port'
+  | 'place-output-port';
 
 /** グリッド座標 */
 export interface Pos {
@@ -55,12 +57,19 @@ export interface ModuleRect {
   outputPorts: Pos[];
 }
 
+/** サブ回路のポート端子情報（描画用） */
+export interface SubPorts {
+  inputPorts: Pos[];
+  outputPorts: Pos[];
+}
+
 /** パース済み回路データ（描画用） */
 export interface Circuit {
   cells: Pos[];
   wires: Wire[];
   bounds: GridBounds;
   modules: ModuleRect[];
+  subPorts?: SubPorts;
 }
 
 /** セル座標をキーとした状態マップ。キーは "x,y" 形式の文字列 */

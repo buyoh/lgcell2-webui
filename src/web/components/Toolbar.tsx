@@ -10,6 +10,7 @@ export interface ToolbarProps {
   subCircuitNames: string[];
   placementTarget: string | null;
   onPlacementTargetChange: (name: string | null) => void;
+  isSubCircuit: boolean;
 }
 
 const MODES: { value: EditorMode; label: string }[] = [
@@ -18,6 +19,11 @@ const MODES: { value: EditorMode; label: string }[] = [
   { value: 'negative', label: 'Negative' },
   { value: 'delete', label: 'Delete' },
   { value: 'place-sub', label: 'Place' },
+];
+
+const PORT_MODES: { value: EditorMode; label: string }[] = [
+  { value: 'place-input-port', label: 'Input Port' },
+  { value: 'place-output-port', label: 'Output Port' },
 ];
 
 /** Toolbar — エディタモード選択UI */
@@ -29,6 +35,7 @@ export function Toolbar({
   subCircuitNames,
   placementTarget,
   onPlacementTargetChange,
+  isSubCircuit,
 }: ToolbarProps): React.ReactNode {
   const handleSizeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = parseInt(e.target.value, 10);
@@ -69,6 +76,19 @@ export function Toolbar({
             ))}
           </select>
         </>
+      )}
+      {isSubCircuit && (
+        <div className="toolbar__buttons">
+          {PORT_MODES.map(({ value, label }) => (
+            <button
+              key={value}
+              className={`toolbar__btn toolbar__btn--${value}${mode === value ? ' toolbar__btn--active' : ''}`}
+              onClick={() => onModeChange(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       )}
       <span className="toolbar__label toolbar__label--size">Size:</span>
       <input

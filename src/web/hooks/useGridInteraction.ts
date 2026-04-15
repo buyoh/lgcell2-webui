@@ -22,6 +22,8 @@ export interface UseGridInteractionParams {
   offset: Pos;
   setOffset: (offset: Pos) => void;
   onPlaceModule?: (pos: Pos) => void;
+  onPlaceInputPort?: (pos: Pos) => void;
+  onPlaceOutputPort?: (pos: Pos) => void;
 }
 
 export interface UseGridInteractionResult {
@@ -70,6 +72,8 @@ export function useGridInteraction(
     offset,
     setOffset,
     onPlaceModule,
+    onPlaceInputPort,
+    onPlaceOutputPort,
   } = params;
 
   const [state, dispatch] = useReducer(interactionReducer, { kind: 'idle' });
@@ -94,6 +98,16 @@ export function useGridInteraction(
 
       if (mode === 'place-sub') {
         onPlaceModule?.(pos);
+        return;
+      }
+
+      if (mode === 'place-input-port') {
+        onPlaceInputPort?.(pos);
+        return;
+      }
+
+      if (mode === 'place-output-port') {
+        onPlaceOutputPort?.(pos);
         return;
       }
 

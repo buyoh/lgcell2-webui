@@ -359,6 +359,16 @@ describe('computeModulePorts', () => {
       [4, 6],
       [4, 7],
     ]);
+    // occupiedCells は 2 × max(2,3) = 6 セル
+    expect(result.occupiedCells).toHaveLength(6);
+    expect(result.occupiedCells).toEqual([
+      [3, 5],
+      [4, 5],
+      [3, 6],
+      [4, 6],
+      [3, 7],
+      [4, 7],
+    ]);
   });
 
   it('入力のみのサブ回路', () => {
@@ -443,6 +453,18 @@ describe('validateModulePlacement', () => {
       y: 0,
     });
     expect(result).toBeNull();
+  });
+
+  it('ワイヤ端点が占有領域にある場合はエラー', () => {
+    const circuit: WasmCircuitInput = {
+      wires: [{ src: [0, 0], dst: [3, 3], kind: 'positive' }],
+    };
+    // subWithPorts: input=1, output=1 → occupiedCells includes (0,0),(1,0)
+    const result = validateModulePlacement(circuit, subWithPorts, {
+      x: 0,
+      y: 0,
+    });
+    expect(result).toBe('既存のワイヤと重複しています');
   });
 
   it('重複しない位置への配置は有効', () => {

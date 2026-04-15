@@ -65,6 +65,9 @@ export function useSimulation(
       const newSimulators = new Map<PanelId, ISimulator>();
       const newCellStatesMap = new Map<PanelId, CellStateMap>();
       for (const panel of panels) {
+        // サブ回路パネルはシミュレーション対象外
+        if (!panel.circuitRef.main) continue;
+
         const circuitInput = resolveCircuitInput(project, panel.circuitRef);
         const sim = factoryRef.current.create(circuitInput);
         if (!sim) continue; // シミュレータ生成失敗時はスキップ

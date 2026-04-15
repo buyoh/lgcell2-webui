@@ -337,7 +337,7 @@ describe('useSimulation', () => {
   });
 
   describe('マルチパネルシミュレーション', () => {
-    it('複数パネルの同時シミュレーション: 各パネルの getCellStates で独立した結果を検証', () => {
+    it('複数パネルの同時シミュレーション: サブ回路パネルはスキップされる', () => {
       const input1: WasmCircuitInput = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
@@ -346,10 +346,9 @@ describe('useSimulation', () => {
       };
 
       const states1: WasmCellState[] = [{ x: 0, y: 0, value: true }];
-      const states2: WasmCellState[] = [{ x: 2, y: 2, value: false }];
 
       const factory = new StubSimulatorFactory();
-      factory.withStates(input1, states1).withStates(input2, states2);
+      factory.withStates(input1, states1);
       const subId = 'sub1';
       const project = makeProjectWithSub(input1, subId, input2);
 
@@ -368,11 +367,12 @@ describe('useSimulation', () => {
         result.current.start();
       });
 
-      // start 直後に各パネルの初期状態が取得できる
+      // Main パネルのみシミュレーション対象
       const cs1 = result.current.getCellStates('p1');
-      const cs2 = result.current.getCellStates('p2');
       expect(cs1.get('0,0')).toBe(true);
-      expect(cs2.get('2,2')).toBe(false);
+      // サブ回路パネルは空
+      const cs2 = result.current.getCellStates('p2');
+      expect(cs2.size).toBe(0);
     });
 
     it('getCellStates に存在しないパネル ID を渡すと空の CellStateMap を返す', () => {
@@ -390,7 +390,7 @@ describe('useSimulation', () => {
       expect(cs.size).toBe(0);
     });
 
-    it('パネルごとに異なる回路でシミュレータが生成される', () => {
+    it('パネルごとに異なる回路でもサブ回路パネルはスキップされる', () => {
       const input1: WasmCircuitInput = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
@@ -416,12 +416,12 @@ describe('useSimulation', () => {
         result.current.start();
       });
 
-      expect(factory.createdInputs).toHaveLength(2);
+      // Main パネルのみシミュレータが生成される
+      expect(factory.createdInputs).toHaveLength(1);
       expect(factory.createdInputs[0]).toMatchObject({ wires: input1.wires });
-      expect(factory.createdInputs[1]).toMatchObject({ wires: input2.wires });
     });
 
-    it('Main とサブ回路参照で入力解決が切り替わる', () => {
+    it('Main とサブ回路参照で Main のみシミュレータが生成される', () => {
       const inputMain: WasmCircuitInput = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
         generators: [{ target: [0, 0], pattern: '1010', loop: true }],
@@ -448,11 +448,12 @@ describe('useSimulation', () => {
         result.current.start();
       });
 
+      // Main のみ
+      expect(factory.createdInputs).toHaveLength(1);
       expect(factory.createdInputs[0]).toMatchObject({
         wires: inputMain.wires,
         generators: inputMain.generators,
       });
-      expect(factory.createdInputs[1]).toEqual({ wires: inputSub.wires });
     });
   });
 

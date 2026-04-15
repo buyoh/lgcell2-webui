@@ -189,7 +189,15 @@ export function deleteRelatedWires(
 export function computeModulePorts(
   subCircuit: WasmSubCircuitInput,
   topLeft: Pos
-): { input: [number, number][]; output: [number, number][] } {
+): {
+  input: [number, number][];
+  output: [number, number][];
+  occupiedCells: [number, number][];
+} {
+  const inputCount = subCircuit.sub_input.length;
+  const outputCount = subCircuit.sub_output.length;
+  const height = Math.max(inputCount, outputCount);
+
   const input: [number, number][] = subCircuit.sub_input.map((_, i) => [
     topLeft.x,
     topLeft.y + i,
@@ -198,7 +206,15 @@ export function computeModulePorts(
     topLeft.x + 1,
     topLeft.y + i,
   ]);
-  return { input, output };
+
+  // 2 × max(inputCount, outputCount) の全セル
+  const occupiedCells: [number, number][] = [];
+  for (let dy = 0; dy < height; dy++) {
+    occupiedCells.push([topLeft.x, topLeft.y + dy]);
+    occupiedCells.push([topLeft.x + 1, topLeft.y + dy]);
+  }
+
+  return { input, output, occupiedCells };
 }
 
 /** 配置バリデーション。null なら有効、string ならエラーメッセージ */
@@ -212,24 +228,33 @@ export function validateModulePlacement(
   }
 
   const ports = computeModulePorts(subCircuit, topLeft);
-  const allNewPorts = new Set(
-    [...ports.input, ...ports.output].map(([x, y]) => posKey(x, y))
+
+  // 占有領域全体で重複チェック
+  const allNewCells = new Set(
+    ports.occupiedCells.map(([x, y]) => posKey(x, y))
   );
 
   // 既存モジュールポートとの重複チェック
   for (const m of circuitInput.modules ?? []) {
     for (const p of [...m.input, ...m.output]) {
-      if (allNewPorts.has(posKey(p[0], p[1]))) {
+      if (allNewCells.has(posKey(p[0], p[1]))) {
         return '他のモジュールと重複しています';
       }
     }
   }
 
-  // 出力ポートへの入力ワイヤチェック
-  const outputPortSet = new Set(ports.output.map(([x, y]) => posKey(x, y)));
+  // 既存ワイヤの端点が占有領域内にないかチェック
   for (const w of circuitInput.wires) {
+    // 出力ポートへの入力ワイヤは特にエラーメッセージを区別
+    const outputPortSet = new Set(ports.output.map(([x, y]) => posKey(x, y)));
     if (outputPortSet.has(posKey(w.dst[0], w.dst[1]))) {
       return '出力ポートに入力ワイヤが接続されています';
+    }
+    if (
+      allNewCells.has(posKey(w.src[0], w.src[1])) ||
+      allNewCells.has(posKey(w.dst[0], w.dst[1]))
+    ) {
+      return '既存のワイヤと重複しています';
     }
   }
 

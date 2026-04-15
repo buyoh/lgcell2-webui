@@ -47,7 +47,7 @@ describe('CreateSubCircuitDialog', () => {
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: 'MyCircuit' } });
     fireEvent.click(screen.getByText('追加'));
-    expect(onSubmit).toHaveBeenCalledWith('MyCircuit');
+    expect(onSubmit).toHaveBeenCalledWith('MyCircuit', 1, 1);
   });
 
   it('バリデーションエラー時に追加ボタンが無効化される', () => {
@@ -132,6 +132,6 @@ describe('CreateSubCircuitDialog', () => {
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: 'test' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onSubmit).toHaveBeenCalledWith('test');
+    expect(onSubmit).toHaveBeenCalledWith('test', 1, 1);
   });
 });
