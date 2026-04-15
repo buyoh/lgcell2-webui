@@ -3,7 +3,6 @@ import { atom, createStore, Provider } from 'jotai';
 import React from 'react';
 import { usePaneScopedAtoms } from '../../web/hooks/usePaneScopedAtoms';
 import type { PanelState } from '../../web/types/circuit';
-import { CELL_GAP } from '../../web/utils/gridGeometry';
 
 function createWrapper(
   store = createStore()
@@ -52,59 +51,5 @@ describe('usePaneScopedAtoms', () => {
       store.set(result.current.cellSizeAtom, 72);
     });
     expect(store.get(panelAtom).cellSize).toBe(72);
-  });
-
-  it('syncBoundsAtom は前回 bounds 差分に応じて viewportOffset を補正する', () => {
-    const store = createStore();
-    const panelAtom = atom<PanelState>({
-      id: 'panel-2',
-      circuitRef: { main: true },
-      viewportOffset: { x: 0, y: 0 },
-      cellSize: 60,
-    });
-
-    const { result } = renderHook(() => usePaneScopedAtoms(panelAtom), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      store.set(result.current.syncBoundsAtom, { minX: 0, minY: 0 });
-    });
-    expect(store.get(panelAtom).viewportOffset).toEqual({ x: 0, y: 0 });
-
-    act(() => {
-      store.set(result.current.syncBoundsAtom, { minX: -1, minY: 2 });
-    });
-
-    const pitch = 60 + CELL_GAP;
-    expect(store.get(panelAtom).viewportOffset).toEqual({
-      x: (0 - -1) * pitch,
-      y: (0 - 2) * pitch,
-    });
-  });
-
-  it('syncBoundsAtom は現在の cellSize を使って補正量を計算する', () => {
-    const store = createStore();
-    const panelAtom = atom<PanelState>({
-      id: 'panel-3',
-      circuitRef: { main: true },
-      viewportOffset: { x: 0, y: 0 },
-      cellSize: 60,
-    });
-
-    const { result } = renderHook(() => usePaneScopedAtoms(panelAtom), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      store.set(result.current.syncBoundsAtom, { minX: 0, minY: 0 });
-      store.set(result.current.cellSizeAtom, 80);
-      store.set(result.current.syncBoundsAtom, { minX: 1, minY: 0 });
-    });
-
-    expect(store.get(panelAtom).viewportOffset).toEqual({
-      x: (0 - 1) * (80 + CELL_GAP),
-      y: 0,
-    });
   });
 });

@@ -6,7 +6,6 @@ import type { Pos } from '../types/circuit';
 export interface PaneAtoms {
   viewportOffsetAtom: WritableAtom<Pos, [Pos | ((prev: Pos) => Pos)], void>;
   cellSizeAtom: WritableAtom<number, [number], void>;
-  syncBoundsAtom: WritableAtom<null, [{ minX: number; minY: number }], void>;
 }
 
 /** ペイン内で使用するAtomを提供するコンテキスト。null の場合はグローバルAtomを使用 */

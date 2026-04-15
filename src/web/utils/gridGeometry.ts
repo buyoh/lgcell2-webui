@@ -11,13 +11,11 @@ export function posKey(x: number, y: number): string {
 export function gridToSvg(
   gx: number,
   gy: number,
-  minX: number,
-  minY: number,
   cellSize: number = DEFAULT_CELL_SIZE
 ): { x: number; y: number } {
   return {
-    x: PADDING + (gx - minX) * (cellSize + CELL_GAP),
-    y: PADDING + (gy - minY) * (cellSize + CELL_GAP),
+    x: PADDING + gx * (cellSize + CELL_GAP),
+    y: PADDING + gy * (cellSize + CELL_GAP),
   };
 }
 
@@ -25,11 +23,9 @@ export function gridToSvg(
 export function cellCenter(
   gx: number,
   gy: number,
-  minX: number,
-  minY: number,
   cellSize: number = DEFAULT_CELL_SIZE
 ): { cx: number; cy: number } {
-  const { x, y } = gridToSvg(gx, gy, minX, minY, cellSize);
+  const { x, y } = gridToSvg(gx, gy, cellSize);
   return { cx: x + cellSize / 2, cy: y + cellSize / 2 };
 }
 
@@ -37,14 +33,12 @@ export function cellCenter(
 export function svgToGrid(
   svgX: number,
   svgY: number,
-  minX: number,
-  minY: number,
   cellSize: number = DEFAULT_CELL_SIZE
 ): { gx: number; gy: number } {
   const pitch = cellSize + CELL_GAP;
   return {
-    gx: Math.floor((svgX - PADDING) / pitch) + minX,
-    gy: Math.floor((svgY - PADDING) / pitch) + minY,
+    gx: Math.floor((svgX - PADDING) / pitch),
+    gy: Math.floor((svgY - PADDING) / pitch),
   };
 }
 
@@ -52,7 +46,6 @@ export function svgToGrid(
 export function getVisibleGridRange(
   offset: { x: number; y: number },
   viewportSize: { width: number; height: number },
-  boundsOrigin: { minX: number; minY: number },
   cellSize: number = DEFAULT_CELL_SIZE
 ): {
   startGx: number;
@@ -63,8 +56,8 @@ export function getVisibleGridRange(
   const pitch = cellSize + CELL_GAP;
 
   return {
-    startGx: boundsOrigin.minX + Math.floor(offset.x / pitch) - 1,
-    startGy: boundsOrigin.minY + Math.floor(offset.y / pitch) - 1,
+    startGx: Math.floor(offset.x / pitch) - 1,
+    startGy: Math.floor(offset.y / pitch) - 1,
     visibleCols: Math.ceil(viewportSize.width / pitch) + 3,
     visibleRows: Math.ceil(viewportSize.height / pitch) + 3,
   };

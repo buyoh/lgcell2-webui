@@ -216,7 +216,6 @@ export function useGridInteraction(
     (event: React.MouseEvent<SVGSVGElement>) => {
       if (state.kind !== 'rectangle-selecting') return;
 
-      const { minX, minY } = circuit.bounds;
       const pitch = cellSize + CELL_GAP;
       const rect = state.rect;
 
@@ -239,8 +238,8 @@ export function useGridInteraction(
 
       const newCells: Pos[] = [];
       for (const cell of circuit.cells) {
-        const cx = (cell.x - minX) * pitch + cellSize / 2;
-        const cy = (cell.y - minY) * pitch + cellSize / 2;
+        const cx = cell.x * pitch + cellSize / 2;
+        const cy = cell.y * pitch + cellSize / 2;
         if (cx >= rx1 && cx <= rx2 && cy >= ry1 && cy <= ry2) {
           newCells.push(cell);
         }

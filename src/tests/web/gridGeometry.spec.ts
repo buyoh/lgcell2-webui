@@ -22,17 +22,24 @@ describe('gridGeometry', () => {
     });
   });
 
-  it('gridToSvg は bounds 原点を基準に SVG 座標へ変換する', () => {
-    expect(gridToSvg(3, 5, 1, 2)).toEqual({
-      x: 2 * DEFAULT_CELL_SIZE,
-      y: 3 * DEFAULT_CELL_SIZE,
+  it('gridToSvg はグリッド座標を絶対 SVG 座標へ変換する', () => {
+    expect(gridToSvg(3, 5)).toEqual({
+      x: 3 * DEFAULT_CELL_SIZE,
+      y: 5 * DEFAULT_CELL_SIZE,
+    });
+  });
+
+  it('gridToSvg は負のグリッド座標も正しく変換する', () => {
+    expect(gridToSvg(-2, -3)).toEqual({
+      x: -2 * DEFAULT_CELL_SIZE,
+      y: -3 * DEFAULT_CELL_SIZE,
     });
   });
 
   it('cellCenter はセル中心座標を返す', () => {
-    expect(cellCenter(4, 6, 2, 3)).toEqual({
-      cx: 2 * DEFAULT_CELL_SIZE + DEFAULT_CELL_SIZE / 2,
-      cy: 3 * DEFAULT_CELL_SIZE + DEFAULT_CELL_SIZE / 2,
+    expect(cellCenter(4, 6)).toEqual({
+      cx: 4 * DEFAULT_CELL_SIZE + DEFAULT_CELL_SIZE / 2,
+      cy: 6 * DEFAULT_CELL_SIZE + DEFAULT_CELL_SIZE / 2,
     });
   });
 
@@ -40,12 +47,11 @@ describe('gridGeometry', () => {
     expect(
       getVisibleGridRange(
         { x: 130, y: 75 },
-        { width: 180, height: 120 },
-        { minX: -2, minY: 4 }
+        { width: 180, height: 120 }
       )
     ).toEqual({
-      startGx: -1,
-      startGy: 4,
+      startGx: 1,
+      startGy: 0,
       visibleCols: 6,
       visibleRows: 5,
     });
@@ -53,20 +59,25 @@ describe('gridGeometry', () => {
 
   describe('svgToGrid', () => {
     it('SVG 座標をグリッド座標に変換する', () => {
-      // gridToSvg(3, 5, 1, 2) => { x: 2 * 60, y: 3 * 60 } = { x: 120, y: 180 }
-      // svgToGrid(120, 180, 1, 2) => { gx: 3, gy: 5 }
-      expect(svgToGrid(120, 180, 1, 2)).toEqual({ gx: 3, gy: 5 });
+      // gridToSvg(3, 5) => { x: 3 * 60, y: 5 * 60 } = { x: 180, y: 300 }
+      // svgToGrid(180, 300) => { gx: 3, gy: 5 }
+      expect(svgToGrid(180, 300)).toEqual({ gx: 3, gy: 5 });
     });
 
     it('セル内の任意の位置を正しく変換する', () => {
-      // セル(3,5)のSVG左上: 120, 180 → セル内中心: 150, 210
-      expect(svgToGrid(150, 210, 1, 2)).toEqual({ gx: 3, gy: 5 });
+      // セル(3,5)のSVG左上: 180, 300 → セル内中心: 210, 330
+      expect(svgToGrid(210, 330)).toEqual({ gx: 3, gy: 5 });
     });
 
     it('カスタム cellSize で変換する', () => {
       const cs = 40;
-      // gridToSvg(2, 3, 0, 0, 40) => { x: 80, y: 120 }
-      expect(svgToGrid(80, 120, 0, 0, cs)).toEqual({ gx: 2, gy: 3 });
+      // gridToSvg(2, 3, 40) => { x: 80, y: 120 }
+      expect(svgToGrid(80, 120, cs)).toEqual({ gx: 2, gy: 3 });
+    });
+
+    it('負の SVG 座標を負のグリッド座標に変換する', () => {
+      // gridToSvg(-2, -3) => { x: -120, y: -180 }
+      expect(svgToGrid(-120, -180)).toEqual({ gx: -2, gy: -3 });
     });
   });
 });

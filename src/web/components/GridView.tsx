@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue } from 'jotai';
 import type {
   Circuit,
   CellStateMap,
@@ -8,7 +8,6 @@ import type {
 } from '../types/circuit';
 import { useGridZoom } from '../hooks/useGridZoom';
 import {
-  syncViewportWithBoundsAtom,
   viewportOffsetAtom,
 } from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
@@ -54,8 +53,7 @@ export function GridView({
   svgRef: externalSvgRef,
   onContextMenu,
 }: GridViewProps): React.ReactNode {
-  const { bounds, cells, wires, modules } = circuit;
-  const { minX, minY } = bounds;
+  const { cells, wires, modules } = circuit;
 
   const paneAtoms = usePaneAtoms();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -64,13 +62,7 @@ export function GridView({
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   useGridZoom(containerRef);
   const offsetAtom = paneAtoms?.viewportOffsetAtom ?? viewportOffsetAtom;
-  const syncAtom = paneAtoms?.syncBoundsAtom ?? syncViewportWithBoundsAtom;
   const offset = useAtomValue(offsetAtom);
-  const syncViewportWithBounds = useSetAtom(syncAtom);
-
-  useEffect(() => {
-    syncViewportWithBounds({ minX, minY });
-  }, [minX, minY, syncViewportWithBounds]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -92,7 +84,6 @@ export function GridView({
   const { startGx, startGy, visibleCols, visibleRows } = getVisibleGridRange(
     offset,
     { width: viewWidth, height: viewHeight },
-    { minX, minY },
     cellSize
   );
 
@@ -157,8 +148,8 @@ export function GridView({
           const state = cellStates.get(key) ?? false;
           const isActive = exists && state;
           const isSelected = selectedSet.has(key);
-          const { x, y } = gridToSvg(gx, gy, minX, minY, cellSize);
-          const { cx, cy } = cellCenter(gx, gy, minX, minY, cellSize);
+          const { x, y } = gridToSvg(gx, gy, cellSize);
+          const { cx, cy } = cellCenter(gx, gy, cellSize);
 
           return (
             <g key={key}>
@@ -209,7 +200,7 @@ export function GridView({
           const modMaxX = Math.max(...xs);
           const modMinY = Math.min(...ys);
           const modMaxY = Math.max(...ys);
-          const topLeft = gridToSvg(modMinX, modMinY, minX, minY, cellSize);
+          const topLeft = gridToSvg(modMinX, modMinY, cellSize);
           const rectW = (modMaxX - modMinX + 1) * cellSize;
           const rectH = (modMaxY - modMinY + 1) * cellSize;
           return (
@@ -241,8 +232,8 @@ export function GridView({
 
         {/* ワイヤ（矢印） */}
         {wires.map((wire, i) => {
-          const src = cellCenter(wire.src.x, wire.src.y, minX, minY, cellSize);
-          const dst = cellCenter(wire.dst.x, wire.dst.y, minX, minY, cellSize);
+          const src = cellCenter(wire.src.x, wire.src.y, cellSize);
+          const dst = cellCenter(wire.dst.x, wire.dst.y, cellSize);
 
           const dx = dst.cx - src.cx;
           const dy = dst.cy - src.cy;
