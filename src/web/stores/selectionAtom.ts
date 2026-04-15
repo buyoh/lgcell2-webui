@@ -1,6 +1,5 @@
 import { atom } from 'jotai';
-import type { Pos, SelectionRect } from '../types/circuit';
-import type { ClipboardData } from '../services/circuitOperations';
+import type { ClipboardData, Pos, SelectionRect } from '../types/circuit';
 
 /** View モードで選択中のセル */
 export const viewSelectedCellsAtom = atom<Pos[]>([]);

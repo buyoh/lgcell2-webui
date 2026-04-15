@@ -1,9 +1,9 @@
 import { createStore } from 'jotai';
 import {
+  cellSizeAtom,
   syncViewportWithBoundsAtom,
   viewportOffsetAtom,
 } from '../../web/stores/viewportAtom';
-import { cellSizeAtom } from '../../web/stores/circuitAtom';
 import { panelsAtom, activePanelIdAtom } from '../../web/stores/panelAtom';
 
 describe('viewportAtom', () => {
@@ -56,5 +56,35 @@ describe('viewportAtom', () => {
     store.set(syncViewportWithBoundsAtom, { minX: -1, minY: 0 });
 
     expect(store.get(viewportOffsetAtom)).toEqual({ x: 200, y: 0 });
+  });
+
+  describe('cellSizeAtom', () => {
+    it('初期値は 60', () => {
+      const store = createStore();
+      expect(store.get(cellSizeAtom)).toBe(60);
+    });
+
+    it('set で値が更新される', () => {
+      const store = createStore();
+      store.set(cellSizeAtom, 120);
+      expect(store.get(cellSizeAtom)).toBe(120);
+    });
+
+    it('アクティブパネルの cellSize が更新される', () => {
+      const store = createStore();
+      store.set(cellSizeAtom, 120);
+      const panels = store.get(panelsAtom);
+      const activeId = store.get(activePanelIdAtom);
+      const activePanel = panels.find((p) => p.id === activeId)!;
+      expect(activePanel.cellSize).toBe(120);
+    });
+
+    it('範囲内の各種サイズを設定できる', () => {
+      const store = createStore();
+      for (const size of [16, 60, 128, 256]) {
+        store.set(cellSizeAtom, size);
+        expect(store.get(cellSizeAtom)).toBe(size);
+      }
+    });
   });
 });

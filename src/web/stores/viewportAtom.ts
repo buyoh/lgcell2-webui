@@ -1,12 +1,7 @@
 import { atom } from 'jotai';
-import { cellSizeAtom } from './circuitAtom';
+import type { Pos } from '../types/circuit';
 import { activePanelAtom } from './panelAtom';
 import { CELL_GAP } from '../utils/gridGeometry';
-
-export interface ViewportOffset {
-  x: number;
-  y: number;
-}
 
 interface GridBoundsOrigin {
   minX: number;
@@ -14,6 +9,20 @@ interface GridBoundsOrigin {
 }
 
 const previousBoundsOriginAtom = atom<GridBoundsOrigin | null>(null);
+
+/** セルサイズ（px）（アクティブパネルへの委譲）。デフォルト60px */
+export const cellSizeAtom = atom(
+  (get) => {
+    const panelAtom = get(activePanelAtom);
+    if (!panelAtom) return 60;
+    return get(panelAtom).cellSize;
+  },
+  (get, set, update: number) => {
+    const panelAtom = get(activePanelAtom);
+    if (!panelAtom) return;
+    set(panelAtom, (prev) => ({ ...prev, cellSize: update }));
+  }
+);
 
 /** ビューポートのスクロール位置（アクティブパネルへの委譲） */
 export const viewportOffsetAtom = atom(
@@ -24,7 +33,7 @@ export const viewportOffsetAtom = atom(
   (
     get,
     set,
-    update: ViewportOffset | ((prev: ViewportOffset) => ViewportOffset)
+    update: Pos | ((prev: Pos) => Pos)
   ) => {
     const panelAtom = get(activePanelAtom);
     if (typeof update === 'function') {

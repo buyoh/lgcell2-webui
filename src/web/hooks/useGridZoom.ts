@@ -1,8 +1,7 @@
 import { useAtom } from 'jotai';
 import { useEffect, useRef } from 'react';
 import type React from 'react';
-import { cellSizeAtom } from '../stores/circuitAtom';
-import { viewportOffsetAtom } from '../stores/viewportAtom';
+import { cellSizeAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from './PaneAtomsContext';
 
 const ZOOM_FACTOR = 1.1;

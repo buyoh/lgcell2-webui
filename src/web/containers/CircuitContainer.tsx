@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import {
-  cellSizeAtom,
   circuitInputAtom,
   activeCircuitRefAtom,
 } from '../stores/circuitAtom';
+import { cellSizeAtom } from '../stores/viewportAtom';
 import { editorModeAtom, placementTargetAtom } from '../stores/editorAtom';
 import { viewSelectedCellsAtom, clipboardAtom } from '../stores/selectionAtom';
 import {

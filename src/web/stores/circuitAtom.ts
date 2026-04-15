@@ -63,17 +63,3 @@ export const circuitInputAtom = atom(
 export const circuitAtom = atom<Circuit>((get) =>
   parseCircuit(get(circuitInputAtom))
 );
-
-/** セルサイズ（px）（アクティブパネルへの委譲）。デフォルト60px */
-export const cellSizeAtom = atom(
-  (get) => {
-    const panelAtom = get(activePanelAtom);
-    if (!panelAtom) return 60;
-    return get(panelAtom).cellSize;
-  },
-  (get, set, update: number) => {
-    const panelAtom = get(activePanelAtom);
-    if (!panelAtom) return;
-    set(panelAtom, (prev) => ({ ...prev, cellSize: update }));
-  }
-);

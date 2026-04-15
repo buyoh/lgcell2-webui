@@ -1,6 +1,14 @@
 /** ワイヤの極性。WasmWireKind と同じ値の union 型。 */
 export type WireKind = 'positive' | 'negative';
 
+/** コピー操作で保持するクリップボードデータ */
+export interface ClipboardData {
+  /** 正規化されたセル座標（左上が 0,0） */
+  cells: Pos[];
+  /** 正規化されたワイヤ（端点座標は cells に対応） */
+  wires: { src: [number, number]; dst: [number, number]; kind: WireKind }[];
+}
+
 /** エディタのモード */
 export type EditorMode =
   | 'view'
