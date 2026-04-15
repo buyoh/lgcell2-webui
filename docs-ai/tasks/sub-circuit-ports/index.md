@@ -25,13 +25,14 @@
 
 ## 設計・方針
 
-3 つの機能に分割して実装する。
+4 つの機能に分割して実装する。
 
 | フェーズ | ドキュメント | 内容 |
 |---|---|---|
 | Phase 1 | [creation-dialog.md](creation-dialog.md) | サブ回路作成時に入出力ポート数を指定 |
 | Phase 2 | [port-placement.md](port-placement.md) | サブ回路グリッド上での端子表示と配置UI |
 | Phase 3 | [simulation-restriction.md](simulation-restriction.md) | サブ回路に対するシミュレーション制限 |
+| Phase 4 | [module-placement-fix.md](module-placement-fix.md) | サブ回路モジュール配置の修正・統合 |
 
 ## ステップ
 
@@ -53,6 +54,13 @@
   - [ ] `useSimulation` でサブ回路パネルをスキップ
   - [ ] ExecutionPanel にサブ回路非対応表示
   - [ ] テスト
+- [ ] Phase 4: サブ回路モジュール配置の修正・統合
+  - [ ] `computeModulePorts` に占有領域（2×max(入力数,出力数)）を追加
+  - [ ] `validateModulePlacement` を占有領域全体で重複チェック
+  - [ ] 自己参照チェック（自身の配置を禁止）
+  - [ ] 循環依存チェック（`hasCircularDependency`）
+  - [ ] 配置対象セレクタから自回路・循環参照先を除外
+  - [ ] テスト
 
 ## 変更対象ファイル概要
 
@@ -69,5 +77,6 @@
 | `src/web/stores/circuitAtom.ts` | 書き込みで `sub_input` / `sub_output` 更新 |
 | `src/web/hooks/useCellSelection.ts` | ポート配置モードのクリック処理 |
 | `src/web/hooks/useSimulation.ts` | サブ回路パネルのスキップ |
-| `src/web/containers/CircuitContainer.tsx` | ポート配置ハンドラの統合 |
+| `src/web/containers/CircuitContainer.tsx` | ポート配置ハンドラの統合、自己参照・循環依存チェック |
 | `src/web/components/ExecutionPanel.tsx` | サブ回路非対応表示 |
+| `src/web/services/circuitOperations.ts` | `computeModulePorts` に占有領域追加、バリデーション強化 |
