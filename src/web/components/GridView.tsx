@@ -12,12 +12,13 @@ import {
 } from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
 import {
-  cellCenter,
   getVisibleGridRange,
-  gridToSvg,
 } from '../utils/gridGeometry';
 import './styles/gridView.scss';
 import { COLOR } from '../styles/colors';
+import { GridCells } from './GridCells';
+import { GridWires } from './GridWires';
+import { GridModules } from './GridModules';
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -142,131 +143,25 @@ export function GridView({
         </defs>
 
         {/* セル */}
-        {allCoords.map(({ x: gx, y: gy }) => {
-          const key = `${gx},${gy}`;
-          const exists = cellSet.has(key);
-          const state = cellStates.get(key) ?? false;
-          const isActive = exists && state;
-          const isSelected = selectedSet.has(key);
-          const { x, y } = gridToSvg(gx, gy, cellSize);
-          const { cx, cy } = cellCenter(gx, gy, cellSize);
-
-          return (
-            <g key={key}>
-              <rect
-                x={x}
-                y={y}
-                width={cellSize}
-                height={cellSize}
-                fill={isActive ? COLOR.cellActive : COLOR.cellInactive}
-                stroke={isSelected ? COLOR.cellSelected : COLOR.cellStroke}
-                strokeWidth={isSelected ? 3 : 1}
-              />
-              {showLabels && (
-                <text
-                  x={cx}
-                  y={cy + 4}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fill={COLOR.coordLabel}
-                >
-                  {gx},{gy}
-                </text>
-              )}
-              {/* 座標ラベルなどの子要素のクリックを拾うための透明な当たり判定レイヤー */}
-              <rect
-                x={x}
-                y={y}
-                width={cellSize}
-                height={cellSize}
-                fill="transparent"
-                style={{ cursor: 'pointer' }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCellClick({ x: gx, y: gy }, true);
-                }}
-              />
-            </g>
-          );
-        })}
+        <GridCells
+          allCoords={allCoords}
+          cellSet={cellSet}
+          cellStates={cellStates}
+          selectedSet={selectedSet}
+          cellSize={cellSize}
+          showLabels={showLabels}
+          handleCellClick={handleCellClick}
+        />
 
         {/* モジュール境界 */}
-        {modules.map((mod, i) => {
-          const allPorts = [...mod.inputPorts, ...mod.outputPorts];
-          if (allPorts.length === 0) return null;
-          const xs = allPorts.map((p) => p.x);
-          const ys = allPorts.map((p) => p.y);
-          const modMinX = Math.min(...xs);
-          const modMaxX = Math.max(...xs);
-          const modMinY = Math.min(...ys);
-          const modMaxY = Math.max(...ys);
-          const topLeft = gridToSvg(modMinX, modMinY, cellSize);
-          const rectW = (modMaxX - modMinX + 1) * cellSize;
-          const rectH = (modMaxY - modMinY + 1) * cellSize;
-          return (
-            <g key={`module-${i}`}>
-              <rect
-                x={topLeft.x}
-                y={topLeft.y}
-                width={rectW}
-                height={rectH}
-                fill="rgba(139, 92, 246, 0.08)"
-                stroke="#8b5cf6"
-                strokeWidth={2}
-                pointerEvents="none"
-              />
-              {showLabels && (
-                <text
-                  x={topLeft.x + rectW / 2}
-                  y={topLeft.y - 4}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fill="#8b5cf6"
-                >
-                  {mod.subCircuit}
-                </text>
-              )}
-            </g>
-          );
-        })}
+        <GridModules
+          modules={modules}
+          cellSize={cellSize}
+          showLabels={showLabels}
+        />
 
         {/* ワイヤ（矢印） */}
-        {wires.map((wire, i) => {
-          const src = cellCenter(wire.src.x, wire.src.y, cellSize);
-          const dst = cellCenter(wire.dst.x, wire.dst.y, cellSize);
-
-          const dx = dst.cx - src.cx;
-          const dy = dst.cy - src.cy;
-          const len = Math.sqrt(dx * dx + dy * dy);
-          if (len === 0) return null;
-
-          const ux = dx / len;
-          const uy = dy / len;
-
-          // ワイヤはセル境界から始まり、矢頭の手前で終わる
-          const x1 = src.cx + ux * (cellSize / 4);
-          const y1 = src.cy + uy * (cellSize / 4);
-          const x2 = dst.cx - ux * (cellSize / 4);
-          const y2 = dst.cy - uy * (cellSize / 4);
-
-          const color =
-            wire.kind === 'positive' ? COLOR.positive : COLOR.negative;
-          const markerId =
-            wire.kind === 'positive' ? 'arrow-positive' : 'arrow-negative';
-
-          return (
-            <line
-              key={i}
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              stroke={color}
-              strokeWidth={2}
-              markerEnd={`url(#${markerId})`}
-            />
-          );
-        })}
+        <GridWires wires={wires} cellSize={cellSize} />
 
         {/* 矩形選択オーバーレイ */}
         {selectionRect && (
