@@ -7,7 +7,7 @@
 
 | # | タスク | 重要度 | 状態 |
 |---|--------|--------|------|
-| 1 | [CircuitContainer の TypeScript コンパイルエラー](fix-circuit-container-compile-errors.md) | high | 未着手 |
+| 1 | [CircuitContainer の TypeScript コンパイルエラー](../../done-tasks/code-review-4/fix-circuit-container-compile-errors.md) | high | 完了 |
 | 2 | [PaneContainer の Rules of Hooks 違反](fix-pane-container-hooks-violation.md) | high | 未着手 |
 | 3 | [サブ回路ポート配置機能の配線漏れ](wire-sub-circuit-port-placement.md) | medium | 未着手 |
 | 4 | [viewportOffsetAtom の undefined クラッシュ](fix-viewport-offset-null-guard.md) | medium | 未着手 |

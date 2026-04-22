@@ -3,7 +3,7 @@
 `CircuitContainer.tsx` に TypeScript コンパイルエラーが 3 件残っており、サブ回路関連機能が実際には動作しない状態。
 
 作成日: 2026-04-23
-ステータス: 未着手
+ステータス: 完了
 重要度: high
 元タスク: code-review-4 #1
 
@@ -33,3 +33,14 @@
 
 - `src/web/containers/CircuitContainer.tsx`
 - 既存テスト `CreateSubCircuitDialog.spec.tsx` は `(name, 1, 1)` 形式で `onSubmit` を呼んでおり無影響
+
+## 進捗
+
+- 2026-04-23 案A で実装。
+  - `handleAddSubCircuit` を `(name, inputCount, outputCount)` 3 引数へ拡張し、`addSubCircuit(project, name, inputCount, outputCount)` を呼び出すよう修正。
+  - `activeCircuitRefAtom` から `isSubCircuit = activeCircuitRef !== null && !activeCircuitRef.main` を導出し、`<Toolbar>` / `<ExecutionPanel>` に渡すよう修正。
+  - 追加テスト `src/tests/web/CircuitContainer.spec.tsx` にて、
+    - Main アクティブ時は Input Port / Output Port ボタンが非表示、
+    - サブ回路アクティブ時は表示、
+    - ダイアログ送信で指定した入出力数でサブ回路が生成されること、を確認。
+  - `npm test` 全 239 件 PASS、`npm run lint-fix` 正常終了、`get_errors` 上の TypeScript エラー 0 件。
