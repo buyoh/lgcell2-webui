@@ -27,6 +27,26 @@ describe('viewportAtom', () => {
     expect(activePanel.viewportOffset).toEqual({ x: 50, y: 75 });
   });
 
+  it('タブ 0 件時に get してもクラッシュしない', () => {
+    const store = createStore();
+    store.set(activePanelIdAtom, null);
+    expect(store.get(viewportOffsetAtom)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('タブ 0 件時に set しても例外が発生しない', () => {
+    const store = createStore();
+    store.set(activePanelIdAtom, null);
+    expect(() => store.set(viewportOffsetAtom, { x: 10, y: 20 })).not.toThrow();
+  });
+
+  it('タブ 0 件時に関数 update で set しても例外が発生しない', () => {
+    const store = createStore();
+    store.set(activePanelIdAtom, null);
+    expect(() =>
+      store.set(viewportOffsetAtom, (prev) => ({ x: prev.x + 1, y: prev.y + 1 }))
+    ).not.toThrow();
+  });
+
   describe('cellSizeAtom', () => {
     it('初期値は 60', () => {
       const store = createStore();

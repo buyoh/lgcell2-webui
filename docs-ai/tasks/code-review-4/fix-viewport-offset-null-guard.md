@@ -3,7 +3,7 @@
 `viewportOffsetAtom` で `activePanelAtom` が undefined の場合に null チェックが無く、タブ 0 件時にクラッシュする。
 
 作成日: 2026-04-23
-ステータス: 未着手
+ステータス: 完了
 重要度: medium
 元タスク: code-review-4 #4
 
