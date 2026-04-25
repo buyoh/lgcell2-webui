@@ -1,8 +1,5 @@
 import { createStore } from 'jotai';
-import {
-  circuitAtom,
-  circuitInputAtom,
-} from '../../web/stores/circuitAtom';
+import { circuitAtom, circuitInputAtom } from '../../web/stores/circuitAtom';
 import { panelsAtom, activePanelIdAtom } from '../../web/stores/panelAtom';
 import defaultCircuitJson from '../../web/resources/default-circuit.json';
 import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';

@@ -1,5 +1,8 @@
 import { atom } from 'jotai';
-import type { WasmCircuitInput, WasmSubCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
+import type {
+  WasmCircuitInput,
+  WasmSubCircuitInput,
+} from '../libs/lgcell2-core/lgcell2_core';
 import type { CircuitRef, Pos } from '../types/circuit';
 import { MAIN_CIRCUIT_REF } from '../types/circuit';
 import defaultCircuitJson from '../resources/default-circuit.json';

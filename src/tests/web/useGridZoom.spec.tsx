@@ -2,7 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import React from 'react';
 import { useGridZoom } from '../../web/hooks/useGridZoom';
-import { cellSizeAtom, viewportOffsetAtom } from '../../web/stores/viewportAtom';
+import {
+  cellSizeAtom,
+  viewportOffsetAtom,
+} from '../../web/stores/viewportAtom';
 
 function createWrapper(
   store = createStore()

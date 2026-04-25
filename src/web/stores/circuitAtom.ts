@@ -65,7 +65,10 @@ function computeBounds(cells: Pos[]): GridBounds {
   if (cells.length === 0) {
     return { minX: 0, maxX: 0, minY: 0, maxY: 0 };
   }
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity;
   for (const cell of cells) {
     if (cell.x < minX) minX = cell.x;
     if (cell.x > maxX) maxX = cell.x;
@@ -91,11 +94,11 @@ export const circuitAtom = atom<Circuit>((get) => {
         outputPorts: sub.sub_output.map(([x, y]) => ({ x, y })),
       };
       const portCells = [...subPorts.inputPorts, ...subPorts.outputPorts];
-      const cellSet = new Set(parsed.cells.map(c => posKey(c.x, c.y)));
+      const cellSet = new Set(parsed.cells.map((c) => posKey(c.x, c.y)));
       for (const pc of portCells) {
         cellSet.add(posKey(pc.x, pc.y));
       }
-      const allCells = Array.from(cellSet).map(k => {
+      const allCells = Array.from(cellSet).map((k) => {
         const [x, y] = k.split(',').map(Number);
         return { x, y };
       });

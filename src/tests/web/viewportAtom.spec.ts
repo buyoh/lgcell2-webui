@@ -43,7 +43,10 @@ describe('viewportAtom', () => {
     const store = createStore();
     store.set(activePanelIdAtom, null);
     expect(() =>
-      store.set(viewportOffsetAtom, (prev) => ({ x: prev.x + 1, y: prev.y + 1 }))
+      store.set(viewportOffsetAtom, (prev) => ({
+        x: prev.x + 1,
+        y: prev.y + 1,
+      }))
     ).not.toThrow();
   });
 

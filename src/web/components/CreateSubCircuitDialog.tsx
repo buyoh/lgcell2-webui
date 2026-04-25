@@ -97,7 +97,11 @@ export function CreateSubCircuitDialog({
             min={0}
             max={16}
             value={inputCount}
-            onChange={(e) => setInputCount(Math.max(0, Math.min(16, parseInt(e.target.value, 10) || 0)))}
+            onChange={(e) =>
+              setInputCount(
+                Math.max(0, Math.min(16, parseInt(e.target.value, 10) || 0))
+              )
+            }
             onKeyDown={handleKeyDown}
           />
         </label>
@@ -109,7 +113,11 @@ export function CreateSubCircuitDialog({
             min={0}
             max={16}
             value={outputCount}
-            onChange={(e) => setOutputCount(Math.max(0, Math.min(16, parseInt(e.target.value, 10) || 0)))}
+            onChange={(e) =>
+              setOutputCount(
+                Math.max(0, Math.min(16, parseInt(e.target.value, 10) || 0))
+              )
+            }
             onKeyDown={handleKeyDown}
           />
         </label>

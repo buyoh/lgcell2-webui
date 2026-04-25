@@ -45,10 +45,7 @@ describe('gridGeometry', () => {
 
   it('getVisibleGridRange は offset と viewport サイズから描画範囲を計算する', () => {
     expect(
-      getVisibleGridRange(
-        { x: 130, y: 75 },
-        { width: 180, height: 120 }
-      )
+      getVisibleGridRange({ x: 130, y: 75 }, { width: 180, height: 120 })
     ).toEqual({
       startGx: 1,
       startGy: 0,

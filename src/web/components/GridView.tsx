@@ -7,13 +7,9 @@ import type {
   SelectionRect,
 } from '../types/circuit';
 import { useGridZoom } from '../hooks/useGridZoom';
-import {
-  viewportOffsetAtom,
-} from '../stores/viewportAtom';
+import { viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
-import {
-  getVisibleGridRange,
-} from '../utils/gridGeometry';
+import { getVisibleGridRange } from '../utils/gridGeometry';
 import './styles/gridView.scss';
 import { COLOR } from '../styles/colors';
 import { GridCells } from './GridCells';
