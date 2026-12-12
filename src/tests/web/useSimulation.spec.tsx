@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderHook, act } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useSimulation } from '../../web/hooks/useSimulation';
 import type {
   ISimulator,
@@ -132,11 +133,11 @@ function createWrapper(store: ReturnType<typeof createStore>) {
 
 describe('useSimulation', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('初期状態は stopped, tick=0', () => {
@@ -190,7 +191,7 @@ describe('useSimulation', () => {
     });
 
     act(() => {
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(result.current.currentTick).toBe(1);
@@ -208,7 +209,7 @@ describe('useSimulation', () => {
     });
 
     act(() => {
-      jest.advanceTimersByTime(600);
+      vi.advanceTimersByTime(600);
     });
 
     expect(result.current.currentTick).toBe(3);
@@ -225,7 +226,7 @@ describe('useSimulation', () => {
       result.current.start();
     });
     act(() => {
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
     act(() => {
       result.current.pause();
@@ -234,7 +235,7 @@ describe('useSimulation', () => {
     const tickAfterPause = result.current.currentTick;
 
     act(() => {
-      jest.advanceTimersByTime(400);
+      vi.advanceTimersByTime(400);
     });
 
     expect(result.current.status).toBe('paused');
@@ -252,7 +253,7 @@ describe('useSimulation', () => {
       result.current.start();
     });
     act(() => {
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
     act(() => {
       result.current.pause();
@@ -261,7 +262,7 @@ describe('useSimulation', () => {
       result.current.start();
     });
     act(() => {
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(result.current.status).toBe('running');
@@ -279,7 +280,7 @@ describe('useSimulation', () => {
       result.current.start();
     });
     act(() => {
-      jest.advanceTimersByTime(400);
+      vi.advanceTimersByTime(400);
     });
     act(() => {
       result.current.reset();
@@ -303,7 +304,7 @@ describe('useSimulation', () => {
       result.current.reset();
     });
     act(() => {
-      jest.advanceTimersByTime(400);
+      vi.advanceTimersByTime(400);
     });
 
     expect(result.current.currentTick).toBe(0);
@@ -320,7 +321,7 @@ describe('useSimulation', () => {
       result.current.start();
     });
     act(() => {
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
     act(() => {
       result.current.pause();
@@ -538,7 +539,7 @@ describe('useSimulation', () => {
 
       // tick を進めてもクラッシュしない
       act(() => {
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
       });
       expect(result.current.currentTick).toBe(0);
     });

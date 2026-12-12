@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import { TabBar } from '../../web/components/TabBar';
 import type { PanelState, CircuitRef } from '../../web/types/circuit';
 
@@ -21,8 +22,8 @@ describe('TabBar', () => {
       <TabBar
         panels={panels}
         activePanelId="panel-1"
-        onTabSelect={jest.fn()}
-        onTabClose={jest.fn()}
+        onTabSelect={vi.fn()}
+        onTabClose={vi.fn()}
       />
     );
 
@@ -37,8 +38,8 @@ describe('TabBar', () => {
       <TabBar
         panels={panels}
         activePanelId="panel-2"
-        onTabSelect={jest.fn()}
-        onTabClose={jest.fn()}
+        onTabSelect={vi.fn()}
+        onTabClose={vi.fn()}
       />
     );
 
@@ -48,13 +49,13 @@ describe('TabBar', () => {
 
   it('タブクリックで onTabSelect が呼ばれる', () => {
     const panels = makePanels(2);
-    const onTabSelect = jest.fn();
+    const onTabSelect = vi.fn();
     render(
       <TabBar
         panels={panels}
         activePanelId="panel-1"
         onTabSelect={onTabSelect}
-        onTabClose={jest.fn()}
+        onTabClose={vi.fn()}
       />
     );
 
@@ -64,12 +65,12 @@ describe('TabBar', () => {
 
   it('×ボタンクリックで onTabClose が呼ばれる', () => {
     const panels = makePanels(2);
-    const onTabClose = jest.fn();
+    const onTabClose = vi.fn();
     render(
       <TabBar
         panels={panels}
         activePanelId="panel-1"
-        onTabSelect={jest.fn()}
+        onTabSelect={vi.fn()}
         onTabClose={onTabClose}
       />
     );
@@ -85,8 +86,8 @@ describe('TabBar', () => {
       <TabBar
         panels={panels}
         activePanelId="panel-1"
-        onTabSelect={jest.fn()}
-        onTabClose={jest.fn()}
+        onTabSelect={vi.fn()}
+        onTabClose={vi.fn()}
       />
     );
 
@@ -99,8 +100,8 @@ describe('TabBar', () => {
       <TabBar
         panels={panels}
         activePanelId="panel-1"
-        onTabSelect={jest.fn()}
-        onTabClose={jest.fn()}
+        onTabSelect={vi.fn()}
+        onTabClose={vi.fn()}
       />
     );
 
@@ -117,8 +118,8 @@ describe('TabBar', () => {
       <TabBar
         panels={panels}
         activePanelId={null}
-        onTabSelect={jest.fn()}
-        onTabClose={jest.fn()}
+        onTabSelect={vi.fn()}
+        onTabClose={vi.fn()}
       />
     );
 

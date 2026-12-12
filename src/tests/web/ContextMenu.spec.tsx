@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ContextMenu } from '../../web/components/ContextMenu';
 
 describe('ContextMenu', () => {
@@ -8,15 +9,15 @@ describe('ContextMenu', () => {
     y: 200,
     hasSelection: true,
     hasClipboard: true,
-    onCopy: jest.fn(),
-    onPaste: jest.fn(),
-    onDelete: jest.fn(),
-    onDeleteWithRelated: jest.fn(),
-    onClose: jest.fn(),
+    onCopy: vi.fn(),
+    onPaste: vi.fn(),
+    onDelete: vi.fn(),
+    onDeleteWithRelated: vi.fn(),
+    onClose: vi.fn(),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('正しいメニュー項目が表示される', () => {

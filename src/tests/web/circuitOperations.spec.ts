@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
 import {
   addWire,

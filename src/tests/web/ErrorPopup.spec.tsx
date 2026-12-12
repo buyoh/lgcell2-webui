@@ -1,18 +1,19 @@
 import React from 'react';
 import { render, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ErrorPopup } from '../../web/components/ErrorPopup';
 
 describe('ErrorPopup', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('message が表示される', () => {
-    const onClose = jest.fn();
+    const onClose = vi.fn();
     const { getByText } = render(
       <ErrorPopup message="Test error message" onClose={onClose} />
     );
@@ -20,7 +21,7 @@ describe('ErrorPopup', () => {
   });
 
   it('× ボタンで onClose が呼ばれる', () => {
-    const onClose = jest.fn();
+    const onClose = vi.fn();
     const { getByText } = render(
       <ErrorPopup message="Error" onClose={onClose} />
     );
@@ -29,20 +30,20 @@ describe('ErrorPopup', () => {
   });
 
   it('3秒後に自動的に onClose が呼ばれる', () => {
-    const onClose = jest.fn();
+    const onClose = vi.fn();
     render(<ErrorPopup message="Error" onClose={onClose} />);
 
     expect(onClose).not.toHaveBeenCalled();
 
     act(() => {
-      jest.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(3000);
     });
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('アンマウント時にタイマーがクリアされる', () => {
-    const onClose = jest.fn();
+    const onClose = vi.fn();
     const { unmount } = render(
       <ErrorPopup message="Error" onClose={onClose} />
     );
@@ -50,7 +51,7 @@ describe('ErrorPopup', () => {
     unmount();
 
     act(() => {
-      jest.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(3000);
     });
 
     expect(onClose).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
+import { describe, it, expect, vi } from 'vitest';
 import { GridView } from '../../web/components/GridView';
 import type { Circuit, CellStateMap } from '../../web/types/circuit';
 
@@ -10,7 +11,8 @@ class StubResizeObserver {
   unobserve(): void {}
   disconnect(): void {}
 }
-global.ResizeObserver = StubResizeObserver as unknown as typeof ResizeObserver;
+globalThis.ResizeObserver =
+  StubResizeObserver as unknown as typeof ResizeObserver;
 
 function createWrapper(
   store = createStore()
@@ -37,7 +39,7 @@ const mockCircuit: Circuit = {
 
 const mockCellStates: CellStateMap = new Map([['0,0', true]]);
 
-const noopHandler = jest.fn();
+const noopHandler = vi.fn();
 const defaultContainerHandlers = { onMouseDown: noopHandler };
 const defaultSvgHandlers = {
   onMouseDown: noopHandler,
@@ -48,7 +50,7 @@ const defaultSvgHandlers = {
 describe('GridView', () => {
   it('cellSize props が正常に受け取られる', () => {
     const store = createStore();
-    const mockClick = jest.fn();
+    const mockClick = vi.fn();
 
     const { container } = render(
       <GridView
@@ -69,7 +71,7 @@ describe('GridView', () => {
 
   it('cellSize が 24px 以下の場合、座標ラベルが表示されない', () => {
     const store = createStore();
-    const mockClick = jest.fn();
+    const mockClick = vi.fn();
 
     const { container } = render(
       <GridView
@@ -96,7 +98,7 @@ describe('GridView', () => {
 
   it('cellSize が 25px 以上の場合、座標ラベルが表示される', () => {
     const store = createStore();
-    const mockClick = jest.fn();
+    const mockClick = vi.fn();
 
     const { container } = render(
       <GridView
@@ -123,7 +125,7 @@ describe('GridView', () => {
 
   it('cellSize が小さい場合（16px）でも座標ラベルが非表示', () => {
     const store = createStore();
-    const mockClick = jest.fn();
+    const mockClick = vi.fn();
 
     const { container } = render(
       <GridView
@@ -149,7 +151,7 @@ describe('GridView', () => {
 
   it('cellSize が大きい場合（256px）でも座標ラベルが表示される', () => {
     const store = createStore();
-    const mockClick = jest.fn();
+    const mockClick = vi.fn();
 
     const { container } = render(
       <GridView
@@ -175,7 +177,7 @@ describe('GridView', () => {
 
   it('セルの rect 要素のサイズが cellSize に従う', () => {
     const store = createStore();
-    const mockClick = jest.fn();
+    const mockClick = vi.fn();
     const testCellSize = 80;
 
     const { container } = render(

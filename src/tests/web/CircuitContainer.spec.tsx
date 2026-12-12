@@ -1,10 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
+import { describe, it, expect, vi } from 'vitest';
 
 // WasmSimulatorFactory は実ライブラリ（WASM）をロードするため、
 // スタブファクトリに差し替える
-jest.mock('../../web/services/wasmSimulatorFactory', () => {
+vi.mock('../../web/services/wasmSimulatorFactory', () => {
   class StubSimulatorFactory {
     create(): null {
       return null;
@@ -17,7 +18,7 @@ jest.mock('../../web/services/wasmSimulatorFactory', () => {
 // 本テストでは受け取った props を記録するだけのダミーに置き換える
 // （グリッドクリック時に呼ばれるコールバックを直接呼び出して検証する）
 let mockPaneProps: PaneContainerProps | null = null;
-jest.mock('../../web/containers/PaneContainer', () => ({
+vi.mock('../../web/containers/PaneContainer', () => ({
   PaneContainer: (props: PaneContainerProps): React.ReactNode => {
     mockPaneProps = props;
     return <div data-testid="pane-container-stub" />;
@@ -60,7 +61,8 @@ class StubResizeObserver {
   unobserve(): void {}
   disconnect(): void {}
 }
-global.ResizeObserver = StubResizeObserver as unknown as typeof ResizeObserver;
+globalThis.ResizeObserver =
+  StubResizeObserver as unknown as typeof ResizeObserver;
 
 function createWrapper(
   store: ReturnType<typeof createStore>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, act, fireEvent } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
+import { describe, it, expect } from 'vitest';
 import { PaneContainer } from '../../web/containers/PaneContainer';
 import {
   panelsAtom,
@@ -16,7 +17,8 @@ class StubResizeObserver {
   unobserve(): void {}
   disconnect(): void {}
 }
-global.ResizeObserver = StubResizeObserver as unknown as typeof ResizeObserver;
+globalThis.ResizeObserver =
+  StubResizeObserver as unknown as typeof ResizeObserver;
 
 function createWrapper(
   store: ReturnType<typeof createStore>

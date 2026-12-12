@@ -1,4 +1,5 @@
 import { createStore } from 'jotai';
+import { describe, it, expect } from 'vitest';
 import {
   activePanelAtom,
   activePanelIdAtom,

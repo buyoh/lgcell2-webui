@@ -1,13 +1,12 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactPlugin from 'eslint-plugin-react';
-import jestPlugin from 'eslint-plugin-jest';
 import eslintConfigPrettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['node_modules/', 'build/', 'dist/', 'coverage/', 'src/__mocks__/', 'src/web/libs/'],
+    ignores: ['node_modules/', 'build/', 'dist/', 'coverage/', 'src/web/libs/'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -42,20 +41,6 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'react/jsx-uses-vars': 'warn',
       'react/react-in-jsx-scope': 'off',
-    },
-  },
-  {
-    files: ['**/*.spec.{ts,tsx}', '**/*.test.{ts,tsx}'],
-    plugins: {
-      jest: jestPlugin,
-    },
-    languageOptions: {
-      globals: {
-        ...globals.jest,
-      },
-    },
-    rules: {
-      '@typescript-eslint/no-require-imports': 'off',
     },
   },
   eslintConfigPrettier

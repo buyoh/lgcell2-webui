@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import { CreateSubCircuitDialog } from '../../web/components/CreateSubCircuitDialog';
 
 describe('CreateSubCircuitDialog', () => {
@@ -9,8 +10,8 @@ describe('CreateSubCircuitDialog', () => {
     const { container } = render(
       <CreateSubCircuitDialog
         isOpen={false}
-        onClose={jest.fn()}
-        onSubmit={jest.fn()}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
         validateName={noError}
       />
     );
@@ -22,8 +23,8 @@ describe('CreateSubCircuitDialog', () => {
     render(
       <CreateSubCircuitDialog
         isOpen={true}
-        onClose={jest.fn()}
-        onSubmit={jest.fn()}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
         validateName={noError}
       />
     );
@@ -34,11 +35,11 @@ describe('CreateSubCircuitDialog', () => {
   });
 
   it('名前を入力して追加ボタンで onSubmit が呼ばれる', () => {
-    const onSubmit = jest.fn();
+    const onSubmit = vi.fn();
     render(
       <CreateSubCircuitDialog
         isOpen={true}
-        onClose={jest.fn()}
+        onClose={vi.fn()}
         onSubmit={onSubmit}
         validateName={noError}
       />
@@ -56,8 +57,8 @@ describe('CreateSubCircuitDialog', () => {
     render(
       <CreateSubCircuitDialog
         isOpen={true}
-        onClose={jest.fn()}
-        onSubmit={jest.fn()}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
         validateName={validateName}
       />
     );
@@ -76,8 +77,8 @@ describe('CreateSubCircuitDialog', () => {
     render(
       <CreateSubCircuitDialog
         isOpen={true}
-        onClose={jest.fn()}
-        onSubmit={jest.fn()}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
         validateName={validateName}
       />
     );
@@ -88,12 +89,12 @@ describe('CreateSubCircuitDialog', () => {
   });
 
   it('キャンセルボタンで onClose が呼ばれる', () => {
-    const onClose = jest.fn();
+    const onClose = vi.fn();
     render(
       <CreateSubCircuitDialog
         isOpen={true}
         onClose={onClose}
-        onSubmit={jest.fn()}
+        onSubmit={vi.fn()}
         validateName={noError}
       />
     );
@@ -103,12 +104,12 @@ describe('CreateSubCircuitDialog', () => {
   });
 
   it('Escape キーで onClose が呼ばれる', () => {
-    const onClose = jest.fn();
+    const onClose = vi.fn();
     render(
       <CreateSubCircuitDialog
         isOpen={true}
         onClose={onClose}
-        onSubmit={jest.fn()}
+        onSubmit={vi.fn()}
         validateName={noError}
       />
     );
@@ -119,11 +120,11 @@ describe('CreateSubCircuitDialog', () => {
   });
 
   it('Enter キーで onSubmit が呼ばれる', () => {
-    const onSubmit = jest.fn();
+    const onSubmit = vi.fn();
     render(
       <CreateSubCircuitDialog
         isOpen={true}
-        onClose={jest.fn()}
+        onClose={vi.fn()}
         onSubmit={onSubmit}
         validateName={noError}
       />

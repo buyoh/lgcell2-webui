@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { toCellStateMap } from '../../web/services/simulationService';
 import type { WasmCellState } from '../../web/libs/lgcell2-core/lgcell2_core';
 

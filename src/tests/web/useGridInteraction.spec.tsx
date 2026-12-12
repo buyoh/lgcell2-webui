@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
 import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
 import type { EditorMode, Circuit, Pos } from '../../web/types/circuit';
 import { useGridInteraction } from '../../web/hooks/useGridInteraction';
@@ -43,8 +44,8 @@ function setup(
   overrides?: Partial<UseGridInteractionParams>,
   store = createStore()
 ) {
-  const setCircuitInput = jest.fn();
-  const setOffset = jest.fn();
+  const setCircuitInput = vi.fn();
+  const setOffset = vi.fn();
   const svgRef = { current: null };
 
   const params: UseGridInteractionParams = {
@@ -229,7 +230,7 @@ describe('useGridInteraction', () => {
     });
 
     it('place-sub モードで onPlaceModule が呼ばれる', () => {
-      const onPlaceModule = jest.fn();
+      const onPlaceModule = vi.fn();
       const { result } = setup('place-sub', { onPlaceModule });
 
       act(() => {
@@ -251,7 +252,7 @@ describe('useGridInteraction', () => {
           shiftKey: true,
           clientX: 100,
           clientY: 120,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
 
@@ -268,7 +269,7 @@ describe('useGridInteraction', () => {
           shiftKey: false,
           clientX: 100,
           clientY: 120,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
 
@@ -284,7 +285,7 @@ describe('useGridInteraction', () => {
           shiftKey: true,
           clientX: 100,
           clientY: 120,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
 
@@ -300,7 +301,7 @@ describe('useGridInteraction', () => {
           shiftKey: true,
           clientX: 100,
           clientY: 120,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
 
@@ -322,7 +323,7 @@ describe('useGridInteraction', () => {
           shiftKey: true,
           clientX: 40,
           clientY: 50,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
 
@@ -349,7 +350,7 @@ describe('useGridInteraction', () => {
           shiftKey: true,
           clientX: 40,
           clientY: 50,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
 
@@ -392,7 +393,7 @@ describe('useGridInteraction', () => {
           shiftKey: true,
           clientX: 100,
           clientY: 100,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
       expect(result.current.interactionState.kind).toBe('dragging');
@@ -421,7 +422,7 @@ describe('useGridInteraction', () => {
           shiftKey: true,
           clientX: 100,
           clientY: 100,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
       expect(result.current.interactionState.kind).toBe('dragging');
@@ -449,7 +450,7 @@ describe('useGridInteraction', () => {
           shiftKey: true,
           clientX: 100,
           clientY: 100,
-          preventDefault: jest.fn(),
+          preventDefault: vi.fn(),
         } as unknown as React.MouseEvent<HTMLElement>);
       });
 

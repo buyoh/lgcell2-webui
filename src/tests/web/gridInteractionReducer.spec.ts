@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { interactionReducer } from '../../web/hooks/gridInteractionReducer';
 import type {
   InteractionState,

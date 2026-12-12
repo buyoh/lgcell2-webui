@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import { CircuitListSidebar } from '../../web/components/CircuitListSidebar';
 import type { CircuitRef, SubCircuitRef } from '../../web/types/circuit';
 
@@ -14,9 +15,9 @@ describe('CircuitListSidebar', () => {
         circuitRefs={[mainRef, sub1, sub2]}
         activeCircuitRef={mainRef}
         openCircuitRefs={[mainRef]}
-        onCircuitSelect={jest.fn()}
-        onAddSubCircuit={jest.fn()}
-        onDeleteSubCircuit={jest.fn()}
+        onCircuitSelect={vi.fn()}
+        onAddSubCircuit={vi.fn()}
+        onDeleteSubCircuit={vi.fn()}
       />
     );
 
@@ -31,9 +32,9 @@ describe('CircuitListSidebar', () => {
         circuitRefs={[mainRef, sub1]}
         activeCircuitRef={sub1}
         openCircuitRefs={[sub1]}
-        onCircuitSelect={jest.fn()}
-        onAddSubCircuit={jest.fn()}
-        onDeleteSubCircuit={jest.fn()}
+        onCircuitSelect={vi.fn()}
+        onAddSubCircuit={vi.fn()}
+        onDeleteSubCircuit={vi.fn()}
       />
     );
 
@@ -48,9 +49,9 @@ describe('CircuitListSidebar', () => {
         circuitRefs={[mainRef, sub1, sub2]}
         activeCircuitRef={mainRef}
         openCircuitRefs={[mainRef, sub2]}
-        onCircuitSelect={jest.fn()}
-        onAddSubCircuit={jest.fn()}
-        onDeleteSubCircuit={jest.fn()}
+        onCircuitSelect={vi.fn()}
+        onAddSubCircuit={vi.fn()}
+        onDeleteSubCircuit={vi.fn()}
       />
     );
 
@@ -59,15 +60,15 @@ describe('CircuitListSidebar', () => {
   });
 
   it('回路クリックで onCircuitSelect が呼ばれる', () => {
-    const onCircuitSelect = jest.fn();
+    const onCircuitSelect = vi.fn();
     render(
       <CircuitListSidebar
         circuitRefs={[mainRef, sub1]}
         activeCircuitRef={mainRef}
         openCircuitRefs={[mainRef]}
         onCircuitSelect={onCircuitSelect}
-        onAddSubCircuit={jest.fn()}
-        onDeleteSubCircuit={jest.fn()}
+        onAddSubCircuit={vi.fn()}
+        onDeleteSubCircuit={vi.fn()}
       />
     );
 
@@ -76,14 +77,14 @@ describe('CircuitListSidebar', () => {
   });
 
   it('サブ回路の × クリックで onDeleteSubCircuit が呼ばれる', () => {
-    const onDeleteSubCircuit = jest.fn();
+    const onDeleteSubCircuit = vi.fn();
     render(
       <CircuitListSidebar
         circuitRefs={[mainRef, sub1]}
         activeCircuitRef={mainRef}
         openCircuitRefs={[mainRef]}
-        onCircuitSelect={jest.fn()}
-        onAddSubCircuit={jest.fn()}
+        onCircuitSelect={vi.fn()}
+        onAddSubCircuit={vi.fn()}
         onDeleteSubCircuit={onDeleteSubCircuit}
       />
     );
@@ -102,9 +103,9 @@ describe('CircuitListSidebar', () => {
         circuitRefs={[mainRef]}
         activeCircuitRef={mainRef}
         openCircuitRefs={[mainRef]}
-        onCircuitSelect={jest.fn()}
-        onAddSubCircuit={jest.fn()}
-        onDeleteSubCircuit={jest.fn()}
+        onCircuitSelect={vi.fn()}
+        onAddSubCircuit={vi.fn()}
+        onDeleteSubCircuit={vi.fn()}
       />
     );
 
@@ -115,15 +116,15 @@ describe('CircuitListSidebar', () => {
   });
 
   it('「+ 追加」ボタンクリックで onAddSubCircuit が呼ばれる', () => {
-    const onAddSubCircuit = jest.fn();
+    const onAddSubCircuit = vi.fn();
     render(
       <CircuitListSidebar
         circuitRefs={[mainRef]}
         activeCircuitRef={mainRef}
         openCircuitRefs={[mainRef]}
-        onCircuitSelect={jest.fn()}
+        onCircuitSelect={vi.fn()}
         onAddSubCircuit={onAddSubCircuit}
-        onDeleteSubCircuit={jest.fn()}
+        onDeleteSubCircuit={vi.fn()}
       />
     );
 
