@@ -1,0 +1,20 @@
+{
+  "skills": {
+    "mais-design-js-ts": {
+      "computedHash": "30bca9d583f33e76b070cd61c99685cd0e3fcb8b817746f889f371f28fe40ada",
+      "source": "../prompts",
+      "sourceType": "local"
+    },
+    "mais-package-directory-separation": {
+      "computedHash": "feed966b1af15a60249588be7545b3c2d376d78adaad373533b1dea5917d081c",
+      "source": "../prompts",
+      "sourceType": "local"
+    },
+    "mais-react-scss-style": {
+      "computedHash": "b2d9d9e54f45a109c7d060700f9117bfc648b1136559b1b4e03efacf300d1761",
+      "source": "../prompts",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}
