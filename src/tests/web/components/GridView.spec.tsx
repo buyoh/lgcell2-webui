@@ -196,10 +196,10 @@ describe('GridView', () => {
 
     const rectElements = container.querySelectorAll('rect');
     // セルグリッドの rect を確認（最初の rect がセル）
-    if (rectElements.length > 0) {
-      const cellRect = rectElements[0];
-      expect(cellRect.getAttribute('width')).toBe(testCellSize.toString());
-      expect(cellRect.getAttribute('height')).toBe(testCellSize.toString());
-    }
+    // rect が 0 個でも通ってしまわないよう、存在を先に確かめる
+    expect(rectElements.length).toBeGreaterThan(0);
+    const cellRect = rectElements[0];
+    expect(cellRect.getAttribute('width')).toBe(testCellSize.toString());
+    expect(cellRect.getAttribute('height')).toBe(testCellSize.toString());
   });
 });

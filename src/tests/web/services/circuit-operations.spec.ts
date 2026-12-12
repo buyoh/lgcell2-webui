@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
 import {
   addWire,
@@ -207,15 +207,14 @@ describe('pasteSelection', () => {
 
   it('空の回路へのペースト → 成功', () => {
     const result = pasteSelection(emptyCircuit, clipboard, { x: 0, y: 0 });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.circuitInput.wires).toHaveLength(1);
-      expect(result.circuitInput.wires[0]).toEqual({
-        src: [0, 0],
-        dst: [1, 0],
-        kind: 'positive',
-      });
-    }
+    // assert は型を絞り込む（asserts）ため、if の中で expect せずに結果を検証できる
+    assert(result.success);
+    expect(result.circuitInput.wires).toHaveLength(1);
+    expect(result.circuitInput.wires[0]).toEqual({
+      src: [0, 0],
+      dst: [1, 0],
+      kind: 'positive',
+    });
   });
 
   it('既存セルと重複しない位置へのペースト → 成功', () => {
@@ -223,37 +222,31 @@ describe('pasteSelection', () => {
       x: 10,
       y: 10,
     });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.circuitInput.wires).toHaveLength(
-        threeWireCircuit.wires.length + 1
-      );
-      const last =
-        result.circuitInput.wires[result.circuitInput.wires.length - 1];
-      expect(last).toEqual({ src: [10, 10], dst: [11, 10], kind: 'positive' });
-    }
+    assert(result.success);
+    expect(result.circuitInput.wires).toHaveLength(
+      threeWireCircuit.wires.length + 1
+    );
+    const last =
+      result.circuitInput.wires[result.circuitInput.wires.length - 1];
+    expect(last).toEqual({ src: [10, 10], dst: [11, 10], kind: 'positive' });
   });
 
   it('既存セルと重複する位置へのペースト → 失敗、conflictingCells を返す', () => {
     // threeWireCircuit のセル (0,0) と重複
     const result = pasteSelection(threeWireCircuit, clipboard, { x: 0, y: 0 });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.conflictingCells.length).toBeGreaterThan(0);
-      expect(result.conflictingCells).toContainEqual({ x: 0, y: 0 });
-    }
+    assert(!result.success);
+    expect(result.conflictingCells.length).toBeGreaterThan(0);
+    expect(result.conflictingCells).toContainEqual({ x: 0, y: 0 });
   });
 
   it('オフセットを適用してペーストする', () => {
     const result = pasteSelection(emptyCircuit, clipboard, { x: 5, y: 3 });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.circuitInput.wires[0]).toEqual({
-        src: [5, 3],
-        dst: [6, 3],
-        kind: 'positive',
-      });
-    }
+    assert(result.success);
+    expect(result.circuitInput.wires[0]).toEqual({
+      src: [5, 3],
+      dst: [6, 3],
+      kind: 'positive',
+    });
   });
 });
 
