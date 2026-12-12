@@ -1,12 +1,13 @@
 import { atom } from 'jotai';
 import type { Pos } from '../types/circuit';
 import { activePanelAtom } from './panelAtom';
+import { DEFAULT_CELL_SIZE } from '../utils/gridGeometry';
 
-/** セルサイズ（px）（アクティブパネルへの委譲）。デフォルト60px */
+/** セルサイズ（px）（アクティブパネルへの委譲）。タブが無い場合は DEFAULT_CELL_SIZE */
 export const cellSizeAtom = atom(
   (get) => {
     const panelAtom = get(activePanelAtom);
-    if (!panelAtom) return 60;
+    if (!panelAtom) return DEFAULT_CELL_SIZE;
     return get(panelAtom).cellSize;
   },
   (get, set, update: number) => {

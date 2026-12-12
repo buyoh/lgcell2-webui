@@ -1,11 +1,21 @@
 import { useMemo } from 'react';
 import { atom, type PrimitiveAtom } from 'jotai';
+import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
 import type { Pos, PanelState } from '../types/circuit';
 import type { PaneAtoms } from './PaneAtomsContext';
+import { projectAtom } from '../stores/projectAtom';
+import { parseCircuit } from '../services/circuitParser';
+import {
+  applyCircuitInput,
+  resolveCircuitInput,
+  resolveSubPorts,
+} from '../utils/circuitResolver';
 
 /**
  * パネル状態Atomから、ペイン内で使う派生Atom群を生成する。
- * ビューポート同期ロジックをコンポーネントから分離するためのフック。
+ * ビューポート同期・回路入力の読み書きをコンポーネントから分離するためのフック。
+ * 回路入力は panel.circuitRef を起点に projectAtom から読み書きするため、
+ * アクティブかどうかに関わらずペイン自身の回路を扱う。
  */
 export function usePaneScopedAtoms(
   panelAtom: PrimitiveAtom<PanelState>
@@ -39,11 +49,39 @@ export function usePaneScopedAtoms(
     [panelAtom]
   );
 
+  const circuitInputAtom = useMemo(
+    () =>
+      atom(
+        (get) =>
+          resolveCircuitInput(get(projectAtom), get(panelAtom).circuitRef),
+        (get, set, update: WasmCircuitInput) => {
+          const ref = get(panelAtom).circuitRef;
+          set(projectAtom, applyCircuitInput(get(projectAtom), ref, update));
+        }
+      ),
+    [panelAtom]
+  );
+
+  const circuitAtom = useMemo(
+    () =>
+      atom((get) => {
+        const project = get(projectAtom);
+        const ref = get(panelAtom).circuitRef;
+        return parseCircuit(
+          get(circuitInputAtom),
+          resolveSubPorts(project, ref)
+        );
+      }),
+    [panelAtom, circuitInputAtom]
+  );
+
   return useMemo(
     () => ({
       viewportOffsetAtom,
       cellSizeAtom,
+      circuitInputAtom,
+      circuitAtom,
     }),
-    [viewportOffsetAtom, cellSizeAtom]
+    [viewportOffsetAtom, cellSizeAtom, circuitInputAtom, circuitAtom]
   );
 }

@@ -1,22 +1,16 @@
-import React, { useMemo, useRef } from 'react';
-import { useAtom, useAtomValue } from 'jotai';
+import React, { useRef } from 'react';
+import { useAtom, useAtomValue, type PrimitiveAtom } from 'jotai';
 import { panelsAtom, panelAtomsAtom } from '../stores/panelAtom';
-import { projectAtom } from '../stores/projectAtom';
-import { parseCircuit } from '../services/circuitParser';
-import { resolveCircuitInput } from '../utils/circuitResolver';
 import { useGridInteraction } from '../hooks/useGridInteraction';
 import { PaneAtomsContext } from '../hooks/PaneAtomsContext';
 import { usePaneScopedAtoms } from '../hooks/usePaneScopedAtoms';
 import { GridView } from '../components/GridView';
-import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
-import type { PanelId, Pos, EditorMode } from '../types/circuit';
+import type { PanelId, PanelState, Pos, EditorMode } from '../types/circuit';
 
 export interface PaneContainerProps {
   activePanelId: PanelId;
   getCellStates: (id: PanelId) => Map<string, boolean>;
   mode: EditorMode;
-  circuitInput: WasmCircuitInput;
-  setCircuitInput: (input: WasmCircuitInput) => void;
   onPlaceModule?: (pos: Pos) => void;
   onPlaceInputPort?: (pos: Pos) => void;
   onPlaceOutputPort?: (pos: Pos) => void;
@@ -24,43 +18,46 @@ export interface PaneContainerProps {
   onClearSelection: () => void;
 }
 
-/** アクティブパネルの描画とペイン専用Atomバインディングを担当するコンテナ。 */
-export function PaneContainer({
-  activePanelId,
-  getCellStates,
-  mode,
-  circuitInput,
-  setCircuitInput,
-  onPlaceModule,
-  onPlaceInputPort,
-  onPlaceOutputPort,
-  onContextMenu,
-  onClearSelection,
-}: PaneContainerProps): React.ReactNode {
+/**
+ * アクティブパネルの描画とペイン専用Atomバインディングを担当するコンテナ。
+ *
+ * BUG FIX: 以前は panelAtom が null のときの early return の後に Hook を呼んでおり、
+ * React の Rules of Hooks に違反していた（panels と activePanelId の不整合時に
+ * Hook の呼び出し数が変わり state が壊れる）。
+ * null 判定のみを行う外側と、panelAtom を必須で受け取り Hook を呼ぶ PaneInner に分離した。
+ */
+export function PaneContainer(props: PaneContainerProps): React.ReactNode {
   const panels = useAtomValue(panelsAtom);
   const panelAtomsList = useAtomValue(panelAtomsAtom);
-  const panelIndex = panels.findIndex((p) => p.id === activePanelId);
+  const panelIndex = panels.findIndex((p) => p.id === props.activePanelId);
   const panelAtom = panelIndex >= 0 ? panelAtomsList[panelIndex] : null;
-  const project = useAtomValue(projectAtom);
 
   if (!panelAtom) {
     return null;
   }
+  return <PaneInner {...props} panelAtom={panelAtom} />;
+}
 
+interface PaneInnerProps extends PaneContainerProps {
+  panelAtom: PrimitiveAtom<PanelState>;
+}
+
+/** 1 ペイン分の描画。回路入力は panel.circuitRef を起点にペインスコープ Atom から取得する */
+function PaneInner({
+  panelAtom,
+  activePanelId,
+  getCellStates,
+  mode,
+  onPlaceModule,
+  onPlaceInputPort,
+  onPlaceOutputPort,
+  onContextMenu,
+}: PaneInnerProps): React.ReactNode {
   const panel = useAtomValue(panelAtom);
   const paneAtoms = usePaneScopedAtoms(panelAtom);
-  const offsetAtom = paneAtoms.viewportOffsetAtom;
-  const [offset, setOffset] = useAtom(offsetAtom);
-
-  const paneCircuitInput = useMemo(
-    () => resolveCircuitInput(project, panel.circuitRef),
-    [panel.circuitRef, project]
-  );
-
-  const circuit = useMemo(
-    () => parseCircuit(paneCircuitInput),
-    [paneCircuitInput]
-  );
+  const [offset, setOffset] = useAtom(paneAtoms.viewportOffsetAtom);
+  const [circuitInput, setCircuitInput] = useAtom(paneAtoms.circuitInputAtom);
+  const circuit = useAtomValue(paneAtoms.circuitAtom);
   const cellStates = getCellStates(activePanelId);
   const svgRef = useRef<SVGSVGElement>(null);
 

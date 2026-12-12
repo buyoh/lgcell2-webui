@@ -51,10 +51,6 @@ export function CreateSubCircuitDialog({
       setError('少なくとも1つのポートが必要です');
       return;
     }
-    if (inputCount < 0 || outputCount < 0) {
-      setError('ポート数は0以上にしてください');
-      return;
-    }
     onSubmit(name, inputCount, outputCount);
   }, [name, inputCount, outputCount, validateName, onSubmit]);
 

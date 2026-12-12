@@ -130,7 +130,18 @@ export function useGridInteraction(
 
       dispatch({ type: 'CELL_CLICK', pos, cellExists });
     },
-    [state, mode, circuitInput, setCircuitInput, onPlaceModule]
+    // BUG FIX: onPlaceInputPort / onPlaceOutputPort が deps に無く、
+    // 親が新しいコールバックを渡しても古いもの（古い project を捕捉）が呼ばれ得た。
+    // 呼び出す全コールバックを deps に含める。
+    [
+      state,
+      mode,
+      circuitInput,
+      setCircuitInput,
+      onPlaceModule,
+      onPlaceInputPort,
+      onPlaceOutputPort,
+    ]
   );
 
   // --- 選択クリア ---

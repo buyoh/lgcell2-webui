@@ -4,12 +4,20 @@ import type {
   GridBounds,
   ModuleRect,
   Pos,
+  SubPorts,
   Wire,
 } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 
-/** WasmCircuitInput をパースし、描画用の Circuit に変換する */
-export function parseCircuit(input: WasmCircuitInput): Circuit {
+/**
+ * WasmCircuitInput をパースし、描画用の Circuit に変換する。
+ * subPorts を渡した場合（サブ回路編集時）、ポート端子セルを cells/bounds にマージし、
+ * Circuit.subPorts として付与する。
+ */
+export function parseCircuit(
+  input: WasmCircuitInput,
+  subPorts?: SubPorts
+): Circuit {
   const cellSet = new Set<string>();
   const wires: Wire[] = [];
 
@@ -36,6 +44,12 @@ export function parseCircuit(input: WasmCircuitInput): Circuit {
     });
   }
 
+  if (subPorts) {
+    for (const p of [...subPorts.inputPorts, ...subPorts.outputPorts]) {
+      cellSet.add(posKey(p.x, p.y));
+    }
+  }
+
   const cells: Pos[] = Array.from(cellSet).map((key) => {
     const [x, y] = key.split(',').map(Number);
     return { x, y };
@@ -58,5 +72,7 @@ export function parseCircuit(input: WasmCircuitInput): Circuit {
     bounds = { minX, maxX, minY, maxY };
   }
 
-  return { cells, wires, bounds, modules };
+  return subPorts
+    ? { cells, wires, bounds, modules, subPorts }
+    : { cells, wires, bounds, modules };
 }

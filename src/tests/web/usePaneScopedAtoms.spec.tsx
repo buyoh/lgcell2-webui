@@ -3,6 +3,12 @@ import { atom, createStore, Provider } from 'jotai';
 import React from 'react';
 import { usePaneScopedAtoms } from '../../web/hooks/usePaneScopedAtoms';
 import type { PanelState } from '../../web/types/circuit';
+import { projectAtom } from '../../web/stores/projectAtom';
+import {
+  panelsAtom,
+  activePanelIdAtom,
+  createDefaultPanel,
+} from '../../web/stores/panelAtom';
 
 function createWrapper(
   store = createStore()
@@ -51,5 +57,50 @@ describe('usePaneScopedAtoms', () => {
       store.set(result.current.cellSizeAtom, 72);
     });
     expect(store.get(panelAtom).cellSize).toBe(72);
+  });
+
+  it('circuitInputAtom / circuitAtom はアクティブパネルではなく自身の circuitRef の回路を読み書きする', () => {
+    const store = createStore();
+    store.set(projectAtom, {
+      wires: [{ src: [9, 9], dst: [9, 8], kind: 'positive' }],
+      sub_circuits: new Map([
+        ['Sub1', { wires: [], sub_input: [[0, 0]], sub_output: [[2, 0]] }],
+      ]),
+    });
+    // アクティブパネルは Main
+    const mainPanel = createDefaultPanel(() => 'main');
+    store.set(panelsAtom, [mainPanel]);
+    store.set(activePanelIdAtom, 'main');
+
+    const subPanelAtom = atom<PanelState>({
+      ...createDefaultPanel(() => 'sub'),
+      circuitRef: { main: false, id: 'Sub1' },
+    });
+    const { result } = renderHook(() => usePaneScopedAtoms(subPanelAtom), {
+      wrapper: createWrapper(store),
+    });
+
+    expect(store.get(result.current.circuitInputAtom).wires).toEqual([]);
+    expect(store.get(result.current.circuitAtom).subPorts).toEqual({
+      inputPorts: [{ x: 0, y: 0 }],
+      outputPorts: [{ x: 2, y: 0 }],
+    });
+
+    const newWires = [
+      {
+        src: [0, 0] as [number, number],
+        dst: [1, 0] as [number, number],
+        kind: 'positive' as const,
+      },
+    ];
+    act(() => {
+      store.set(result.current.circuitInputAtom, { wires: newWires });
+    });
+    const project = store.get(projectAtom);
+    expect(project.sub_circuits?.get('Sub1')?.wires).toEqual(newWires);
+    // Main 回路は変更されない
+    expect(project.wires).toEqual([
+      { src: [9, 9], dst: [9, 8], kind: 'positive' },
+    ]);
   });
 });

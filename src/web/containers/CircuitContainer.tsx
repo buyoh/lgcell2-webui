@@ -16,6 +16,10 @@ import {
   addSubCircuit,
   removeSubCircuit,
   validateSubCircuitName,
+  relocateSubInput,
+  relocateSubOutput,
+  validatePortRelocation,
+  hasCircularDependency,
 } from '../stores/projectAtom';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
 import { useSimulation } from '../hooks/useSimulation';
@@ -74,6 +78,16 @@ export function CircuitContainer(): React.ReactNode {
       const subDef = project.sub_circuits?.get(placementTarget);
       if (!subDef) return;
 
+      // サブ回路編集中は、配置先(ホスト)が配置対象から到達可能なら循環参照になる
+      if (
+        activeCircuitRef !== null &&
+        !activeCircuitRef.main &&
+        hasCircularDependency(project, activeCircuitRef.id, placementTarget)
+      ) {
+        setErrorMessage('循環参照になるため配置できません');
+        return;
+      }
+
       const error = validateModulePlacement(circuitInput, subDef, pos);
       if (error !== null) {
         setErrorMessage(error);
@@ -83,7 +97,37 @@ export function CircuitContainer(): React.ReactNode {
       const updated = addModule(circuitInput, placementTarget, subDef, pos);
       setCircuitInput(updated);
     },
-    [placementTarget, project, circuitInput, setCircuitInput]
+    [placementTarget, project, activeCircuitRef, circuitInput, setCircuitInput]
+  );
+
+  // サブ回路のポート列再配置ハンドラ（サブ回路タブがアクティブなときのみ動作）
+  const handlePlacePort = useCallback(
+    (portType: 'input' | 'output', pos: Pos) => {
+      if (activeCircuitRef === null || activeCircuitRef.main) return;
+      const sub = project.sub_circuits?.get(activeCircuitRef.id);
+      if (!sub) return;
+
+      const error = validatePortRelocation(sub, portType, pos);
+      if (error !== null) {
+        setErrorMessage(error);
+        return;
+      }
+      const relocate =
+        portType === 'input' ? relocateSubInput : relocateSubOutput;
+      const id = activeCircuitRef.id;
+      setProject((prev) => relocate(prev, id, pos));
+    },
+    [activeCircuitRef, project, setProject]
+  );
+
+  const handlePlaceInputPort = useCallback(
+    (pos: Pos) => handlePlacePort('input', pos),
+    [handlePlacePort]
+  );
+
+  const handlePlaceOutputPort = useCallback(
+    (pos: Pos) => handlePlacePort('output', pos),
+    [handlePlacePort]
   );
 
   const [viewSelectedCells, setViewSelectedCells] = useAtom(
@@ -292,9 +336,9 @@ export function CircuitContainer(): React.ReactNode {
                 activePanelId={activePanelId}
                 getCellStates={getCellStates}
                 mode={mode}
-                circuitInput={circuitInput}
-                setCircuitInput={setCircuitInput}
                 onPlaceModule={handlePlaceModule}
+                onPlaceInputPort={handlePlaceInputPort}
+                onPlaceOutputPort={handlePlaceOutputPort}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   if (mode !== 'view') return;

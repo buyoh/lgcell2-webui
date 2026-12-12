@@ -14,11 +14,14 @@ jest.mock('../../web/services/wasmSimulatorFactory', () => {
 });
 
 // PaneContainer はグリッド描画・ResizeObserver に依存するため、
-// 本テストでは単純なダミーに置き換える
+// 本テストでは受け取った props を記録するだけのダミーに置き換える
+// （グリッドクリック時に呼ばれるコールバックを直接呼び出して検証する）
+let mockPaneProps: PaneContainerProps | null = null;
 jest.mock('../../web/containers/PaneContainer', () => ({
-  PaneContainer: (): React.ReactNode => (
-    <div data-testid="pane-container-stub" />
-  ),
+  PaneContainer: (props: PaneContainerProps): React.ReactNode => {
+    mockPaneProps = props;
+    return <div data-testid="pane-container-stub" />;
+  },
 }));
 
 import { CircuitContainer } from '../../web/containers/CircuitContainer';
@@ -29,6 +32,28 @@ import {
 } from '../../web/stores/panelAtom';
 import { projectAtom } from '../../web/stores/projectAtom';
 import type { PanelState } from '../../web/types/circuit';
+import type { PaneContainerProps } from '../../web/containers/PaneContainer';
+import {
+  editorModeAtom,
+  placementTargetAtom,
+} from '../../web/stores/editorAtom';
+import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
+
+/** サブ回路タブをアクティブにした store を作る */
+function setupSubCircuitStore(
+  project: WasmCircuitInput,
+  subId: string
+): ReturnType<typeof createStore> {
+  const store = createStore();
+  store.set(projectAtom, project);
+  const subPanel: PanelState = {
+    ...createDefaultPanel(() => 'sub-panel-id'),
+    circuitRef: { main: false, id: subId },
+  };
+  store.set(panelsAtom, [createDefaultPanel(), subPanel]);
+  store.set(activePanelIdAtom, subPanel.id);
+  return store;
+}
 
 class StubResizeObserver {
   observe(): void {}
@@ -114,5 +139,154 @@ describe('CircuitContainer', () => {
     expect(sub).toBeDefined();
     expect(sub!.sub_input).toHaveLength(3);
     expect(sub!.sub_output).toHaveLength(2);
+  });
+
+  describe('サブ回路のポート配置', () => {
+    const project: WasmCircuitInput = {
+      wires: [],
+      sub_circuits: new Map([
+        [
+          'Sub1',
+          {
+            wires: [],
+            sub_input: [
+              [0, 0],
+              [0, 1],
+            ],
+            sub_output: [[3, 0]],
+          },
+        ],
+      ]),
+    };
+
+    it('onPlaceInputPort で入力ポート列がクリック位置を先頭に再配置される', () => {
+      const store = setupSubCircuitStore(project, 'Sub1');
+      render(<CircuitContainer />, { wrapper: createWrapper(store) });
+
+      act(() => {
+        mockPaneProps!.onPlaceInputPort!({ x: 1, y: 5 });
+      });
+
+      const sub = store.get(projectAtom).sub_circuits!.get('Sub1')!;
+      expect(sub.sub_input).toEqual([
+        [1, 5],
+        [1, 6],
+      ]);
+      expect(sub.sub_output).toEqual([[3, 0]]);
+    });
+
+    it('onPlaceOutputPort で出力ポート列が再配置される', () => {
+      const store = setupSubCircuitStore(project, 'Sub1');
+      render(<CircuitContainer />, { wrapper: createWrapper(store) });
+
+      act(() => {
+        mockPaneProps!.onPlaceOutputPort!({ x: 5, y: 2 });
+      });
+
+      const sub = store.get(projectAtom).sub_circuits!.get('Sub1')!;
+      expect(sub.sub_output).toEqual([[5, 2]]);
+    });
+
+    it('入力ポートより左に出力ポートを置こうとするとエラーを表示し更新しない', () => {
+      const store = setupSubCircuitStore(project, 'Sub1');
+      render(<CircuitContainer />, { wrapper: createWrapper(store) });
+
+      act(() => {
+        mockPaneProps!.onPlaceOutputPort!({ x: 0, y: 2 });
+      });
+
+      expect(
+        screen.getByText('出力ポートは入力ポートより右に配置してください')
+      ).toBeDefined();
+      const sub = store.get(projectAtom).sub_circuits!.get('Sub1')!;
+      expect(sub.sub_output).toEqual([[3, 0]]);
+    });
+
+    it('Main 回路がアクティブなときは何もしない', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      render(<CircuitContainer />, { wrapper: createWrapper(store) });
+
+      act(() => {
+        mockPaneProps!.onPlaceInputPort!({ x: 1, y: 5 });
+      });
+
+      expect(store.get(projectAtom)).toBe(project);
+    });
+  });
+
+  describe('モジュール配置の循環参照チェック', () => {
+    // A は B をモジュールとして含む
+    const project: WasmCircuitInput = {
+      wires: [],
+      sub_circuits: new Map([
+        [
+          'A',
+          {
+            wires: [],
+            modules: [
+              { sub_circuit: 'B', input: [[10, 0]], output: [[12, 0]] },
+            ],
+            sub_input: [[0, 0]],
+            sub_output: [[2, 0]],
+          },
+        ],
+        ['B', { wires: [], sub_input: [[0, 0]], sub_output: [[2, 0]] }],
+      ]),
+    };
+
+    it('B の中に A を配置しようとすると循環参照エラーになる', () => {
+      const store = setupSubCircuitStore(project, 'B');
+      store.set(editorModeAtom, 'place-sub');
+      render(<CircuitContainer />, { wrapper: createWrapper(store) });
+      act(() => {
+        store.set(placementTargetAtom, 'A');
+      });
+
+      act(() => {
+        mockPaneProps!.onPlaceModule!({ x: 5, y: 5 });
+      });
+
+      expect(
+        screen.getByText('循環参照になるため配置できません')
+      ).toBeDefined();
+      expect(
+        store.get(projectAtom).sub_circuits!.get('B')!.modules ?? []
+      ).toHaveLength(0);
+    });
+
+    it('自分自身を配置しようとすると循環参照エラーになる', () => {
+      const store = setupSubCircuitStore(project, 'B');
+      store.set(editorModeAtom, 'place-sub');
+      render(<CircuitContainer />, { wrapper: createWrapper(store) });
+      act(() => {
+        store.set(placementTargetAtom, 'B');
+      });
+
+      act(() => {
+        mockPaneProps!.onPlaceModule!({ x: 5, y: 5 });
+      });
+
+      expect(
+        screen.getByText('循環参照になるため配置できません')
+      ).toBeDefined();
+    });
+
+    it('循環しない配置（A の中に B）は成功する', () => {
+      const store = setupSubCircuitStore(project, 'A');
+      store.set(editorModeAtom, 'place-sub');
+      render(<CircuitContainer />, { wrapper: createWrapper(store) });
+      act(() => {
+        store.set(placementTargetAtom, 'B');
+      });
+
+      act(() => {
+        mockPaneProps!.onPlaceModule!({ x: 20, y: 5 });
+      });
+
+      expect(
+        store.get(projectAtom).sub_circuits!.get('A')!.modules
+      ).toHaveLength(2);
+    });
   });
 });

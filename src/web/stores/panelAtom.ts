@@ -2,6 +2,7 @@ import { atom } from 'jotai';
 import { splitAtom } from 'jotai/utils';
 import type { PanelId, PanelState, CircuitRef } from '../types/circuit';
 import { MAIN_CIRCUIT_REF, circuitRefEquals } from '../types/circuit';
+import { DEFAULT_CELL_SIZE } from '../utils/gridGeometry';
 
 /** デフォルトパネルを作成する。テスト用に idGenerator を注入可能 */
 export function createDefaultPanel(
@@ -11,7 +12,7 @@ export function createDefaultPanel(
     id: idGenerator(),
     circuitRef: MAIN_CIRCUIT_REF,
     viewportOffset: { x: 0, y: 0 },
-    cellSize: 60,
+    cellSize: DEFAULT_CELL_SIZE,
   };
 }
 
@@ -30,7 +31,7 @@ export function openCircuitTab(
     id: idGenerator(),
     circuitRef,
     viewportOffset: { x: 0, y: 0 },
-    cellSize: 60,
+    cellSize: DEFAULT_CELL_SIZE,
   };
   return { panels: [...panels, newPanel], panelId: newPanel.id };
 }

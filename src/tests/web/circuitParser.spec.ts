@@ -161,4 +161,23 @@ describe('parseCircuit', () => {
     const circuit = parseCircuit(input);
     expect(circuit.modules[0].subCircuit).toBe('');
   });
+
+  it('subPorts を渡すとポート端子セルが cells/bounds にマージされ subPorts が付与される', () => {
+    const subPorts = {
+      inputPorts: [{ x: 0, y: 0 }],
+      outputPorts: [{ x: 4, y: 2 }],
+    };
+    const circuit = parseCircuit(
+      { wires: [{ src: [1, 0], dst: [2, 0], kind: 'positive' }] },
+      subPorts
+    );
+    expect(circuit.cells).toHaveLength(4);
+    expect(circuit.bounds).toEqual({ minX: 0, maxX: 4, minY: 0, maxY: 2 });
+    expect(circuit.subPorts).toEqual(subPorts);
+  });
+
+  it('subPorts を渡さない場合 subPorts は付与されない', () => {
+    const circuit = parseCircuit({ wires: [] });
+    expect(circuit.subPorts).toBeUndefined();
+  });
 });
