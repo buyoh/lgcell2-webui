@@ -2,24 +2,24 @@ import React from 'react';
 import { renderHook, act } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { useSimulation } from '../../web/hooks/useSimulation';
+import { useSimulation } from '../../../web/hooks/useSimulation';
 import type {
   ISimulator,
   ISimulatorFactory,
-} from '../../web/services/simulationService';
+} from '../../../web/services/simulationService';
 import type {
   WasmCircuitInput,
   WasmCellState,
   WasmSubCircuitInput,
   WasmTickResult,
-} from '../../web/libs/lgcell2-core/lgcell2_core';
-import { panelsAtom, activePanelIdAtom } from '../../web/stores/panelAtom';
-import { projectAtom } from '../../web/stores/projectAtom';
+} from '../../../web/libs/lgcell2-core/lgcell2_core';
+import { panelsAtom, activePanelIdAtom } from '../../../web/stores/panelAtom';
+import { projectAtom } from '../../../web/stores/projectAtom';
 import {
   MAIN_CIRCUIT_REF,
   type CircuitRef,
   type PanelState,
-} from '../../web/types/circuit';
+} from '../../../web/types/circuit';
 
 /** テスト用スタブシミュレータ */
 class StubSimulator implements ISimulator {
@@ -482,7 +482,7 @@ describe('useSimulation', () => {
       class PartialFailFactory implements ISimulatorFactory {
         readonly created: StubSimulator[] = [];
         private callCount = 0;
-        create(input: WasmCircuitInput): ISimulator | null {
+        create(_input: WasmCircuitInput): ISimulator | null {
           this.callCount++;
           if (this.callCount === 1) {
             const sim = new StubSimulator(states1);

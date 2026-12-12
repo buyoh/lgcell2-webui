@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ContextMenu } from '../../web/components/ContextMenu';
+import { ContextMenu } from '../../../web/components/ContextMenu';
 
 describe('ContextMenu', () => {
   const defaultProps = {

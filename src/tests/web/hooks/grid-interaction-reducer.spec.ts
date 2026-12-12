@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { interactionReducer } from '../../web/hooks/gridInteractionReducer';
+import { interactionReducer } from '../../../web/hooks/gridInteractionReducer';
 import type {
   InteractionState,
   InteractionAction,
-} from '../../web/hooks/gridInteractionReducer';
+} from '../../../web/hooks/gridInteractionReducer';
 
 const idle: InteractionState = { kind: 'idle' };
 

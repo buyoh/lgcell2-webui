@@ -2,14 +2,14 @@ import React from 'react';
 import { render, act, fireEvent } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
-import { PaneContainer } from '../../web/containers/PaneContainer';
+import { PaneContainer } from '../../../web/containers/PaneContainer';
 import {
   panelsAtom,
   activePanelIdAtom,
   createDefaultPanel,
-} from '../../web/stores/panelAtom';
-import { projectAtom } from '../../web/stores/projectAtom';
-import type { PanelState, Pos } from '../../web/types/circuit';
+} from '../../../web/stores/panelAtom';
+import { projectAtom } from '../../../web/stores/projectAtom';
+import type { PanelState, Pos } from '../../../web/types/circuit';
 
 class StubResizeObserver {
   observe(): void {}

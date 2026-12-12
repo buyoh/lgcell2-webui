@@ -1,6 +1,6 @@
 import { createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
-import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
+import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
 import {
   projectAtom,
   circuitRefsAtom,
@@ -12,7 +12,7 @@ import {
   relocateSubOutput,
   validatePortRelocation,
   hasCircularDependency,
-} from '../../web/stores/projectAtom';
+} from '../../../web/stores/projectAtom';
 
 /** テスト用の最小プロジェクト */
 function minimalProject(): WasmCircuitInput {

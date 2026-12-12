@@ -1,8 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { TabBar } from '../../web/components/TabBar';
-import type { PanelState, CircuitRef } from '../../web/types/circuit';
+import { TabBar } from '../../../web/components/TabBar';
+import type { PanelState, CircuitRef } from '../../../web/types/circuit';
 
 const makePanels = (count: number): PanelState[] =>
   Array.from({ length: count }, (_, i) => ({

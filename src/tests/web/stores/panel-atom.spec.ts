@@ -8,9 +8,9 @@ import {
   closeTab,
   panelAtomsAtom,
   panelsAtom,
-} from '../../web/stores/panelAtom';
-import { MAIN_CIRCUIT_REF } from '../../web/types/circuit';
-import type { PanelState, CircuitRef } from '../../web/types/circuit';
+} from '../../../web/stores/panelAtom';
+import { MAIN_CIRCUIT_REF } from '../../../web/types/circuit';
+import type { PanelState, CircuitRef } from '../../../web/types/circuit';
 
 /** テスト用の固定 ID ジェネレータ */
 function fixedIdGenerator(id: string): () => string {

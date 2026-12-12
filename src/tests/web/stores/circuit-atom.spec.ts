@@ -1,14 +1,14 @@
 import { createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
-import { circuitAtom, circuitInputAtom } from '../../web/stores/circuitAtom';
+import { circuitAtom, circuitInputAtom } from '../../../web/stores/circuitAtom';
 import {
   panelsAtom,
   activePanelIdAtom,
   createDefaultPanel,
-} from '../../web/stores/panelAtom';
-import { projectAtom } from '../../web/stores/projectAtom';
-import defaultCircuitJson from '../../web/resources/default-circuit.json';
-import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
+} from '../../../web/stores/panelAtom';
+import { projectAtom } from '../../../web/stores/projectAtom';
+import defaultCircuitJson from '../../../web/resources/default-circuit.json';
+import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
 
 describe('circuitAtom', () => {
   describe('circuitInputAtom', () => {

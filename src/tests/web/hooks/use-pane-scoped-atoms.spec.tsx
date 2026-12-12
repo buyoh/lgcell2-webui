@@ -2,14 +2,14 @@ import { act, renderHook } from '@testing-library/react';
 import { atom, createStore, Provider } from 'jotai';
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { usePaneScopedAtoms } from '../../web/hooks/usePaneScopedAtoms';
-import type { PanelState } from '../../web/types/circuit';
-import { projectAtom } from '../../web/stores/projectAtom';
+import { usePaneScopedAtoms } from '../../../web/hooks/usePaneScopedAtoms';
+import type { PanelState } from '../../../web/types/circuit';
+import { projectAtom } from '../../../web/stores/projectAtom';
 import {
   panelsAtom,
   activePanelIdAtom,
   createDefaultPanel,
-} from '../../web/stores/panelAtom';
+} from '../../../web/stores/panelAtom';
 
 function createWrapper(
   store = createStore()

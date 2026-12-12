@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
+import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
 import {
   addWire,
   removeWire,
@@ -12,7 +12,7 @@ import {
   computeModulePorts,
   validateModulePlacement,
   addModule,
-} from '../../web/services/circuitOperations';
+} from '../../../web/services/circuitOperations';
 
 // --- テストデータ ---
 

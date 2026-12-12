@@ -10,7 +10,7 @@
     "test:real": "vitest run --project real --passWithNoTests",
     "test:all": "vitest run",
     "test:watch": "vitest --project fake",
-    "lint": "prettier --check 'src/**/*.ts' 'src/**/*.tsx' && eslint src/**/*.ts src/**/*.tsx",
+    "lint": "prettier --check 'src/**/*.ts' 'src/**/*.tsx' && eslint 'src/**/*.ts' 'src/**/*.tsx'",
     "lint-fix": "prettier --write 'src/**/*.ts' 'src/**/*.tsx'"
   },
   "engines": {

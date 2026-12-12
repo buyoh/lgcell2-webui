@@ -1,8 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { CircuitListSidebar } from '../../web/components/CircuitListSidebar';
-import type { CircuitRef, SubCircuitRef } from '../../web/types/circuit';
+import { CircuitListSidebar } from '../../../web/components/CircuitListSidebar';
+import type { CircuitRef } from '../../../web/types/circuit';
 
 const mainRef: CircuitRef = { main: true };
 const sub1: CircuitRef = { main: false, id: 'sub1' };

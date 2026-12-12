@@ -4,8 +4,8 @@ import {
   viewSelectedCellsAtom,
   selectionRectAtom,
   clipboardAtom,
-} from '../../web/stores/selectionAtom';
-import type { ClipboardData } from '../../web/services/circuitOperations';
+} from '../../../web/stores/selectionAtom';
+import type { ClipboardData } from '../../../web/services/circuitOperations';
 
 describe('selectionAtom', () => {
   it('viewSelectedCellsAtom の初期値は空配列', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseCircuit } from '../../web/services/circuitParser';
-import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
+import { parseCircuit } from '../../../web/services/circuitParser';
+import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
 
 describe('parseCircuit', () => {
   it('ワイヤの端点からセルを抽出する', () => {

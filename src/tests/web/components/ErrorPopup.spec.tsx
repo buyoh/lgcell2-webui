@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ErrorPopup } from '../../web/components/ErrorPopup';
+import { ErrorPopup } from '../../../web/components/ErrorPopup';
 
 describe('ErrorPopup', () => {
   beforeEach(() => {

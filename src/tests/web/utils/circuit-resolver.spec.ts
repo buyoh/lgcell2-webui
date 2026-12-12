@@ -3,9 +3,9 @@ import {
   applyCircuitInput,
   resolveCircuitInput,
   resolveSubPorts,
-} from '../../web/utils/circuitResolver';
-import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
-import type { CircuitRef } from '../../web/types/circuit';
+} from '../../../web/utils/circuitResolver';
+import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitRef } from '../../../web/types/circuit';
 
 describe('resolveCircuitInput', () => {
   const baseProject: WasmCircuitInput = {

@@ -2,8 +2,8 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { describe, it, expect, vi } from 'vitest';
-import { GridView } from '../../web/components/GridView';
-import type { Circuit, CellStateMap } from '../../web/types/circuit';
+import { GridView } from '../../../web/components/GridView';
+import type { Circuit, CellStateMap } from '../../../web/types/circuit';
 
 // ResizeObserver をスタブクラスで差し替える
 class StubResizeObserver {

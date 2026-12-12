@@ -1,6 +1,6 @@
 import { createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
-import { editorModeAtom } from '../../web/stores/editorAtom';
+import { editorModeAtom } from '../../../web/stores/editorAtom';
 
 describe('editorAtom', () => {
   describe('editorModeAtom', () => {

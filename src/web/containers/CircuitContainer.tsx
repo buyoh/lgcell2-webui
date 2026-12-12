@@ -21,7 +21,7 @@ import {
   validatePortRelocation,
   hasCircularDependency,
 } from '../stores/projectAtom';
-import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
+import type { ISimulatorFactory } from '../services/simulationService';
 import { useSimulation } from '../hooks/useSimulation';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
@@ -43,8 +43,18 @@ import type { CircuitRef, Pos, SubCircuitRef } from '../types/circuit';
 import { circuitRefEquals } from '../types/circuit';
 import styles from './CircuitContainer.module.scss';
 
+export interface CircuitContainerProps {
+  /**
+   * シミュレータの生成元。WASM をロードする実装はページ（組み立て側）で用意して渡す。
+   * テストではスタブを注入する
+   */
+  simulatorFactory: ISimulatorFactory;
+}
+
 /** CircuitContainer — 回路エディタのメインコンテナ */
-export function CircuitContainer(): React.ReactNode {
+export function CircuitContainer({
+  simulatorFactory,
+}: CircuitContainerProps): React.ReactNode {
   const [circuitInput, setCircuitInput] = useAtom(circuitInputAtom);
   const [mode, setMode] = useAtom(editorModeAtom);
   const [cellSize, setCellSize] = useAtom(cellSizeAtom);
@@ -59,8 +69,6 @@ export function CircuitContainer(): React.ReactNode {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const simulatorFactory = useMemo(() => new WasmSimulatorFactory(), []);
 
   const { status, currentTick, getCellStates, start, pause, reset } =
     useSimulation(simulatorFactory);

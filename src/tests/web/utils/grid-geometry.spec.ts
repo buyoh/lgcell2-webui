@@ -9,7 +9,7 @@ import {
   gridToSvg,
   posKey,
   svgToGrid,
-} from '../../web/utils/gridGeometry';
+} from '../../../web/utils/gridGeometry';
 
 describe('gridGeometry', () => {
   describe('posKey', () => {

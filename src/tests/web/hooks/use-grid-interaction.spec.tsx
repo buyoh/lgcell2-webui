@@ -2,11 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import type { WasmCircuitInput } from '../../web/libs/lgcell2-core/lgcell2_core';
-import type { EditorMode, Circuit, Pos } from '../../web/types/circuit';
-import { useGridInteraction } from '../../web/hooks/useGridInteraction';
-import type { UseGridInteractionParams } from '../../web/hooks/useGridInteraction';
-import { viewSelectedCellsAtom } from '../../web/stores/selectionAtom';
+import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { EditorMode, Circuit } from '../../../web/types/circuit';
+import { useGridInteraction } from '../../../web/hooks/useGridInteraction';
+import type { UseGridInteractionParams } from '../../../web/hooks/useGridInteraction';
 
 const baseCircuit: WasmCircuitInput = {
   wires: [
@@ -315,7 +314,7 @@ describe('useGridInteraction', () => {
     });
 
     it('mouseup でドラッグが終了し idle に戻る', () => {
-      const { result, setOffset } = setup('positive');
+      const { result } = setup('positive');
 
       act(() => {
         result.current.containerHandlers.onMouseDown({

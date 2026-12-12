@@ -3,8 +3,8 @@ import { describe, it, expect } from 'vitest';
 import {
   cellSizeAtom,
   viewportOffsetAtom,
-} from '../../web/stores/viewportAtom';
-import { panelsAtom, activePanelIdAtom } from '../../web/stores/panelAtom';
+} from '../../../web/stores/viewportAtom';
+import { panelsAtom, activePanelIdAtom } from '../../../web/stores/panelAtom';
 
 describe('viewportAtom', () => {
   it('初期値として viewport offset は 0,0 を持つ', () => {
