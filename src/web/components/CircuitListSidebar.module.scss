@@ -1,0 +1,47 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: $sidebar-width;
+  min-width: $sidebar-width;
+  background-color: $surface-dark-sunken;
+  border-right: $border-width solid $border-on-dark;
+  overflow-y: auto;
+}
+
+.header {
+  padding: $space-2 $space-3;
+  color: $text-on-dark;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-bold;
+  text-transform: uppercase;
+  letter-spacing: $letter-spacing-caps;
+  border-bottom: $border-width solid $border-on-dark;
+}
+
+.list {
+  flex: 1;
+}
+
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.openIndicator {
+  margin-left: $space-1;
+  color: $open-indicator;
+  font-size: $font-size-2xs;
+}
+
+// 区切り線は Button ではなく包む要素に付ける（Button の border と CSS の出力順で競合させないため）
+.addArea {
+  border-top: $border-width solid $border-on-dark;
+}
+
+.addButton {
+  width: 100%;
+}

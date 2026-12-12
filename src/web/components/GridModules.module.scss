@@ -1,0 +1,13 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.boundary {
+  fill: $grid-sub-circuit-fill;
+  stroke: $grid-sub-circuit;
+  stroke-width: $svg-stroke-base;
+}
+
+.label {
+  fill: $grid-sub-circuit;
+  font-size: $svg-label-font-size;
+}

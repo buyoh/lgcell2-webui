@@ -1,0 +1,53 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: $overlay-backdrop;
+  z-index: $z-modal;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  min-width: $dialog-width;
+  padding: $space-6;
+  background-color: $surface-modal;
+  color: $text-primary;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-modal;
+
+  // tabIndex={-1} でフォーカスを受けるのは focus trap のため。dialog 自身の枠は表示しない
+  &:focus {
+    outline: none;
+  }
+}
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $space-2;
+}

@@ -10,6 +10,7 @@ import {
   resolveCircuitInput,
   resolveSubPorts,
 } from '../utils/circuitResolver';
+import { clampCellSize } from '../utils/gridGeometry';
 
 /**
  * パネル状態Atomから、ペイン内で使う派生Atom群を生成する。
@@ -43,7 +44,11 @@ export function usePaneScopedAtoms(
       atom(
         (get) => get(panelAtom).cellSize,
         (_get, set, update: number) => {
-          set(panelAtom, (prev) => ({ ...prev, cellSize: update }));
+          // バグ修正: ガードがなく、NaN や範囲外の値がそのまま cellSize に入りえた。
+          // stores/viewportAtom.ts の cellSizeAtom と同じく、有限値だけを受け付けて範囲内に収める。
+          const size = clampCellSize(update);
+          if (size === null) return;
+          set(panelAtom, (prev) => ({ ...prev, cellSize: size }));
         }
       ),
     [panelAtom]

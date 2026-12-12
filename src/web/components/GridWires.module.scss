@@ -1,0 +1,22 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.wire {
+  stroke-width: $svg-stroke-base;
+}
+
+.positive {
+  stroke: $grid-wire-positive;
+}
+
+.negative {
+  stroke: $grid-wire-negative;
+}
+
+.arrowPositive {
+  fill: $grid-wire-positive;
+}
+
+.arrowNegative {
+  fill: $grid-wire-negative;
+}

@@ -1,0 +1,32 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+}
+
+.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: $space-1_5;
+}
+
+.label {
+  font-size: $font-size-md;
+  font-weight: $font-weight-bold;
+}
+
+.light .label {
+  color: $text-secondary;
+}
+
+.dark .label {
+  color: $text-on-dark;
+}
+
+.error {
+  color: $danger;
+  font-size: $font-size-sm;
+}

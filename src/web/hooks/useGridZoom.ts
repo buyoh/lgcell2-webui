@@ -3,10 +3,9 @@ import { useEffect, useRef } from 'react';
 import type React from 'react';
 import { cellSizeAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from './PaneAtomsContext';
+import { clampCellSize } from '../utils/gridGeometry';
 
 const ZOOM_FACTOR = 1.1;
-const MIN_CELL_SIZE = 16;
-const MAX_CELL_SIZE = 256;
 
 /** useGridZoom - ホイールスクロールによるズーム操作を管理する。
  * カーソル位置を中心としてセルサイズを変更し、カーソル下のグリッド座標が
@@ -53,12 +52,9 @@ export function useGridZoom(
 
       // deltaY の符号のみ使用し、1ステップ分のズーム倍率を適用
       const factor = event.deltaY > 0 ? 1 / ZOOM_FACTOR : ZOOM_FACTOR;
-      const newCellSize = Math.round(
-        Math.max(
-          MIN_CELL_SIZE,
-          Math.min(MAX_CELL_SIZE, cellSizeRef.current * factor)
-        )
-      );
+      const clamped = clampCellSize(cellSizeRef.current * factor);
+      if (clamped === null) return;
+      const newCellSize = Math.round(clamped);
 
       // クランプにより変化なしの場合は何もしない
       if (newCellSize === cellSizeRef.current) return;

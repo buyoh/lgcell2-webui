@@ -1,0 +1,110 @@
+// 色の唯一の定義ファイル。
+// - palette（$- 接頭辞）はこのファイル内でだけ使えるプライベート変数。hex / rgba を書いてよいのはここだけ
+// - 他のファイルは semantic 変数だけを参照する
+// - 同じ値でも用途が違えば別の semantic 変数にする
+
+// ===== palette =====
+$-white:        #ffffff;
+$-black:        #000000;
+$-slate-900:    #1a252f;
+$-slate-800:    #2c3e50;
+$-slate-700:    #34495e;
+$-slate-500:    #5a6d7e;
+$-cloud-100:    #ecf0f1;
+$-silver-300:   #bdc3c7;
+$-gray-50:      #f5f5f5;
+$-gray-100:     #f0f0f0;
+$-gray-300:     #cccccc;
+$-gray-600:     #666666;
+$-gray-800:     #333333;
+$-blue-500:     #2196f3;
+$-red-500:      #e74c3c;
+$-orange-500:   #f39c12;
+$-green-500:    #27ae60;
+$-bluegray-500: #607d8b;
+$-violet-500:   #8b5cf6;
+$-gold-400:     #ffd700;
+$-gold-700:     #b8860b;   // 明るい背景の上で見える濃い金（矩形選択の枠）
+
+// ===== 状態色（UI 全般） =====
+$accent:          $-blue-500;              // フォーカス・アクティブ表示・主ボタン
+$focus-ring:      rgba($-blue-500, 0.2);
+$danger:          $-red-500;               // エラー文字・リセット・閉じる / 削除の hover
+$warning:         $-orange-500;            // 一時停止
+$success:         $-green-500;             // 開始
+$open-indicator:  $-blue-500;              // サイドバーの「開いている」●
+
+// ===== テキスト =====
+$text-primary:          $-gray-800;        // 明色面の本文
+$text-secondary:        $-gray-600;        // 明色面のラベル・補足
+$text-emphasis:         $-slate-800;       // 明色面の強調文字（実行パネルの Tick 表示）
+$text-on-dark:          $-cloud-100;       // 暗色面（ツールバー・サイドバー・タブ・メニュー）の文字
+$text-on-dark-disabled: $-slate-500;       // 暗色面の無効文字
+$text-on-header:        $-white;           // ヘッダーのタイトル
+$text-on-color:         $-white;           // 色付きボタン・エラー面の文字
+
+// ===== 面 =====
+$surface-body:          $-gray-50;         // ページ背景
+$surface-panel:         $-cloud-100;       // 実行パネル
+$surface-header:        $-slate-800;       // ヘッダー
+$surface-toolbar:       $-slate-800;       // ツールバー
+$surface-dark-sunken:   $-slate-900;       // サイドバー・タブバーの地
+$surface-tab:           $-slate-800;       // 非選択のタブ
+$surface-dark-hover:    $-slate-700;       // 暗色面の項目の hover
+$surface-dark-selected: $-slate-700;       // 暗色面の選択中の項目
+$surface-popover:       $-slate-800;       // コンテキストメニュー（D7）
+$surface-modal:         $-white;           // ダイアログ（D7）
+$surface-toast-error:   $-red-500;         // エラー通知（D7）
+$overlay-backdrop:      rgba($-black, 0.5);
+
+// ===== 入力欄 =====
+$control-bg-dark:       $-slate-700;       // 暗色面の入力欄・セレクト
+$control-border-dark:   $-slate-500;
+$control-bg-light:      $-white;           // 明色面（ダイアログ）の入力欄
+$control-border-light:  $-silver-300;
+$control-border-invalid: $-red-500;        // 確定できない値（aria-invalid）の入力欄の枠
+
+// ===== ボタン =====
+$button-secondary-bg:   $-cloud-100;       // 副操作ボタン（キャンセル）
+$button-pressed-border: rgba($-white, 0.6); // 押下中のトグルボタンの枠
+
+// ===== 枠線・影 =====
+$border-on-dark:        $-slate-500;       // 暗色面の枠線・区切り線
+$divider-on-dark:       $-slate-900;       // 暗色面どうしの境界線
+$scrollbar-on-dark:     $-slate-500;       // タブバーのスクロールバー
+$border-light:          $-silver-300;      // 明色面の枠線
+$shadow-color:          rgba($-black, 0.3);
+
+// ==========================================================
+// グリッド（回路データの表現）。UI のテーマとは独立して変える。UI の変数を参照しない
+// ==========================================================
+// キャンバス
+$grid-surface:              $-gray-100;    // キャンバスの地
+$grid-cell-stroke:          $-gray-800;    // セルの枠線
+$grid-cell-label:           $-gray-600;    // 座標ラベル
+// 回路データ
+$grid-cell-active:          $-white;
+$grid-cell-inactive:        $-gray-300;
+$grid-wire-positive:        $-blue-500;
+$grid-wire-negative:        $-red-500;
+$grid-sub-port-input:       $-green-500;   // D6: #22c55e から統合
+$grid-sub-port-input-fill:  rgba($-green-500, 0.3);
+$grid-sub-port-output:      $-red-500;     // D6: #ef4444 から統合
+$grid-sub-port-output-fill: rgba($-red-500, 0.3);
+$grid-sub-circuit:          $-violet-500;
+$grid-sub-circuit-fill:     rgba($-violet-500, 0.08);
+// グリッド上の選択（D17: セル選択と矩形選択を金に統一。UI の $accent とは共有しない）
+$grid-selection:            $-gold-400;              // 選択中セルの枠
+$grid-selection-stroke:     $-gold-700;              // 矩形選択の枠（明るい地の上で見えるよう濃い金）
+$grid-selection-fill:       rgba($-gold-400, 0.15);  // 矩形選択の塗り
+
+// ==========================================================
+// 凡例（UI がグリッドの色を示す箇所）。対応するグリッドの変数を参照する
+// ==========================================================
+$mode-positive:    $grid-wire-positive;
+$mode-negative:    $grid-wire-negative;
+$mode-place-sub:   $grid-sub-circuit;
+$mode-input-port:  $grid-sub-port-input;
+$mode-output-port: $grid-sub-port-output;
+$mode-delete:      $-orange-500;     // グリッドに対応する色がない
+$mode-view:        $-bluegray-500;   // 同上

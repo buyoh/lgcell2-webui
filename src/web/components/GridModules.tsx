@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ModuleRect } from '../types/circuit';
-import { gridToSvg } from '../utils/gridGeometry';
+import { MODULE_LABEL_OFFSET, gridToSvg } from '../utils/gridGeometry';
+import styles from './GridModules.module.scss';
 
 export interface GridModulesProps {
   modules: ModuleRect[];
@@ -35,18 +36,15 @@ export function GridModules({
               y={topLeft.y}
               width={rectW}
               height={rectH}
-              fill="rgba(139, 92, 246, 0.08)"
-              stroke="#8b5cf6"
-              strokeWidth={2}
+              className={styles.boundary}
               pointerEvents="none"
             />
             {showLabels && (
               <text
                 x={topLeft.x + rectW / 2}
-                y={topLeft.y - 4}
+                y={topLeft.y + MODULE_LABEL_OFFSET}
                 textAnchor="middle"
-                fontSize="10"
-                fill="#8b5cf6"
+                className={styles.label}
               >
                 {mod.subCircuit}
               </text>

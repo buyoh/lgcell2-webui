@@ -21,12 +21,12 @@ describe('CircuitListSidebar', () => {
       />
     );
 
-    expect(screen.getByText('Main', { exact: false })).toBeDefined();
+    expect(screen.getByText('Main')).toBeDefined();
     expect(screen.getByText('sub1')).toBeDefined();
     expect(screen.getByText('sub2')).toBeDefined();
   });
 
-  it('アクティブな回路に --active クラスがつく', () => {
+  it('アクティブな回路の選択ボタンに aria-current がつく', () => {
     render(
       <CircuitListSidebar
         circuitRefs={[mainRef, sub1]}
@@ -38,9 +38,13 @@ describe('CircuitListSidebar', () => {
       />
     );
 
-    const items = document.querySelectorAll('.circuit-list-sidebar__item');
-    expect(items[0].className).not.toContain('--active');
-    expect(items[1].className).toContain('--active');
+    expect(screen.getByText('Main').closest('button')).not.toHaveAttribute(
+      'aria-current'
+    );
+    expect(screen.getByText('sub1').closest('button')).toHaveAttribute(
+      'aria-current',
+      'true'
+    );
   });
 
   it('開いているタブに ● が表示される', () => {
@@ -89,9 +93,7 @@ describe('CircuitListSidebar', () => {
       />
     );
 
-    const deleteButtons = document.querySelectorAll(
-      '.circuit-list-sidebar__item-delete'
-    );
+    const deleteButtons = screen.getAllByRole('button', { name: /を削除$/ });
     expect(deleteButtons).toHaveLength(1);
     fireEvent.click(deleteButtons[0]);
     expect(onDeleteSubCircuit).toHaveBeenCalledWith(sub1);
@@ -109,9 +111,9 @@ describe('CircuitListSidebar', () => {
       />
     );
 
-    const deleteButtons = document.querySelectorAll(
-      '.circuit-list-sidebar__item-delete'
-    );
+    const deleteButtons = screen.queryAllByRole('button', {
+      name: /を削除$/,
+    });
     expect(deleteButtons).toHaveLength(0);
   });
 

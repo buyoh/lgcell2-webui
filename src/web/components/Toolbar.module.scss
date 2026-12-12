@@ -1,0 +1,56 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-2 $space-4;
+  background-color: $surface-toolbar;
+  border-bottom: $border-width solid $divider-on-dark;
+}
+
+.size {
+  margin-left: auto;
+}
+
+.sizeInput {
+  width: $size-input-width;
+  text-align: center;
+}
+
+// モードボタンの配色（Button の variant="custom" に渡す）
+.modeView {
+  --button-bg: #{$mode-view};
+  --button-fg: #{$text-on-color};
+}
+
+.modePositive {
+  --button-bg: #{$mode-positive};
+  --button-fg: #{$text-on-color};
+}
+
+.modeNegative {
+  --button-bg: #{$mode-negative};
+  --button-fg: #{$text-on-color};
+}
+
+.modeDelete {
+  --button-bg: #{$mode-delete};
+  --button-fg: #{$text-on-color};
+}
+
+.modePlaceSub {
+  --button-bg: #{$mode-place-sub};
+  --button-fg: #{$text-on-color};
+}
+
+.modeInputPort {
+  --button-bg: #{$mode-input-port};
+  --button-fg: #{$text-on-color};
+}
+
+.modeOutputPort {
+  --button-bg: #{$mode-output-port};
+  --button-fg: #{$text-on-color};
+}

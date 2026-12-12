@@ -1,0 +1,9 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+// フッター内で、ボタンを右に寄せたままエラー文を左に置く
+.formError {
+  margin-right: auto;
+  color: $danger;
+  font-size: $font-size-sm;
+}

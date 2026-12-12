@@ -1,0 +1,19 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+}
+
+.label {
+  color: $text-on-dark;
+  font-size: $font-size-md;
+  font-weight: $font-weight-bold;
+}
+
+.buttons {
+  display: flex;
+  gap: $space-1_5;
+}

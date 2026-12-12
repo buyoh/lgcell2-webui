@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_CELL_SIZE,
+  MAX_CELL_SIZE,
+  MIN_CELL_SIZE,
   cellCenter,
+  clampCellSize,
   getVisibleGridRange,
   gridToSvg,
   posKey,
@@ -76,6 +79,22 @@ describe('gridGeometry', () => {
     it('負の SVG 座標を負のグリッド座標に変換する', () => {
       // gridToSvg(-2, -3) => { x: -120, y: -180 }
       expect(svgToGrid(-120, -180)).toEqual({ gx: -2, gy: -3 });
+    });
+  });
+
+  describe('clampCellSize', () => {
+    it('範囲内の値はそのまま返す', () => {
+      expect(clampCellSize(60)).toBe(60);
+    });
+
+    it('範囲外の値は下限・上限に収める', () => {
+      expect(clampCellSize(1)).toBe(MIN_CELL_SIZE);
+      expect(clampCellSize(1000)).toBe(MAX_CELL_SIZE);
+    });
+
+    it('有限値でなければ null を返す', () => {
+      expect(clampCellSize(NaN)).toBeNull();
+      expect(clampCellSize(Infinity)).toBeNull();
     });
   });
 });

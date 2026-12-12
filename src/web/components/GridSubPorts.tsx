@@ -1,6 +1,12 @@
 import React from 'react';
 import type { SubPorts } from '../types/circuit';
-import { gridToSvg, cellCenter } from '../utils/gridGeometry';
+import { cx } from '../../lib/class-names';
+import {
+  SUB_PORT_LABEL_OFFSET,
+  cellCenter,
+  gridToSvg,
+} from '../utils/gridGeometry';
+import styles from './GridSubPorts.module.scss';
 
 export interface GridSubPortsProps {
   subPorts: SubPorts;
@@ -18,7 +24,11 @@ export function GridSubPorts({
     <>
       {subPorts.inputPorts.map((port, i) => {
         const { x, y } = gridToSvg(port.x, port.y, cellSize);
-        const { cx, cy } = cellCenter(port.x, port.y, cellSize);
+        const { cx: centerX, cy: centerY } = cellCenter(
+          port.x,
+          port.y,
+          cellSize
+        );
         return (
           <g key={`sub-input-${i}`}>
             <rect
@@ -26,19 +36,16 @@ export function GridSubPorts({
               y={y}
               width={cellSize}
               height={cellSize}
-              fill="rgba(34, 197, 94, 0.3)"
-              stroke="#22c55e"
-              strokeWidth={2}
+              className={cx(styles.port, styles.input)}
+              data-sub-port="input"
               pointerEvents="none"
             />
             {showLabels && (
               <text
-                x={cx}
-                y={cy - 8}
+                x={centerX}
+                y={centerY + SUB_PORT_LABEL_OFFSET}
                 textAnchor="middle"
-                fontSize="9"
-                fontWeight="bold"
-                fill="#22c55e"
+                className={cx(styles.label, styles.input)}
               >
                 IN
               </text>
@@ -48,7 +55,11 @@ export function GridSubPorts({
       })}
       {subPorts.outputPorts.map((port, i) => {
         const { x, y } = gridToSvg(port.x, port.y, cellSize);
-        const { cx, cy } = cellCenter(port.x, port.y, cellSize);
+        const { cx: centerX, cy: centerY } = cellCenter(
+          port.x,
+          port.y,
+          cellSize
+        );
         return (
           <g key={`sub-output-${i}`}>
             <rect
@@ -56,19 +67,16 @@ export function GridSubPorts({
               y={y}
               width={cellSize}
               height={cellSize}
-              fill="rgba(239, 68, 68, 0.3)"
-              stroke="#ef4444"
-              strokeWidth={2}
+              className={cx(styles.port, styles.output)}
+              data-sub-port="output"
               pointerEvents="none"
             />
             {showLabels && (
               <text
-                x={cx}
-                y={cy - 8}
+                x={centerX}
+                y={centerY + SUB_PORT_LABEL_OFFSET}
                 textAnchor="middle"
-                fontSize="9"
-                fontWeight="bold"
-                fill="#ef4444"
+                className={cx(styles.label, styles.output)}
               >
                 OUT
               </text>

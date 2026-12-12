@@ -1,7 +1,10 @@
 import React from 'react';
 import type { CircuitRef, SubCircuitRef } from '../types/circuit';
 import { circuitRefDisplayName, circuitRefEquals } from '../types/circuit';
-import './styles/circuitListSidebar.scss';
+import { MainBadge } from './MainBadge';
+import { Button } from './ui/Button';
+import { NavList } from './ui/NavList';
+import styles from './CircuitListSidebar.module.scss';
 
 /** CircuitListSidebar — 左サイドバーに回路一覧を表示するコンポーネント */
 export interface CircuitListSidebarProps {
@@ -21,53 +24,57 @@ export function CircuitListSidebar({
   onAddSubCircuit,
   onDeleteSubCircuit,
 }: CircuitListSidebarProps): React.ReactNode {
+  // バグ修正: 旧実装は onClick 付きの li / span（疑似ボタン）で、キーボードで回路の選択・削除ができなかった。
+  // 削除ボタンは hover 時だけ display されていたため、マウス以外では到達できなかった。
+  // NavList で選択ボタンと削除ボタン（hover / focus 時に表示）を兄弟の button 要素にする。
   return (
-    <div className="circuit-list-sidebar">
-      <div className="circuit-list-sidebar__header">Circuits</div>
-      <ul className="circuit-list-sidebar__list">
-        {circuitRefs.map((ref) => {
+    <aside className={styles.sidebar}>
+      <h2 className={styles.header}>Circuits</h2>
+      <NavList
+        variant="list"
+        ariaLabel="回路一覧"
+        removeLabel="削除"
+        revealRemoveOnHover
+        className={styles.list}
+        items={circuitRefs.map((ref) => {
+          const name = circuitRefDisplayName(ref);
           const isActive =
             activeCircuitRef !== null &&
             circuitRefEquals(ref, activeCircuitRef);
           const isOpen = openCircuitRefs.some((o) => circuitRefEquals(o, ref));
-          const displayName = circuitRefDisplayName(ref);
-          return (
-            <li
-              key={ref.main ? '__main__' : ref.id}
-              className={
-                'circuit-list-sidebar__item' +
-                (ref.main ? ' circuit-list-sidebar__item--main' : '') +
-                (isActive ? ' circuit-list-sidebar__item--active' : '')
-              }
-              onClick={() => onCircuitSelect(ref)}
-            >
-              <span className="circuit-list-sidebar__item-name">
-                {ref.main ? '★ ' : ''}
-                {displayName}
-              </span>
-              {isOpen && (
-                <span className="circuit-list-sidebar__item-open-indicator">
-                  ●
-                </span>
-              )}
-              {!ref.main && (
-                <span
-                  className="circuit-list-sidebar__item-delete"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteSubCircuit(ref as SubCircuitRef);
-                  }}
-                >
-                  ×
-                </span>
-              )}
-            </li>
-          );
+          return {
+            key: ref.main ? '__main__' : ref.id,
+            name,
+            content: (
+              <>
+                {ref.main && <MainBadge />}
+                <span className={styles.name}>{name}</span>
+                {isOpen && (
+                  <span
+                    role="img"
+                    aria-label="開いている"
+                    className={styles.openIndicator}
+                  >
+                    ●
+                  </span>
+                )}
+              </>
+            ),
+            current: isActive,
+            onSelect: () => onCircuitSelect(ref),
+            onRemove: ref.main ? undefined : () => onDeleteSubCircuit(ref),
+          };
         })}
-      </ul>
-      <button className="circuit-list-sidebar__add" onClick={onAddSubCircuit}>
-        + 追加
-      </button>
-    </div>
+      />
+      <div className={styles.addArea}>
+        <Button
+          variant="ghost"
+          className={styles.addButton}
+          onClick={onAddSubCircuit}
+        >
+          + 追加
+        </Button>
+      </div>
+    </aside>
   );
 }

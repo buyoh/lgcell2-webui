@@ -1,0 +1,38 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.toast {
+  position: fixed;
+  top: $toast-offset;
+  right: $toast-offset;
+  z-index: $z-toast;
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border-radius: $radius-md;
+  box-shadow: $shadow-popover;
+  animation: toast-enter $duration-slow ease;
+}
+
+.error {
+  background-color: $surface-toast-error;
+  color: $text-on-color;
+}
+
+.message {
+  flex: 1;
+  font-size: $font-size-md;
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-$toast-enter-shift);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

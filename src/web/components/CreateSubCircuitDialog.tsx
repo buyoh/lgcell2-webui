@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import './styles/createSubCircuitDialog.scss';
+import { Button } from './ui/Button';
+import { Dialog } from './ui/Dialog';
+import { Field } from './ui/Field';
+import { InputNumber } from './ui/InputNumber';
+import { InputText } from './ui/InputText';
+import styles from './CreateSubCircuitDialog.module.scss';
+
+/** ポート数の上限 */
+const MAX_PORT_COUNT = 16;
 
 /** CreateSubCircuitDialog — サブ回路の識別子とポート数を指定するポップアップダイアログ */
 export interface CreateSubCircuitDialogProps {
@@ -18,122 +26,112 @@ export function CreateSubCircuitDialog({
   const [name, setName] = useState('');
   const [inputCount, setInputCount] = useState(1);
   const [outputCount, setOutputCount] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  // バグ修正: 旧実装は識別子のエラーとポート数のエラーを 1 つの state に入れ、追加ボタンを
+  // `disabled={error !== null}` にしていた。ポート数を直してもエラーが解除されず、識別子を編集するまで送信できなかった。
+  // 識別子のエラー（nameError）とフォーム全体のエラー（formError）に分け、ポート数の変更で formError を解除する。
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setName('');
       setInputCount(1);
       setOutputCount(1);
-      setError(null);
-      // 次のフレームでフォーカスを設定
-      requestAnimationFrame(() => inputRef.current?.focus());
+      setNameError(null);
+      setFormError(null);
     }
   }, [isOpen]);
 
-  const handleChange = useCallback(
+  const handleNameChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value;
       setName(value);
-      setError(validateName(value));
+      setNameError(validateName(value));
     },
     [validateName]
   );
 
+  const handleInputCountChange = useCallback((count: number) => {
+    setInputCount(count);
+    setFormError(null);
+  }, []);
+
+  const handleOutputCountChange = useCallback((count: number) => {
+    setOutputCount(count);
+    setFormError(null);
+  }, []);
+
   const handleSubmit = useCallback(() => {
     const err = validateName(name);
     if (err) {
-      setError(err);
+      setNameError(err);
       return;
     }
     if (inputCount + outputCount === 0) {
-      setError('少なくとも1つのポートが必要です');
+      setFormError('少なくとも1つのポートが必要です');
       return;
     }
     onSubmit(name, inputCount, outputCount);
   }, [name, inputCount, outputCount, validateName, onSubmit]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        handleSubmit();
-      } else if (e.key === 'Escape') {
-        onClose();
-      }
-    },
-    [handleSubmit, onClose]
-  );
-
-  if (!isOpen) return null;
-
   return (
-    <div className="create-sub-circuit-dialog__overlay" onClick={onClose}>
-      <div
-        className="create-sub-circuit-dialog"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="create-sub-circuit-dialog__title">サブ回路の追加</h3>
-        <label className="create-sub-circuit-dialog__label">
-          識別子:
-          <input
-            ref={inputRef}
-            className="create-sub-circuit-dialog__input"
-            type="text"
-            value={name}
-            onChange={handleChange}
-            onKeyDown={handleKeyDown}
-          />
-        </label>
-        <label className="create-sub-circuit-dialog__label">
-          入力ポート数:
-          <input
-            className="create-sub-circuit-dialog__input create-sub-circuit-dialog__input--number"
-            type="number"
-            min={0}
-            max={16}
-            value={inputCount}
-            onChange={(e) =>
-              setInputCount(
-                Math.max(0, Math.min(16, parseInt(e.target.value, 10) || 0))
-              )
-            }
-            onKeyDown={handleKeyDown}
-          />
-        </label>
-        <label className="create-sub-circuit-dialog__label">
-          出力ポート数:
-          <input
-            className="create-sub-circuit-dialog__input create-sub-circuit-dialog__input--number"
-            type="number"
-            min={0}
-            max={16}
-            value={outputCount}
-            onChange={(e) =>
-              setOutputCount(
-                Math.max(0, Math.min(16, parseInt(e.target.value, 10) || 0))
-              )
-            }
-            onKeyDown={handleKeyDown}
-          />
-        </label>
-        {error && <p className="create-sub-circuit-dialog__error">{error}</p>}
-        <div className="create-sub-circuit-dialog__actions">
-          <button
-            className="create-sub-circuit-dialog__btn create-sub-circuit-dialog__btn--cancel"
-            onClick={onClose}
-          >
+    <Dialog
+      isOpen={isOpen}
+      title="サブ回路の追加"
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      initialFocusRef={nameRef}
+      footer={
+        <>
+          {formError && (
+            <p role="alert" className={styles.formError}>
+              {formError}
+            </p>
+          )}
+          <Button variant="secondary" onClick={onClose}>
             キャンセル
-          </button>
-          <button
-            className="create-sub-circuit-dialog__btn create-sub-circuit-dialog__btn--submit"
-            onClick={handleSubmit}
-            disabled={error !== null}
-          >
+          </Button>
+          <Button variant="primary" type="submit" disabled={nameError !== null}>
             追加
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    >
+      <Field label="識別子:" error={nameError}>
+        {({ id, describedBy }) => (
+          <InputText
+            ref={nameRef}
+            id={id}
+            aria-describedby={describedBy}
+            invalid={nameError !== null}
+            value={name}
+            onChange={handleNameChange}
+          />
+        )}
+      </Field>
+      <Field label="入力ポート数:">
+        {({ id }) => (
+          <InputNumber
+            id={id}
+            min={0}
+            max={MAX_PORT_COUNT}
+            value={inputCount}
+            onChange={handleInputCountChange}
+          />
+        )}
+      </Field>
+      <Field label="出力ポート数:">
+        {({ id }) => (
+          <InputNumber
+            id={id}
+            min={0}
+            max={MAX_PORT_COUNT}
+            value={outputCount}
+            onChange={handleOutputCountChange}
+          />
+        )}
+      </Field>
+    </Dialog>
   );
 }

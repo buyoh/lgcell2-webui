@@ -16,7 +16,8 @@ export default mergeConfig(
   defineConfig({
     test: {
       globals: false,
-      // CSS / SCSS は処理せず空モジュールとして扱う（Vitest の既定動作。明示しておく）
+      // CSS Modules 以外の CSS / SCSS は処理せず空モジュールとして扱う（Vitest の既定動作。明示しておく）。
+      // CSS Modules は fake project で個別にコンパイルする
       css: false,
       coverage: {
         provider: 'v8',
@@ -34,6 +35,9 @@ export default mergeConfig(
           test: {
             name: 'fake',
             environment: 'jsdom',
+            // CSS Modules だけは実際にコンパイルし、本物のクラスマップを使う。
+            // css: false の既定では存在しないキーにも文字列が返り、SCSS 側のクラス定義漏れを検出できないため
+            css: { include: [/\.module\.scss$/] },
             setupFiles: ['./src/tests/setupTests.ts'],
             include: ['src/**/*.spec.{ts,tsx}'],
             exclude: [...configDefaults.exclude, ...REAL_TEST_PATTERNS],

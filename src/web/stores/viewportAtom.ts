@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 import type { Pos } from '../types/circuit';
 import { activePanelAtom } from './panelAtom';
-import { DEFAULT_CELL_SIZE } from '../utils/gridGeometry';
+import { DEFAULT_CELL_SIZE, clampCellSize } from '../utils/gridGeometry';
 
 /** セルサイズ（px）（アクティブパネルへの委譲）。タブが無い場合は DEFAULT_CELL_SIZE */
 export const cellSizeAtom = atom(
@@ -13,7 +13,11 @@ export const cellSizeAtom = atom(
   (get, set, update: number) => {
     const panelAtom = get(activePanelAtom);
     if (!panelAtom) return;
-    set(panelAtom, (prev) => ({ ...prev, cellSize: update }));
+    // バグ修正: Toolbar の Size 入力を空にすると NaN がそのまま渡され、cellSize が NaN になっていた。
+    // 入力部品側（InputNumber）で防いだうえで、store 側でも有限値だけを受け付け、範囲内に収める。
+    const size = clampCellSize(update);
+    if (size === null) return;
+    set(panelAtom, (prev) => ({ ...prev, cellSize: size }));
   }
 );
 

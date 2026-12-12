@@ -1,6 +1,11 @@
 import React from 'react';
 import type { EditorMode } from '../types/circuit';
-import './styles/toolbar.scss';
+import { MAX_CELL_SIZE, MIN_CELL_SIZE } from '../utils/gridGeometry';
+import { Field } from './ui/Field';
+import { InputNumber } from './ui/InputNumber';
+import { Select } from './ui/Select';
+import { ToggleGroup } from './ui/ToggleGroup';
+import styles from './Toolbar.module.scss';
 
 export interface ToolbarProps {
   mode: EditorMode;
@@ -12,6 +17,22 @@ export interface ToolbarProps {
   onPlacementTargetChange: (name: string | null) => void;
   isSubCircuit: boolean;
 }
+
+/**
+ * モード → 配色クラス（--button-bg / --button-fg を設定するクラス）。
+ * バグ修正: 旧実装は `toolbar__btn--${value}` とクラス名を文字列で組み立てており、
+ * place-input-port / place-output-port の SCSS 定義漏れに気付けず、ボタンに背景色が当たっていなかった。
+ * 対応表を明示し、全モードのクラスが SCSS に定義されていることを Toolbar.spec.tsx で検証する。
+ */
+export const MODE_CLASS: Record<EditorMode, string | undefined> = {
+  view: styles.modeView,
+  positive: styles.modePositive,
+  negative: styles.modeNegative,
+  delete: styles.modeDelete,
+  'place-sub': styles.modePlaceSub,
+  'place-input-port': styles.modeInputPort,
+  'place-output-port': styles.modeOutputPort,
+};
 
 const MODES: { value: EditorMode; label: string }[] = [
   { value: 'view', label: 'View' },
@@ -37,69 +58,60 @@ export function Toolbar({
   onPlacementTargetChange,
   isSubCircuit,
 }: ToolbarProps): React.ReactNode {
-  const handleSizeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = parseInt(e.target.value, 10);
-    // 範囲外の値をクランプする
-    const clampedValue = Math.min(256, Math.max(16, value));
-    onCellSizeChange(clampedValue);
-  };
-
   const noSubCircuits = subCircuitNames.length === 0;
 
   return (
-    <div className="toolbar">
-      <span className="toolbar__label">Mode:</span>
-      <div className="toolbar__buttons">
-        {MODES.map(({ value, label }) => (
-          <button
-            key={value}
-            className={`toolbar__btn toolbar__btn--${value}${mode === value ? ' toolbar__btn--active' : ''}`}
-            onClick={() => onModeChange(value)}
-            disabled={value === 'place-sub' && noSubCircuits}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+    <div className={styles.toolbar}>
+      <ToggleGroup
+        label="Mode:"
+        value={mode}
+        options={MODES.map((m) => ({
+          ...m,
+          className: MODE_CLASS[m.value],
+          disabled: m.value === 'place-sub' && noSubCircuits,
+        }))}
+        onChange={onModeChange}
+      />
       {mode === 'place-sub' && (
-        <>
-          <span className="toolbar__label">Sub:</span>
-          <select
-            className="toolbar__select"
-            value={placementTarget ?? ''}
-            onChange={(e) => onPlacementTargetChange(e.target.value || null)}
-          >
-            {subCircuitNames.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </>
+        <Field inline tone="dark" label="Sub:">
+          {({ id }) => (
+            <Select
+              id={id}
+              tone="dark"
+              value={placementTarget ?? ''}
+              options={subCircuitNames.map((name) => ({
+                value: name,
+                label: name,
+              }))}
+              onChange={(name) => onPlacementTargetChange(name || null)}
+            />
+          )}
+        </Field>
       )}
       {isSubCircuit && (
-        <div className="toolbar__buttons">
-          {PORT_MODES.map(({ value, label }) => (
-            <button
-              key={value}
-              className={`toolbar__btn toolbar__btn--${value}${mode === value ? ' toolbar__btn--active' : ''}`}
-              onClick={() => onModeChange(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ToggleGroup
+          ariaLabel="Port"
+          value={mode}
+          options={PORT_MODES.map((m) => ({
+            ...m,
+            className: MODE_CLASS[m.value],
+          }))}
+          onChange={onModeChange}
+        />
       )}
-      <span className="toolbar__label toolbar__label--size">Size:</span>
-      <input
-        type="number"
-        className="toolbar__size-input"
-        min="16"
-        max="256"
-        step="1"
-        value={cellSize}
-        onChange={handleSizeChange}
-      />
+      <Field inline tone="dark" label="Size:" className={styles.size}>
+        {({ id }) => (
+          <InputNumber
+            id={id}
+            tone="dark"
+            min={MIN_CELL_SIZE}
+            max={MAX_CELL_SIZE}
+            value={cellSize}
+            onChange={onCellSizeChange}
+            className={styles.sizeInput}
+          />
+        )}
+      </Field>
     </div>
   );
 }

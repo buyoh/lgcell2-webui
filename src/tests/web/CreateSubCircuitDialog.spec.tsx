@@ -119,7 +119,10 @@ describe('CreateSubCircuitDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('Enter キーで onSubmit が呼ばれる', () => {
+  // Enter での送信は <form> のネイティブな暗黙送信に任せている。
+  // jsdom は Enter による暗黙送信を再現しないため、submit イベントでの送信と、
+  // 暗黙送信が成り立つ構造（追加ボタンが入力欄と同じ form の submit ボタンであること）を分けて確認する
+  it('フォーム送信で onSubmit が呼ばれる', () => {
     const onSubmit = vi.fn();
     render(
       <CreateSubCircuitDialog
@@ -132,7 +135,58 @@ describe('CreateSubCircuitDialog', () => {
 
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: 'test' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.submit(input.closest('form')!);
     expect(onSubmit).toHaveBeenCalledWith('test', 1, 1);
+  });
+
+  it('追加ボタンは識別子の入力欄と同じ form の submit ボタンである', () => {
+    render(
+      <CreateSubCircuitDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        validateName={noError}
+      />
+    );
+
+    const input = screen.getByLabelText('識別子:');
+    const submit = screen.getByRole('button', { name: '追加' });
+    expect(submit).toHaveAttribute('type', 'submit');
+    expect(input.closest('form')).not.toBeNull();
+    expect(submit.closest('form')).toBe(input.closest('form'));
+  });
+
+  it('ポート数のエラーは、ポート数を直すと解除されて送信できる', () => {
+    const onSubmit = vi.fn();
+    render(
+      <CreateSubCircuitDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        validateName={noError}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText('識別子:'), {
+      target: { value: 'test' },
+    });
+    fireEvent.change(screen.getByLabelText('入力ポート数:'), {
+      target: { value: '0' },
+    });
+    fireEvent.change(screen.getByLabelText('出力ポート数:'), {
+      target: { value: '0' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText('少なくとも1つのポートが必要です')).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText('入力ポート数:'), {
+      target: { value: '1' },
+    });
+    expect(screen.queryByText('少なくとも1つのポートが必要です')).toBeNull();
+    const submit = screen.getByRole('button', { name: '追加' });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(onSubmit).toHaveBeenCalledWith('test', 1, 0);
   });
 });

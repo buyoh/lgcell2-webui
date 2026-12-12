@@ -1,0 +1,33 @@
+// グローバル CSS を出力する唯一のファイル。viteroot.tsx からだけ import する
+@use 'colors' as *;
+@use 'tokens' as *;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: $font-family-base;
+  background-color: $surface-body;
+  color: $text-primary;
+  line-height: $line-height-base;
+}
+
+// フォーム部品は UA 既定のフォントではなく body を継承する
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}

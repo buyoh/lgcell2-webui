@@ -1,0 +1,103 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+// 背景色（地・hover・current）と選択中の線は li（.item）に付ける。
+// 選択中の線は inset box-shadow で描くため、子の .select に背景を付けると覆われて見えなくなる。
+
+.nav {
+  background-color: $surface-dark-sunken;
+  color: $text-on-dark;
+}
+
+.items {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: $space-1;
+  padding-right: $space-3;
+
+  // 選択中の項目は hover しても選択色のままにする
+  &:not(.current):hover {
+    background-color: $surface-dark-hover;
+  }
+}
+
+.current {
+  background-color: $surface-dark-selected;
+  font-weight: $font-weight-bold;
+}
+
+.select {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding: $space-1_5 0 $space-1_5 $space-3;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: $font-size-sm;
+  line-height: $line-height-control;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+
+  // スクロール領域の中にあり、外向きのリングは切り取られるため内向きにする
+  @include focus-ring($inset: true);
+}
+
+// 横並びのタブバー
+.tabs {
+  min-height: $tab-bar-height;
+  overflow-x: auto;
+
+  &::-webkit-scrollbar {
+    height: $tab-bar-scrollbar;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: $scrollbar-on-dark;
+  }
+
+  .items {
+    align-items: stretch;
+    min-height: $tab-bar-height;
+  }
+
+  .item {
+    background-color: $surface-tab;
+    border-right: $border-width solid $divider-on-dark;
+
+    &:not(.current):hover {
+      background-color: $surface-dark-hover;
+    }
+  }
+
+  .current {
+    background-color: $surface-dark-selected;
+    @include active-indicator(bottom);
+  }
+}
+
+// 縦並びの一覧
+.list {
+  .items {
+    flex-direction: column;
+  }
+
+  .select {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .current {
+    @include active-indicator(left);
+  }
+}

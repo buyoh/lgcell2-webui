@@ -58,6 +58,16 @@ describe('usePaneScopedAtoms', () => {
       store.set(result.current.cellSizeAtom, 72);
     });
     expect(store.get(panelAtom).cellSize).toBe(72);
+
+    // NaN は無視し、範囲外の値は範囲内に収める
+    act(() => {
+      store.set(result.current.cellSizeAtom, NaN);
+    });
+    expect(store.get(panelAtom).cellSize).toBe(72);
+    act(() => {
+      store.set(result.current.cellSizeAtom, 1000);
+    });
+    expect(store.get(panelAtom).cellSize).toBe(256);
   });
 
   it('circuitInputAtom / circuitAtom はアクティブパネルではなく自身の circuitRef の回路を読み書きする', () => {

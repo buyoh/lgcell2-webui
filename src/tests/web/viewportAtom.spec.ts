@@ -72,6 +72,21 @@ describe('viewportAtom', () => {
       expect(activePanel.cellSize).toBe(120);
     });
 
+    it('NaN を set しても cellSize は変わらない（Size 入力を空にしたときのバグの再現）', () => {
+      const store = createStore();
+      store.set(cellSizeAtom, 120);
+      store.set(cellSizeAtom, NaN);
+      expect(store.get(cellSizeAtom)).toBe(120);
+    });
+
+    it('範囲外の値は範囲内に収められる', () => {
+      const store = createStore();
+      store.set(cellSizeAtom, 1);
+      expect(store.get(cellSizeAtom)).toBe(16);
+      store.set(cellSizeAtom, 1000);
+      expect(store.get(cellSizeAtom)).toBe(256);
+    });
+
     it('範囲内の各種サイズを設定できる', () => {
       const store = createStore();
       for (const size of [16, 60, 128, 256]) {

@@ -1,0 +1,95 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+// 配色はカスタムプロパティ（--button-bg / --button-fg / --button-border）で受け取る。
+// .button 自身はカスタムプロパティを設定せず、variant クラス（または variant="custom" のときの利用側のクラス）が設定する。
+// 同じプロパティを設定するクラスが 1 要素に 1 つだけになるので、CSS Modules ファイル間の出力順・詳細度に依存しない。
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: $button-border-width solid var(--button-border, transparent);
+  border-radius: $radius-md;
+  background-color: var(--button-bg, #{$button-secondary-bg});
+  color: var(--button-fg, #{$text-primary});
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
+  line-height: $line-height-control;
+  cursor: pointer;
+  transition:
+    opacity $duration-base,
+    background-color $duration-base;
+
+  // hover の透明度は、トグル（下記 .toggle）と ghost（背景色で表す）を除外する
+  &:not(.toggle):not(.ghost):hover:not(:disabled) {
+    opacity: $opacity-hover;
+  }
+
+  &:disabled {
+    opacity: $opacity-disabled;
+    cursor: not-allowed;
+  }
+
+  @include focus-ring;
+}
+
+.sm {
+  padding: $space-1 $space-3;
+}
+
+.md {
+  padding: $space-1_5 $space-4;
+}
+
+.primary {
+  --button-bg: #{$accent};
+  --button-fg: #{$text-on-color};
+}
+
+.secondary {
+  --button-bg: #{$button-secondary-bg};
+  --button-fg: #{$text-primary};
+}
+
+.success {
+  --button-bg: #{$success};
+  --button-fg: #{$text-on-color};
+}
+
+.warning {
+  --button-bg: #{$warning};
+  --button-fg: #{$text-on-color};
+}
+
+.danger {
+  --button-bg: #{$danger};
+  --button-fg: #{$text-on-color};
+}
+
+.ghost {
+  --button-bg: transparent;
+  --button-fg: #{$text-on-dark};
+  font-weight: $font-weight-regular;
+
+  &:hover:not(:disabled) {
+    --button-bg: #{$surface-dark-hover};
+  }
+}
+
+// トグル（pressed が指定されたとき）
+// バグ修正: 旧 toolbar.scss では `.toolbar__btn:hover`（詳細度 0,2,0）が `.toolbar__btn--active`（0,1,0）に勝ち、
+// 選択中のボタンが hover で 0.85 に暗くなっていた。
+// hover の透明度変更を「未選択のトグル」と「トグル以外」に限定し、押下中のトグルには hover の規則が当たらないようにする。
+.toggle {
+  opacity: $opacity-inactive;
+
+  &:not(.pressed):hover:not(:disabled) {
+    opacity: $opacity-hover;
+  }
+}
+
+.pressed {
+  opacity: 1;
+  --button-border: #{$button-pressed-border};
+}

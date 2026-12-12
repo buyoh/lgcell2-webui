@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { TabBar } from '../../web/components/TabBar';
 import type { PanelState, CircuitRef } from '../../web/types/circuit';
@@ -32,7 +32,7 @@ describe('TabBar', () => {
     expect(screen.getByText('Circuit 3')).toBeDefined();
   });
 
-  it('アクティブタブに active クラスがつく', () => {
+  it('アクティブタブの選択ボタンに aria-current がつく', () => {
     const panels = makePanels(2);
     render(
       <TabBar
@@ -44,7 +44,7 @@ describe('TabBar', () => {
     );
 
     const tab2 = screen.getByText('Circuit 2').closest('button')!;
-    expect(tab2.className).toContain('tab-bar__tab--active');
+    expect(tab2).toHaveAttribute('aria-current', 'true');
   });
 
   it('タブクリックで onTabSelect が呼ばれる', () => {
@@ -75,7 +75,7 @@ describe('TabBar', () => {
       />
     );
 
-    const closeButtons = screen.getAllByText('×');
+    const closeButtons = screen.getAllByRole('button', { name: /を閉じる$/ });
     fireEvent.click(closeButtons[0]);
     expect(onTabClose).toHaveBeenCalledWith('panel-1');
   });
@@ -91,10 +91,12 @@ describe('TabBar', () => {
       />
     );
 
-    expect(screen.getAllByText('×')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /を閉じる$/ })).toHaveLength(
+      1
+    );
   });
 
-  it('Main タブに --main クラスがつく', () => {
+  it('Main タブにだけ ★ がつく', () => {
     const panels = makePanels(2);
     render(
       <TabBar
@@ -106,13 +108,13 @@ describe('TabBar', () => {
     );
 
     const mainTab = screen.getByText('Main').closest('button')!;
-    expect(mainTab.className).toContain('tab-bar__tab--main');
+    expect(within(mainTab).getByText('★')).toBeDefined();
 
     const subTab = screen.getByText('Circuit 2').closest('button')!;
-    expect(subTab.className).not.toContain('tab-bar__tab--main');
+    expect(within(subTab).queryByText('★')).toBeNull();
   });
 
-  it('activePanelId が null のとき、active クラスがつかない', () => {
+  it('activePanelId が null のとき、どのタブにも aria-current がつかない', () => {
     const panels = makePanels(2);
     render(
       <TabBar
@@ -123,9 +125,7 @@ describe('TabBar', () => {
       />
     );
 
-    const buttons = screen.getAllByRole('button');
-    buttons.forEach((btn) => {
-      expect(btn.className).not.toContain('tab-bar__tab--active');
-    });
+    expect(screen.getAllByRole('button').length).toBeGreaterThan(0);
+    expect(document.querySelector('[aria-current]')).toBeNull();
   });
 });

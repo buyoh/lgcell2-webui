@@ -1,0 +1,14 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.select {
+  cursor: pointer;
+}
+
+.light {
+  @include control-base(light);
+}
+
+.dark {
+  @include control-base(dark);
+}

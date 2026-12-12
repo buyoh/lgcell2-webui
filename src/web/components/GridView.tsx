@@ -10,8 +10,8 @@ import { useGridZoom } from '../hooks/useGridZoom';
 import { viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
 import { getVisibleGridRange } from '../utils/gridGeometry';
-import './styles/gridView.scss';
-import { COLOR } from '../styles/colors';
+import { cx } from '../../lib/class-names';
+import styles from './GridView.module.scss';
 import { GridCells } from './GridCells';
 import { GridWires } from './GridWires';
 import { GridModules } from './GridModules';
@@ -98,13 +98,14 @@ export function GridView({
 
   return (
     <div
-      className={`grid-view${isDragging ? ' grid-view--dragging' : ''}`}
+      className={cx(styles.view, isDragging && styles.dragging)}
       ref={containerRef}
       onMouseDown={containerHandlers.onMouseDown}
       onContextMenu={onContextMenu ?? ((e) => e.preventDefault())}
     >
       <svg
         ref={svgRef}
+        className={styles.svg}
         width="100%"
         height="100%"
         viewBox={`${offset.x} ${offset.y} ${viewWidth} ${viewHeight}`}
@@ -114,31 +115,6 @@ export function GridView({
         onMouseMove={svgHandlers.onMouseMove}
         onMouseUp={svgHandlers.onMouseUp}
       >
-        <defs>
-          <marker
-            id="arrow-positive"
-            markerWidth="16"
-            markerHeight="12"
-            refX="8"
-            refY="6"
-            orient="auto"
-            markerUnits="userSpaceOnUse"
-          >
-            <polygon points="0 0, 16 6, 0 12" fill={COLOR.positive} />
-          </marker>
-          <marker
-            id="arrow-negative"
-            markerWidth="16"
-            markerHeight="12"
-            refX="8"
-            refY="6"
-            orient="auto"
-            markerUnits="userSpaceOnUse"
-          >
-            <polygon points="0 0, 16 6, 0 12" fill={COLOR.negative} />
-          </marker>
-        </defs>
-
         {/* セル */}
         <GridCells
           allCoords={allCoords}
@@ -176,10 +152,7 @@ export function GridView({
             y={Math.min(selectionRect.startY, selectionRect.currentY)}
             width={Math.abs(selectionRect.currentX - selectionRect.startX)}
             height={Math.abs(selectionRect.currentY - selectionRect.startY)}
-            fill="rgba(66, 133, 244, 0.15)"
-            stroke="rgba(66, 133, 244, 0.6)"
-            strokeWidth={1}
-            strokeDasharray="4 2"
+            className={styles.selectionRect}
             pointerEvents="none"
           />
         )}

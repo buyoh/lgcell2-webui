@@ -37,13 +37,26 @@ src/
 │   └── web/            # クライアントサイドのテスト
 └── web/                # クライアントサイドアプリケーションのコード
     ├── components/     # Reactコンポーネント（関数コンポーネント）
+    │   ├── styles/     # 共有スタイル: colors / tokens / mixins / global（色の定義は colors.scss のみ）
+    │   └── ui/         # 基本部品（Button, InputText など）
     ├── containers/     # 状態を持つReactコンポーネント
     ├── hooks/          # カスタムフック
     ├── pages/          # ページコンポーネント
     ├── services/       # API通信などのサービス
     ├── stores/         # Jotai atoms
-    └── styles/         # スタイルシート
+    ├── types/          # 型定義
+    └── utils/          # 画面に依存しない計算（グリッド座標など）
 ```
+
+### スタイル
+
+- コンポーネントのスタイルは、同じディレクトリに同名の CSS Modules（`FooBar.module.scss`）で置く。CSS Modules 内のクラス名は camelCase
+- 色は `src/web/components/styles/colors.scss` の semantic 変数だけを参照し、サイズは `tokens.scss` を参照する。他のファイルに色値・サイズの数値リテラルを書かない
+  - 同じ値でも用途が違えば、`colors.scss` / `tokens.scss` に別の変数を作る
+  - グリッド（回路描画）の色は `$grid-*` を使い、UI の色変数と互いに参照しない
+- `button` / `input` / `select` / `textarea` は `src/web/components/ui/` の部品を使い、生の要素を直接書かない
+- props からクラスへの変換は `styles[prop]` と直接書かず、対応表（`Record<…, string | undefined>`）で書き、全値が定義済みであることをテストする
+- テストでは、要素をクラス名ではなく role / label / aria 属性（SVG は `data-*` 属性）で特定する
 
 ## テストについて
 

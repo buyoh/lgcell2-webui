@@ -1,4 +1,7 @@
 export const DEFAULT_CELL_SIZE = 60;
+/** セルサイズの下限・上限（px）。ズーム・Size 入力・cellSizeAtom で共有する */
+export const MIN_CELL_SIZE = 16;
+export const MAX_CELL_SIZE = 256;
 export const CELL_GAP = 0;
 export const PADDING = 0;
 
@@ -62,3 +65,25 @@ export function getVisibleGridRange(
     visibleRows: Math.ceil(viewportSize.height / pitch) + 3,
   };
 }
+
+/** セルサイズを範囲内に収める。有限値でなければ null を返す（呼び出し側は更新しない） */
+export function clampCellSize(size: number): number | null {
+  if (!Number.isFinite(size)) return null;
+  return Math.min(MAX_CELL_SIZE, Math.max(MIN_CELL_SIZE, size));
+}
+
+// ===== SVG 描画定数（座標計算に使う値。色・線幅・文字サイズは各コンポーネントの .module.scss） =====
+
+/** セル座標ラベルのベースライン位置（セル中心からの y オフセット, px） */
+export const CELL_LABEL_BASELINE_OFFSET = 4;
+/** サブ回路ポートの IN / OUT ラベル位置（セル中心からの y オフセット, px） */
+export const SUB_PORT_LABEL_OFFSET = -8;
+/** モジュール名ラベル位置（モジュール枠の上辺からの y オフセット, px） */
+export const MODULE_LABEL_OFFSET = -4;
+/** ワイヤの矢頭マーカーの寸法（userSpaceOnUse, px） */
+export const ARROW_MARKER = {
+  width: 16,
+  height: 12,
+  refX: 8,
+  refY: 6,
+} as const;

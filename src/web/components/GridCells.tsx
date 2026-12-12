@@ -1,7 +1,12 @@
 import React from 'react';
 import type { CellStateMap, Pos } from '../types/circuit';
-import { cellCenter, gridToSvg } from '../utils/gridGeometry';
-import { COLOR } from '../styles/colors';
+import { cx } from '../../lib/class-names';
+import {
+  CELL_LABEL_BASELINE_OFFSET,
+  cellCenter,
+  gridToSvg,
+} from '../utils/gridGeometry';
+import styles from './GridCells.module.scss';
 
 export interface GridCellsProps {
   allCoords: { x: number; y: number }[];
@@ -32,7 +37,7 @@ export function GridCells({
         const isActive = exists && state;
         const isSelected = selectedSet.has(key);
         const { x, y } = gridToSvg(gx, gy, cellSize);
-        const { cx, cy } = cellCenter(gx, gy, cellSize);
+        const { cx: centerX, cy: centerY } = cellCenter(gx, gy, cellSize);
 
         return (
           <g key={key}>
@@ -41,17 +46,18 @@ export function GridCells({
               y={y}
               width={cellSize}
               height={cellSize}
-              fill={isActive ? COLOR.cellActive : COLOR.cellInactive}
-              stroke={isSelected ? COLOR.cellSelected : COLOR.cellStroke}
-              strokeWidth={isSelected ? 3 : 1}
+              className={cx(
+                styles.cell,
+                isActive && styles.active,
+                isSelected && styles.selected
+              )}
             />
             {showLabels && (
               <text
-                x={cx}
-                y={cy + 4}
+                x={centerX}
+                y={centerY + CELL_LABEL_BASELINE_OFFSET}
                 textAnchor="middle"
-                fontSize="10"
-                fill={COLOR.coordLabel}
+                className={styles.label}
               >
                 {gx},{gy}
               </text>
@@ -62,8 +68,8 @@ export function GridCells({
               y={y}
               width={cellSize}
               height={cellSize}
-              fill="transparent"
-              style={{ cursor: 'pointer' }}
+              className={styles.hit}
+              data-cell={key}
               onClick={(e) => {
                 e.stopPropagation();
                 handleCellClick({ x: gx, y: gy }, true);

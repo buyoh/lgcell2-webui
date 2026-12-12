@@ -1,7 +1,8 @@
 import React from 'react';
 import type { PanelId, PanelState } from '../types/circuit';
 import { circuitRefDisplayName } from '../types/circuit';
-import './styles/tabBar.scss';
+import { MainBadge } from './MainBadge';
+import { NavList } from './ui/NavList';
 
 /** TabBar — タブの一覧表示、切り替え、削除を行うコンポーネント */
 export interface TabBarProps {
@@ -17,32 +18,30 @@ export function TabBar({
   onTabSelect,
   onTabClose,
 }: TabBarProps): React.ReactNode {
+  // バグ修正: 旧実装は button 要素の中に閉じるボタンとして onClick 付きの span を置いており、
+  // キーボードでタブを閉じられず、HTML としても不正（button 内の操作要素）だった。
+  // NavList で選択ボタンと閉じるボタンを兄弟に並べる。
   return (
-    <div className="tab-bar">
-      {panels.map((panel) => (
-        <button
-          key={panel.id}
-          className={
-            'tab-bar__tab' +
-            (panel.id === activePanelId ? ' tab-bar__tab--active' : '') +
-            (panel.circuitRef.main ? ' tab-bar__tab--main' : '')
-          }
-          onClick={() => onTabSelect(panel.id)}
-        >
-          <span className="tab-bar__tab-title">
-            {circuitRefDisplayName(panel.circuitRef)}
-          </span>
-          <span
-            className="tab-bar__tab-close"
-            onClick={(e) => {
-              e.stopPropagation();
-              onTabClose(panel.id);
-            }}
-          >
-            ×
-          </span>
-        </button>
-      ))}
-    </div>
+    <NavList
+      variant="tabs"
+      ariaLabel="開いている回路"
+      removeLabel="閉じる"
+      items={panels.map((panel) => {
+        const name = circuitRefDisplayName(panel.circuitRef);
+        return {
+          key: panel.id,
+          name,
+          content: (
+            <>
+              {panel.circuitRef.main && <MainBadge />}
+              <span>{name}</span>
+            </>
+          ),
+          current: panel.id === activePanelId,
+          onSelect: () => onTabSelect(panel.id),
+          onRemove: () => onTabClose(panel.id),
+        };
+      })}
+    />
   );
 }

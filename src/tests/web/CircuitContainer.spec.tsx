@@ -122,14 +122,13 @@ describe('CircuitContainer', () => {
     const nameInput = screen.getByRole('textbox');
     fireEvent.change(nameInput, { target: { value: 'MySub' } });
 
-    // 入力・出力ポート数
-    const numberInputs = screen.getAllByRole('spinbutton');
-    // 0: 入力ポート数, 1: 出力ポート数（Toolbar の Size 入力より前に CircuitContainer 下に描画される想定だが
-    // 実際にはダイアログが最後にレンダリングされるため、ダイアログ内の入力はダイアログ open 後に追加される）
-    // ダイアログ内は number input が 2 つ（Toolbar の Size も number input なので、ここでは末尾 2 つ）
-    const dialogInputs = numberInputs.slice(-2);
-    fireEvent.change(dialogInputs[0], { target: { value: '3' } });
-    fireEvent.change(dialogInputs[1], { target: { value: '2' } });
+    // 入力・出力ポート数（ラベルで特定する）
+    fireEvent.change(screen.getByLabelText('入力ポート数:'), {
+      target: { value: '3' },
+    });
+    fireEvent.change(screen.getByLabelText('出力ポート数:'), {
+      target: { value: '2' },
+    });
 
     // 送信
     act(() => {

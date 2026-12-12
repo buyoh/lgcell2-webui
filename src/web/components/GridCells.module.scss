@@ -1,0 +1,29 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+// .active / .selected は .cell と同じ詳細度なので、後に宣言して上書きする
+.cell {
+  fill: $grid-cell-inactive;
+  stroke: $grid-cell-stroke;
+  stroke-width: $svg-stroke-thin;
+}
+
+.active {
+  fill: $grid-cell-active;
+}
+
+.selected {
+  stroke: $grid-selection;
+  stroke-width: $svg-stroke-emphasis;
+}
+
+.label {
+  fill: $grid-cell-label;
+  font-size: $svg-label-font-size;
+}
+
+// 座標ラベルなどの子要素のクリックを拾うための透明な当たり判定レイヤー
+.hit {
+  fill: transparent;
+  cursor: pointer;
+}

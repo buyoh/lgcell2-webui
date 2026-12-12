@@ -1,0 +1,29 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.port {
+  stroke-width: $svg-stroke-base;
+}
+
+.label {
+  font-size: $svg-label-font-size;
+  font-weight: $font-weight-bold;
+}
+
+rect.input {
+  fill: $grid-sub-port-input-fill;
+  stroke: $grid-sub-port-input;
+}
+
+rect.output {
+  fill: $grid-sub-port-output-fill;
+  stroke: $grid-sub-port-output;
+}
+
+text.input {
+  fill: $grid-sub-port-input;
+}
+
+text.output {
+  fill: $grid-sub-port-output;
+}

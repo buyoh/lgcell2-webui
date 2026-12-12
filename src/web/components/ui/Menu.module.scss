@@ -1,0 +1,47 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.menu {
+  position: fixed;
+  z-index: $z-popover;
+  min-width: $menu-min-width;
+  padding: $space-1 0;
+  background-color: $surface-popover;
+  color: $text-on-dark;
+  border: $border-width solid $border-on-dark;
+  border-radius: $radius-md;
+  box-shadow: $shadow-popover;
+}
+
+.item {
+  display: block;
+  width: 100%;
+  padding: $space-1_5 $space-3;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: $font-size-sm;
+  line-height: $line-height-control;
+  text-align: left;
+  // 画面端で開いたときに折り返して、位置補正のための寸法がずれないようにする
+  white-space: nowrap;
+  cursor: pointer;
+
+  // メニュー項目のフォーカス表示は、リングではなく hover と同じ背景色で表す
+  &:hover:not(:disabled),
+  &:focus-visible {
+    outline: none;
+    background-color: $surface-dark-hover;
+  }
+
+  &:disabled {
+    color: $text-on-dark-disabled;
+    cursor: default;
+  }
+}
+
+.separator {
+  margin: $space-1 0;
+  border: none;
+  border-top: $border-width solid $border-on-dark;
+}

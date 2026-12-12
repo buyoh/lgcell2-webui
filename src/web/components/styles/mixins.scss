@@ -1,0 +1,60 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+/// キーボード操作時だけフォーカスリングを表示する。outline: none を単独で使わない
+/// box-shadow を使うため、同じ要素に active-indicator を併用しない
+/// $inset: true のときは内側に描く。スクロール領域（タブバー・サイドバー）の中で、外側のリングが切り取られたり隣の要素に覆われたりする場合に使う
+@mixin focus-ring($inset: false) {
+  &:focus-visible {
+    outline: none;
+    @if $inset {
+      box-shadow: inset 0 0 0 $focus-ring-width $accent;
+    } @else {
+      box-shadow: 0 0 0 $focus-ring-width $focus-ring, 0 0 0 $border-width $accent;
+    }
+  }
+}
+
+/// 入力欄・セレクトの共通基底。$tone: dark | light
+@mixin control-base($tone: light) {
+  font: inherit;
+  font-size: $font-size-sm;
+  // font: inherit は body の line-height（1.6）も継承し、入力欄が高くなるため、ここで戻す
+  line-height: $line-height-control;
+  border: $border-width solid;
+  border-radius: $radius-md;
+  @if $tone == dark {
+    padding: $space-0_5 $space-1;
+    background-color: $control-bg-dark;
+    border-color: $control-border-dark;
+    color: $text-on-dark;
+  } @else {
+    padding: $space-1_5 $space-2;
+    background-color: $control-bg-light;
+    border-color: $control-border-light;
+    color: $text-primary;
+  }
+  @include focus-ring;
+
+  &:focus-visible {
+    border-color: $accent;
+  }
+
+  // 確定できない値（範囲外・空など）を入力中であることを示す。
+  // 入力中はフォーカスがあるので、:focus-visible の枠色より後に宣言して優先させる
+  &[aria-invalid='true'] {
+    border-color: $control-border-invalid;
+  }
+}
+
+/// アクティブ表示の線（タブ下線・サイドバー左線）。
+/// 線の太さ分の padding を手計算で補正しなくて済むよう、inset box-shadow で描く。
+/// focus-ring（box-shadow）と打ち消し合うので、フォーカスを受ける要素ではなく、その親（li など）に付ける。
+/// inset box-shadow は背景と同じ層に描かれ、子要素の背景に覆われる。付けた要素の子には背景色を付けない
+@mixin active-indicator($side: bottom) {
+  @if $side == bottom {
+    box-shadow: inset 0 (-$border-width-active) 0 $accent;
+  } @else {
+    box-shadow: inset $border-width-active 0 0 $accent;
+  }
+}

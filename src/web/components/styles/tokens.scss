@@ -1,0 +1,76 @@
+// サイズ系トークン（タイポグラフィ・余白・角丸・線・影・透明度・時間・重なり順・レイアウト寸法）。
+// コンポーネントの SCSS に数値リテラルを書かず、ここの変数を参照する。
+@use 'colors' as *;
+
+// ===== タイポグラフィ =====
+$font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+  Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+$font-size-2xs: 0.5rem;     // ドットインジケータ
+$font-size-xs:  0.75rem;    // セクション見出し・アイコンボタン（xs）の ×
+$font-size-sm:  0.8125rem;  // 項目・ボタン・入力欄（13px）
+$font-size-md:  0.875rem;   // ラベル・本文・メッセージ（14px）
+$font-size-lg:  1rem;       // 見出し・アイコンボタン（sm）の ×
+$font-weight-regular: 400;
+$font-weight-bold:    600;
+$line-height-base:    1.6;
+$line-height-tight:   1;
+$line-height-control: 1.2;   // ボタン・入力欄（font: inherit で body の 1.6 を継承しないように指定する）
+$letter-spacing-caps: 0.05em;   // 大文字見出し（サイドバーの "CIRCUITS"）
+
+// ===== 余白（4px グリッド。2px / 6px は細部用） =====
+$space-0_5: 2px;
+$space-1:   4px;
+$space-1_5: 6px;
+$space-2:   8px;
+$space-3:   12px;
+$space-4:   16px;
+$space-6:   24px;
+
+// ===== 角丸 =====
+$radius-sm: 3px;   // アイコンボタン
+$radius-md: 4px;   // ボタン・入力欄・メニュー・トースト
+$radius-lg: 8px;   // ダイアログ
+
+// ===== 線 =====
+$border-width:        1px;   // 通常の枠線・区切り線
+$border-width-active: 2px;   // アクティブ表示（タブ下線・サイドバー左線）。D8
+$button-border-width: 2px;   // ボタンの枠（押下中のトグルの枠を表示するため、全ボタンで透明の枠を確保する）
+
+// ===== 影 =====
+$shadow-popover: 0 2px 8px $shadow-color;
+$shadow-modal:   0 4px 16px $shadow-color;
+$focus-ring-width: 2px;
+
+// ===== 透明度 =====
+$opacity-hover:    0.85;
+$opacity-disabled: 0.4;
+$opacity-inactive: 0.6;   // 未選択のトグルボタン
+
+// ===== 時間 =====
+$duration-base: 0.15s;
+$duration-slow: 0.2s;
+
+// ===== 重なり順（DOM 順に依存しない） =====
+$z-popover: 100;   // コンテキストメニュー
+$z-modal:   200;   // ダイアログ
+$z-toast:   300;   // エラー通知
+
+// ===== レイアウト寸法 =====
+$sidebar-width:        180px;
+$tab-bar-height:       32px;
+$tab-bar-scrollbar:    4px;
+$menu-min-width:       200px;
+$dialog-width:         320px;
+$icon-button-size-xs:  16px;      // タブ・サイドバーの ×
+$icon-button-size-sm:  24px;      // トーストの ×
+$size-input-width:     60px;      // Toolbar の Size 入力
+$tick-min-width:       80px;      // 実行パネルの Tick 表示
+$toast-offset:         $space-4;  // トーストの画面端からの距離
+$toast-enter-shift:    $space-2;  // トースト表示時のフェードの移動量
+
+// ===== SVG 描画（05 で使用） =====
+$svg-stroke-thin:     1;
+$svg-stroke-base:     2;
+$svg-stroke-emphasis: 3;
+$svg-label-font-size: 10px;
+$svg-selection-dash:  4 2;

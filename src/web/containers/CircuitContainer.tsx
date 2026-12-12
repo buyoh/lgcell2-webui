@@ -41,7 +41,7 @@ import {
 } from '../services/circuitOperations';
 import type { CircuitRef, Pos, SubCircuitRef } from '../types/circuit';
 import { circuitRefEquals } from '../types/circuit';
-import './styles/circuitContainer.scss';
+import styles from './CircuitContainer.module.scss';
 
 /** CircuitContainer — 回路エディタのメインコンテナ */
 export function CircuitContainer(): React.ReactNode {
@@ -303,7 +303,7 @@ export function CircuitContainer(): React.ReactNode {
   );
 
   return (
-    <div className="circuit-container">
+    <div className={styles.container}>
       <Toolbar
         mode={mode}
         onModeChange={handleModeChange}
@@ -314,7 +314,7 @@ export function CircuitContainer(): React.ReactNode {
         onPlacementTargetChange={setPlacementTarget}
         isSubCircuit={isSubCircuit}
       />
-      <div className="circuit-container__body">
+      <div className={styles.body}>
         <CircuitListSidebar
           circuitRefs={circuitRefs}
           activeCircuitRef={activeCircuitRef}
@@ -323,14 +323,14 @@ export function CircuitContainer(): React.ReactNode {
           onAddSubCircuit={() => setIsDialogOpen(true)}
           onDeleteSubCircuit={handleDeleteSubCircuit}
         />
-        <div className="circuit-container__editor">
+        <div className={styles.editor}>
           <TabBar
             panels={panels}
             activePanelId={activePanelId}
             onTabSelect={handleTabSelect}
             onTabClose={handleTabClose}
           />
-          <div className="circuit-container__grid-area">
+          <div className={styles.gridArea}>
             {activePanelId !== null && (
               <PaneContainer
                 activePanelId={activePanelId}

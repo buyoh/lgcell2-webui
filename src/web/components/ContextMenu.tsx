@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import './styles/contextMenu.scss';
+import React from 'react';
+import { Menu, MenuItem, MenuSeparator } from './ui/Menu';
 
 export interface ContextMenuProps {
   /** メニュー表示位置（ビューポート座標） */
@@ -29,78 +29,21 @@ export function ContextMenu({
   onDeleteWithRelated,
   onClose,
 }: ContextMenuProps): React.ReactNode {
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // メニュー外クリックで閉じる
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [onClose]);
-
-  // Escape で閉じる
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-  }, [onClose]);
-
-  // 画面端に収まるように位置調整
-  const adjustedStyle: React.CSSProperties = {
-    position: 'fixed',
-    left: x,
-    top: y,
-  };
-
   return (
-    <div className="context-menu" ref={menuRef} style={adjustedStyle}>
-      <button
-        className="context-menu__item"
-        disabled={!hasSelection}
-        onClick={() => {
-          onCopy();
-          onClose();
-        }}
-      >
+    <Menu x={x} y={y} ariaLabel="セル操作" onClose={onClose}>
+      <MenuItem disabled={!hasSelection} onSelect={onCopy}>
         Copy
-      </button>
-      <button
-        className="context-menu__item"
-        disabled={!hasClipboard}
-        onClick={() => {
-          onPaste();
-          onClose();
-        }}
-      >
+      </MenuItem>
+      <MenuItem disabled={!hasClipboard} onSelect={onPaste}>
         Paste
-      </button>
-      <hr className="context-menu__separator" />
-      <button
-        className="context-menu__item"
-        disabled={!hasSelection}
-        onClick={() => {
-          onDelete();
-          onClose();
-        }}
-      >
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem disabled={!hasSelection} onSelect={onDelete}>
         Delete
-      </button>
-      <button
-        className="context-menu__item"
-        disabled={!hasSelection}
-        onClick={() => {
-          onDeleteWithRelated();
-          onClose();
-        }}
-      >
+      </MenuItem>
+      <MenuItem disabled={!hasSelection} onSelect={onDeleteWithRelated}>
         Delete with Related Wires
-      </button>
-    </div>
+      </MenuItem>
+    </Menu>
   );
 }

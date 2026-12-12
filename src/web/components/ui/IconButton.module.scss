@@ -1,0 +1,61 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.iconButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: $radius-sm;
+  background: transparent;
+  line-height: $line-height-tight;
+  cursor: pointer;
+  transition:
+    opacity $duration-base,
+    background-color $duration-base;
+
+  @include focus-ring;
+}
+
+.xs {
+  width: $icon-button-size-xs;
+  height: $icon-button-size-xs;
+  font-size: $font-size-xs;
+}
+
+.sm {
+  width: $icon-button-size-sm;
+  height: $icon-button-size-sm;
+  font-size: $font-size-lg;
+}
+
+.onDark {
+  color: $text-on-dark;
+
+  &:hover {
+    background-color: $danger;
+    color: $text-on-color;
+  }
+}
+
+.onColor {
+  color: $text-on-color;
+
+  &:hover {
+    opacity: $opacity-hover;
+  }
+}
+
+// 非表示中もフォーカス可能にするため、display / visibility ではなく opacity で隠す
+.reveal {
+  opacity: 0;
+}
+
+*:hover > .reveal,
+*:focus-within > .reveal,
+.reveal:focus-visible {
+  opacity: 1;
+}

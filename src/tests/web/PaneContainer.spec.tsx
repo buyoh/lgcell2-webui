@@ -10,7 +10,6 @@ import {
 } from '../../web/stores/panelAtom';
 import { projectAtom } from '../../web/stores/projectAtom';
 import type { PanelState, Pos } from '../../web/types/circuit';
-import { DEFAULT_CELL_SIZE } from '../../web/utils/gridGeometry';
 
 class StubResizeObserver {
   observe(): void {}
@@ -95,8 +94,8 @@ describe('PaneContainer', () => {
     store.set(activePanelIdAtom, 'sub');
 
     const { container } = renderPane(store, 'sub');
-    // GridSubPorts の入力ポートマーカー（緑枠）
-    expect(container.querySelectorAll('rect[stroke="#22c55e"]')).toHaveLength(
+    // GridSubPorts の入力ポートマーカー
+    expect(container.querySelectorAll('[data-sub-port="input"]')).toHaveLength(
       1
     );
   });
@@ -121,9 +120,7 @@ describe('PaneContainer', () => {
 
     /** グリッド座標 (gx, gy) のセルの当たり判定 rect をクリックする */
     function clickCell(container: HTMLElement, gx: number, gy: number): void {
-      const hit = container.querySelector(
-        `rect[fill="transparent"][x="${gx * DEFAULT_CELL_SIZE}"][y="${gy * DEFAULT_CELL_SIZE}"]`
-      );
+      const hit = container.querySelector(`[data-cell="${gx},${gy}"]`);
       expect(hit).not.toBeNull();
       fireEvent.click(hit!);
     }

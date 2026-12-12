@@ -1,0 +1,27 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.header {
+  background-color: $surface-header;
+  color: $text-on-header;
+  padding: $space-2;
+}
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
