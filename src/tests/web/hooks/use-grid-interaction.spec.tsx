@@ -2,12 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
 import type { EditorMode, Circuit } from '../../../web/types/circuit';
 import { useGridInteraction } from '../../../web/hooks/useGridInteraction';
 import type { UseGridInteractionParams } from '../../../web/hooks/useGridInteraction';
 
-const baseCircuit: WasmCircuitInput = {
+const baseCircuit: CircuitJson = {
   wires: [
     { src: [0, 0], dst: [1, 0], kind: 'positive' },
     { src: [1, 0], dst: [2, 0], kind: 'negative' },
@@ -138,7 +138,7 @@ describe('useGridInteraction', () => {
 
       expect(result.current.selectedCells).toEqual([]);
       expect(setCircuitInput).toHaveBeenCalledTimes(1);
-      const called = setCircuitInput.mock.calls[0][0] as WasmCircuitInput;
+      const called = setCircuitInput.mock.calls[0][0] as CircuitJson;
       expect(called.wires).toContainEqual({
         src: [5, 5],
         dst: [6, 5],
@@ -157,7 +157,7 @@ describe('useGridInteraction', () => {
         result.current.handleCellClick({ x: 3, y: 0 }, true);
       });
 
-      const called = setCircuitInput.mock.calls[0][0] as WasmCircuitInput;
+      const called = setCircuitInput.mock.calls[0][0] as CircuitJson;
       expect(called.wires).toContainEqual({
         src: [0, 0],
         dst: [3, 0],
@@ -193,7 +193,7 @@ describe('useGridInteraction', () => {
 
       expect(result.current.selectedCells).toEqual([]);
       expect(setCircuitInput).toHaveBeenCalledTimes(1);
-      const called = setCircuitInput.mock.calls[0][0] as WasmCircuitInput;
+      const called = setCircuitInput.mock.calls[0][0] as CircuitJson;
       expect(called.wires).not.toContainEqual(
         expect.objectContaining({ src: [0, 0], dst: [1, 0] })
       );

@@ -1,5 +1,5 @@
 import { assert, describe, it, expect } from 'vitest';
-import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
 import {
   addWire,
   removeWire,
@@ -16,10 +16,10 @@ import {
 
 // --- テストデータ ---
 
-const emptyCircuit: WasmCircuitInput = { wires: [] };
+const emptyCircuit: CircuitJson = { wires: [] };
 
 /** セルA(0,0)->B(1,0), B(1,0)->C(2,0), A(0,0)->D(0,1) の回路 */
-const threeWireCircuit: WasmCircuitInput = {
+const threeWireCircuit: CircuitJson = {
   wires: [
     { src: [0, 0], dst: [1, 0], kind: 'positive' },
     { src: [1, 0], dst: [2, 0], kind: 'negative' },
@@ -47,7 +47,7 @@ describe('addWire', () => {
   });
 
   it('同一 src/dst/kind が存在する場合は null を返す', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
     };
     const result = addWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 }, 'positive');
@@ -55,7 +55,7 @@ describe('addWire', () => {
   });
 
   it('同一 src/dst でも kind が異なれば追加できる', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
     };
     const result = addWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 }, 'negative');
@@ -66,7 +66,7 @@ describe('addWire', () => {
 
 describe('removeWire', () => {
   it('既存のワイヤを削除する', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
     };
     const result = removeWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 });
@@ -80,7 +80,7 @@ describe('removeWire', () => {
   });
 
   it('kind にかかわらず src/dst が一致するワイヤをすべて削除する', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [
         { src: [0, 0], dst: [1, 0], kind: 'positive' },
         { src: [0, 0], dst: [1, 0], kind: 'negative' },
@@ -157,7 +157,7 @@ describe('copySelection', () => {
       { x: 3, y: 5 },
       { x: 4, y: 5 },
     ];
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [{ src: [3, 5], dst: [4, 5], kind: 'positive' }],
     };
     const result = copySelection(circuit, selected);
@@ -333,22 +333,22 @@ describe('computeModulePorts', () => {
   it('入出力ポートの座標が正しく算出される', () => {
     const subCircuit = {
       wires: [],
-      sub_input: [
+      in: [
         [0, 0],
         [0, 1],
       ] as [number, number][],
-      sub_output: [
+      out: [
         [1, 0],
         [1, 1],
         [1, 2],
       ] as [number, number][],
     };
     const result = computeModulePorts(subCircuit, { x: 3, y: 5 });
-    expect(result.input).toEqual([
+    expect(result.in).toEqual([
       [3, 5],
       [3, 6],
     ]);
-    expect(result.output).toEqual([
+    expect(result.out).toEqual([
       [4, 5],
       [4, 6],
       [4, 7],
@@ -368,23 +368,23 @@ describe('computeModulePorts', () => {
   it('入力のみのサブ回路', () => {
     const subCircuit = {
       wires: [],
-      sub_input: [[0, 0]] as [number, number][],
-      sub_output: [] as [number, number][],
+      in: [[0, 0]] as [number, number][],
+      out: [] as [number, number][],
     };
     const result = computeModulePorts(subCircuit, { x: 0, y: 0 });
-    expect(result.input).toEqual([[0, 0]]);
-    expect(result.output).toEqual([]);
+    expect(result.in).toEqual([[0, 0]]);
+    expect(result.out).toEqual([]);
   });
 
   it('出力のみのサブ回路', () => {
     const subCircuit = {
       wires: [],
-      sub_input: [] as [number, number][],
-      sub_output: [[1, 0]] as [number, number][],
+      in: [] as [number, number][],
+      out: [[1, 0]] as [number, number][],
     };
     const result = computeModulePorts(subCircuit, { x: 2, y: 3 });
-    expect(result.input).toEqual([]);
-    expect(result.output).toEqual([[3, 3]]);
+    expect(result.in).toEqual([]);
+    expect(result.out).toEqual([[3, 3]]);
   });
 });
 
@@ -393,14 +393,14 @@ describe('computeModulePorts', () => {
 describe('validateModulePlacement', () => {
   const subWithPorts = {
     wires: [],
-    sub_input: [[0, 0]] as [number, number][],
-    sub_output: [[1, 0]] as [number, number][],
+    in: [[0, 0]] as [number, number][],
+    out: [[1, 0]] as [number, number][],
   };
 
   const subNoPorts = {
     wires: [],
-    sub_input: [] as [number, number][],
-    sub_output: [] as [number, number][],
+    in: [] as [number, number][],
+    out: [] as [number, number][],
   };
 
   it('ポートなしサブ回路はエラー', () => {
@@ -412,14 +412,13 @@ describe('validateModulePlacement', () => {
   });
 
   it('既存モジュールとの重複を検出', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [],
       modules: [
         {
-          type: 'sub',
-          sub_circuit: 'other',
-          input: [[0, 0]],
-          output: [[1, 0]],
+          def: 'other',
+          in: [[0, 0]],
+          out: [[1, 0]],
         },
       ],
     };
@@ -431,7 +430,7 @@ describe('validateModulePlacement', () => {
   });
 
   it('出力ポートへの入力ワイヤを検出', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [{ src: [5, 5], dst: [1, 0], kind: 'positive' }],
     };
     const result = validateModulePlacement(circuit, subWithPorts, {
@@ -450,7 +449,7 @@ describe('validateModulePlacement', () => {
   });
 
   it('ワイヤ端点が占有領域にある場合はエラー', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [{ src: [0, 0], dst: [3, 3], kind: 'positive' }],
     };
     // subWithPorts: input=1, output=1 → occupiedCells includes (0,0),(1,0)
@@ -462,14 +461,13 @@ describe('validateModulePlacement', () => {
   });
 
   it('重複しない位置への配置は有効', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [],
       modules: [
         {
-          type: 'sub',
-          sub_circuit: 'other',
-          input: [[0, 0]],
-          output: [[1, 0]],
+          def: 'other',
+          in: [[0, 0]],
+          out: [[1, 0]],
         },
       ],
     };
@@ -487,8 +485,8 @@ describe('addModule', () => {
   it('正常な配置でモジュールが追加される', () => {
     const subCircuit = {
       wires: [],
-      sub_input: [[0, 0]] as [number, number][],
-      sub_output: [[1, 0]] as [number, number][],
+      in: [[0, 0]] as [number, number][],
+      out: [[1, 0]] as [number, number][],
     };
     const result = addModule(emptyCircuit, 'inverter', subCircuit, {
       x: 3,
@@ -496,29 +494,27 @@ describe('addModule', () => {
     });
     expect(result.modules).toHaveLength(1);
     expect(result.modules![0]).toEqual({
-      type: 'sub',
-      sub_circuit: 'inverter',
-      input: [[3, 2]],
-      output: [[4, 2]],
+      def: 'inverter',
+      in: [[3, 2]],
+      out: [[4, 2]],
     });
   });
 
   it('既存モジュールがある回路に追加できる', () => {
-    const circuit: WasmCircuitInput = {
+    const circuit: CircuitJson = {
       wires: [],
       modules: [
         {
-          type: 'sub',
-          sub_circuit: 'other',
-          input: [[0, 0]],
-          output: [[1, 0]],
+          def: 'other',
+          in: [[0, 0]],
+          out: [[1, 0]],
         },
       ],
     };
     const subCircuit = {
       wires: [],
-      sub_input: [[0, 0]] as [number, number][],
-      sub_output: [[1, 0]] as [number, number][],
+      in: [[0, 0]] as [number, number][],
+      out: [[1, 0]] as [number, number][],
     };
     const result = addModule(circuit, 'inverter', subCircuit, { x: 5, y: 5 });
     expect(result.modules).toHaveLength(2);
@@ -527,8 +523,8 @@ describe('addModule', () => {
   it('元の回路のワイヤが保持される', () => {
     const subCircuit = {
       wires: [],
-      sub_input: [[0, 0]] as [number, number][],
-      sub_output: [[1, 0]] as [number, number][],
+      in: [[0, 0]] as [number, number][],
+      out: [[1, 0]] as [number, number][],
     };
     const result = addModule(threeWireCircuit, 'inverter', subCircuit, {
       x: 10,

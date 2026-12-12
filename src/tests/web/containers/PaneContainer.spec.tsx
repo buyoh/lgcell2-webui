@@ -82,9 +82,7 @@ describe('PaneContainer', () => {
     const store = createStore();
     store.set(projectAtom, {
       wires: [],
-      sub_circuits: new Map([
-        ['Sub1', { wires: [], sub_input: [[0, 0]], sub_output: [[2, 0]] }],
-      ]),
+      defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
     });
     const subPanel: PanelState = {
       ...createDefaultPanel(() => 'sub'),
@@ -105,9 +103,7 @@ describe('PaneContainer', () => {
       const store = createStore();
       store.set(projectAtom, {
         wires: [],
-        sub_circuits: new Map([
-          ['Sub1', { wires: [], sub_input: [[0, 0]], sub_output: [[2, 0]] }],
-        ]),
+        defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
       });
       const subPanel: PanelState = {
         ...createDefaultPanel(() => 'sub'),

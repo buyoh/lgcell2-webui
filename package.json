@@ -10,7 +10,7 @@
     "test:real": "vitest run --project real --passWithNoTests",
     "test:all": "vitest run",
     "test:watch": "vitest --project fake",
-    "lint": "prettier --check 'src/**/*.ts' 'src/**/*.tsx' && eslint 'src/**/*.ts' 'src/**/*.tsx'",
+    "lint": "prettier --check 'src/**/*.ts' 'src/**/*.tsx' && eslint 'src/**/*.ts' 'src/**/*.tsx' && tsc --noEmit && tsc --noEmit -p tsconfig.real.json",
     "lint-fix": "prettier --write 'src/**/*.ts' 'src/**/*.tsx'"
   },
   "engines": {
@@ -26,6 +26,7 @@
     "@eslint/js": "^9.28.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.1",
+    "@types/node": "^24.19.5",
     "@types/react": "^18.3.27",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",

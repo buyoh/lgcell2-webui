@@ -1,0 +1,2 @@
+# lgcell2-core の生成物（wasm-pack の出力）。手を加えず、core のビルド結果をそのまま置く
+src/web/libs/

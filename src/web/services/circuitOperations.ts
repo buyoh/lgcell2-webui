@@ -1,7 +1,8 @@
 import type {
-  WasmCircuitInput,
-  WasmWireInput,
-  WasmSubCircuitInput,
+  CircuitJson,
+  DefJson,
+  ModuleJson,
+  WireJson,
 } from '../libs/lgcell2-core/lgcell2_core';
 import type { ClipboardData, Pos, WireKind } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
@@ -10,16 +11,16 @@ export type { ClipboardData };
 
 /** ペースト操作の結果 */
 export type PasteResult =
-  | { success: true; circuitInput: WasmCircuitInput }
+  | { success: true; circuitInput: CircuitJson }
   | { success: false; conflictingCells: Pos[] };
 
 /** Wire を追加する。同一 src/dst/kind が既に存在する場合は null を返す。 */
 export function addWire(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   src: Pos,
   dst: Pos,
   kind: 'positive' | 'negative'
-): WasmCircuitInput | null {
+): CircuitJson | null {
   const exists = circuitInput.wires.some(
     (w) =>
       w.src[0] === src.x &&
@@ -41,10 +42,10 @@ export function addWire(
 
 /** Wire を削除する。対象の Wire が存在しない場合は null を返す。 */
 export function removeWire(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   src: Pos,
   dst: Pos
-): WasmCircuitInput | null {
+): CircuitJson | null {
   const filtered = circuitInput.wires.filter(
     (w) =>
       !(
@@ -61,9 +62,9 @@ export function removeWire(
 
 /** 選択セルの集合に基づき、両端点が選択セルであるワイヤを返す。 */
 export function collectSelectedWires(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   selectedCells: Pos[]
-): WasmWireInput[] {
+): WireJson[] {
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   return circuitInput.wires.filter(
     (w) =>
@@ -74,9 +75,9 @@ export function collectSelectedWires(
 
 /** 選択セルに関連する（どちらかの端点が選択セル）ワイヤを返す。 */
 export function collectRelatedWires(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   selectedCells: Pos[]
-): WasmWireInput[] {
+): WireJson[] {
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   return circuitInput.wires.filter(
     (w) =>
@@ -87,7 +88,7 @@ export function collectRelatedWires(
 
 /** 選択セルとワイヤからクリップボードデータを生成する。 */
 export function copySelection(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   selectedCells: Pos[]
 ): ClipboardData {
   if (selectedCells.length === 0) {
@@ -110,7 +111,7 @@ export function copySelection(
 
 /** クリップボードデータを targetPos を左上として貼り付ける。 */
 export function pasteSelection(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   clipboard: ClipboardData,
   targetPos: Pos
 ): PasteResult {
@@ -136,7 +137,7 @@ export function pasteSelection(
   }
 
   // ワイヤを追加
-  const newWires: WasmWireInput[] = clipboard.wires.map((w) => ({
+  const newWires: WireJson[] = clipboard.wires.map((w) => ({
     src: [w.src[0] + targetPos.x, w.src[1] + targetPos.y] as [number, number],
     dst: [w.dst[0] + targetPos.x, w.dst[1] + targetPos.y] as [number, number],
     kind: w.kind,
@@ -153,9 +154,9 @@ export function pasteSelection(
 
 /** 両端点が選択セルであるワイヤを削除する。削除する Wire が無い場合は null を返す。 */
 export function deleteSelectedWires(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   selectedCells: Pos[]
-): WasmCircuitInput | null {
+): CircuitJson | null {
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   const filtered = circuitInput.wires.filter(
     (w) =>
@@ -170,9 +171,9 @@ export function deleteSelectedWires(
 
 /** どちらかの端点が選択セルであるワイヤを削除する。削除する Wire が無い場合は null を返す。 */
 export function deleteRelatedWires(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   selectedCells: Pos[]
-): WasmCircuitInput | null {
+): CircuitJson | null {
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   const filtered = circuitInput.wires.filter(
     (w) =>
@@ -187,22 +188,22 @@ export function deleteRelatedWires(
 
 /** サブ回路のポート定義から配置セル座標を算出する */
 export function computeModulePorts(
-  subCircuit: WasmSubCircuitInput,
+  subCircuit: DefJson,
   topLeft: Pos
 ): {
-  input: [number, number][];
-  output: [number, number][];
+  in: [number, number][];
+  out: [number, number][];
   occupiedCells: [number, number][];
 } {
-  const inputCount = subCircuit.sub_input.length;
-  const outputCount = subCircuit.sub_output.length;
+  const inputCount = subCircuit.in.length;
+  const outputCount = subCircuit.out.length;
   const height = Math.max(inputCount, outputCount);
 
-  const input: [number, number][] = subCircuit.sub_input.map((_, i) => [
+  const inPorts: [number, number][] = subCircuit.in.map((_, i) => [
     topLeft.x,
     topLeft.y + i,
   ]);
-  const output: [number, number][] = subCircuit.sub_output.map((_, i) => [
+  const outPorts: [number, number][] = subCircuit.out.map((_, i) => [
     topLeft.x + 1,
     topLeft.y + i,
   ]);
@@ -214,16 +215,16 @@ export function computeModulePorts(
     occupiedCells.push([topLeft.x + 1, topLeft.y + dy]);
   }
 
-  return { input, output, occupiedCells };
+  return { in: inPorts, out: outPorts, occupiedCells };
 }
 
 /** 配置バリデーション。null なら有効、string ならエラーメッセージ */
 export function validateModulePlacement(
-  circuitInput: WasmCircuitInput,
-  subCircuit: WasmSubCircuitInput,
+  circuitInput: CircuitJson,
+  subCircuit: DefJson,
   topLeft: Pos
 ): string | null {
-  if (subCircuit.sub_input.length + subCircuit.sub_output.length === 0) {
+  if (subCircuit.in.length + subCircuit.out.length === 0) {
     return 'サブ回路にポートが定義されていません';
   }
 
@@ -236,7 +237,7 @@ export function validateModulePlacement(
 
   // 既存モジュールポートとの重複チェック
   for (const m of circuitInput.modules ?? []) {
-    for (const p of [...m.input, ...m.output]) {
+    for (const p of [...m.in, ...m.out]) {
       if (allNewCells.has(posKey(p[0], p[1]))) {
         return '他のモジュールと重複しています';
       }
@@ -246,7 +247,7 @@ export function validateModulePlacement(
   // 既存ワイヤの端点が占有領域内にないかチェック
   for (const w of circuitInput.wires) {
     // 出力ポートへの入力ワイヤは特にエラーメッセージを区別
-    const outputPortSet = new Set(ports.output.map(([x, y]) => posKey(x, y)));
+    const outputPortSet = new Set(ports.out.map(([x, y]) => posKey(x, y)));
     if (outputPortSet.has(posKey(w.dst[0], w.dst[1]))) {
       return '出力ポートに入力ワイヤが接続されています';
     }
@@ -263,17 +264,17 @@ export function validateModulePlacement(
 
 /** モジュールを回路に追加する */
 export function addModule(
-  circuitInput: WasmCircuitInput,
+  circuitInput: CircuitJson,
   subCircuitName: string,
-  subCircuit: WasmSubCircuitInput,
+  subCircuit: DefJson,
   topLeft: Pos
-): WasmCircuitInput {
+): CircuitJson {
   const ports = computeModulePorts(subCircuit, topLeft);
-  const newModule = {
-    type: 'sub',
-    sub_circuit: subCircuitName,
-    input: ports.input,
-    output: ports.output,
+  // 旧スキーマ（v1）の type / sub_circuit / input / output は core に拒否される
+  const newModule: ModuleJson = {
+    def: subCircuitName,
+    in: ports.in,
+    out: ports.out,
   };
   return {
     ...circuitInput,

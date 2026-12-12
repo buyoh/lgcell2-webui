@@ -8,9 +8,9 @@ import type {
   ISimulatorFactory,
 } from '../../../web/services/simulationService';
 import type {
-  WasmCircuitInput,
+  CircuitJson,
+  DefJson,
   WasmCellState,
-  WasmSubCircuitInput,
   WasmTickResult,
 } from '../../../web/libs/lgcell2-core/lgcell2_core';
 import { panelsAtom, activePanelIdAtom } from '../../../web/stores/panelAtom';
@@ -23,7 +23,7 @@ import {
 
 /** テスト用スタブシミュレータ */
 class StubSimulator implements ISimulator {
-  private _tick = 0;
+  private _tick = 0n;
   private _states: WasmCellState[];
   freed = false;
 
@@ -31,7 +31,7 @@ class StubSimulator implements ISimulator {
     this._states = states;
   }
 
-  run(ticks: number): WasmTickResult {
+  run(ticks: bigint): WasmTickResult {
     this._tick += ticks;
     return { tick: this._tick, cells: this._states };
   }
@@ -40,7 +40,7 @@ class StubSimulator implements ISimulator {
     return this._states;
   }
 
-  get currentTick(): number {
+  get currentTick(): bigint {
     return this._tick;
   }
 
@@ -52,23 +52,23 @@ class StubSimulator implements ISimulator {
 /** テスト用スタブファクトリ */
 class StubSimulatorFactory implements ISimulatorFactory {
   readonly createdSimulators: StubSimulator[] = [];
-  readonly createdInputs: WasmCircuitInput[] = [];
+  readonly createdInputs: CircuitJson[] = [];
   private statesPerInput: Map<string, WasmCellState[]> = new Map();
 
-  private keyOf(input: WasmCircuitInput): string {
+  private keyOf(input: CircuitJson): string {
     return JSON.stringify({
       wires: input.wires,
-      generators: input.generators,
+      components: input.components,
       modules: input.modules,
     });
   }
 
-  withStates(input: WasmCircuitInput, states: WasmCellState[]): this {
+  withStates(input: CircuitJson, states: WasmCellState[]): this {
     this.statesPerInput.set(this.keyOf(input), states);
     return this;
   }
 
-  create(input: WasmCircuitInput): ISimulator | null {
+  create(input: CircuitJson): ISimulator | null {
     this.createdInputs.push(input);
     const states = this.statesPerInput.get(this.keyOf(input)) ?? [];
     const sim = new StubSimulator(states);
@@ -77,7 +77,7 @@ class StubSimulatorFactory implements ISimulatorFactory {
   }
 }
 
-const sampleInput: WasmCircuitInput = {
+const sampleInput: CircuitJson = {
   wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
 };
 
@@ -93,10 +93,7 @@ function makePanel(
   };
 }
 
-function setupStore(
-  panels?: PanelState[],
-  project: WasmCircuitInput = sampleInput
-) {
+function setupStore(panels?: PanelState[], project: CircuitJson = sampleInput) {
   const store = createStore();
   if (panels) {
     store.set(panelsAtom, panels);
@@ -107,21 +104,21 @@ function setupStore(
 }
 
 function makeProjectWithSub(
-  mainInput: WasmCircuitInput,
+  mainInput: CircuitJson,
   subId: string,
-  subInput: WasmCircuitInput
-): WasmCircuitInput {
-  const sub: WasmSubCircuitInput = {
+  subInput: CircuitJson
+): CircuitJson {
+  const sub: DefJson = {
     wires: subInput.wires,
-    sub_input: [],
-    sub_output: [],
+    in: [],
+    out: [],
     modules: subInput.modules,
   };
   return {
     wires: mainInput.wires,
-    generators: mainInput.generators,
+    components: mainInput.components,
     modules: mainInput.modules,
-    sub_circuits: new Map([[subId, sub]]),
+    defs: { [subId]: sub },
   };
 }
 
@@ -339,10 +336,10 @@ describe('useSimulation', () => {
 
   describe('マルチパネルシミュレーション', () => {
     it('複数パネルの同時シミュレーション: サブ回路パネルはスキップされる', () => {
-      const input1: WasmCircuitInput = {
+      const input1: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
-      const input2: WasmCircuitInput = {
+      const input2: CircuitJson = {
         wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }],
       };
 
@@ -392,10 +389,10 @@ describe('useSimulation', () => {
     });
 
     it('パネルごとに異なる回路でもサブ回路パネルはスキップされる', () => {
-      const input1: WasmCircuitInput = {
+      const input1: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
-      const input2: WasmCircuitInput = {
+      const input2: CircuitJson = {
         wires: [{ src: [5, 5], dst: [6, 5], kind: 'negative' }],
       };
 
@@ -423,11 +420,13 @@ describe('useSimulation', () => {
     });
 
     it('Main とサブ回路参照で Main のみシミュレータが生成される', () => {
-      const inputMain: WasmCircuitInput = {
+      const inputMain: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
-        generators: [{ target: [0, 0], pattern: '1010', loop: true }],
+        components: [
+          { type: 'generator', target: [0, 0], pattern: '1010', loop: true },
+        ],
       };
-      const inputSub: WasmCircuitInput = {
+      const inputSub: CircuitJson = {
         wires: [{ src: [9, 9], dst: [10, 9], kind: 'negative' }],
       };
       const subId = 'sub2';
@@ -453,26 +452,51 @@ describe('useSimulation', () => {
       expect(factory.createdInputs).toHaveLength(1);
       expect(factory.createdInputs[0]).toMatchObject({
         wires: inputMain.wires,
-        generators: inputMain.generators,
+        components: inputMain.components,
       });
+    });
+
+    it('モジュールを含む Main 回路は、定義（defs）を含めてシミュレータを生成する（定義が無いと core が生成に失敗していた）', () => {
+      const project: CircuitJson = {
+        wires: [{ src: [0, 0], dst: [2, 0], kind: 'positive' }],
+        modules: [{ def: 'inv', in: [[2, 0]], out: [[3, 0]] }],
+        defs: {
+          inv: {
+            wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+            in: [[0, 0]],
+            out: [[1, 0]],
+          },
+        },
+      };
+      const factory = new StubSimulatorFactory();
+      const store = setupStore([makePanel('p1', MAIN_CIRCUIT_REF)], project);
+      const { result } = renderHook(() => useSimulation(factory), {
+        wrapper: createWrapper(store),
+      });
+
+      act(() => {
+        result.current.start();
+      });
+
+      expect(factory.createdInputs).toEqual([project]);
     });
   });
 
   describe('シミュレータ生成失敗', () => {
     /** create() が null を返すファクトリ */
     class FailingSimulatorFactory implements ISimulatorFactory {
-      readonly createdInputs: WasmCircuitInput[] = [];
-      create(input: WasmCircuitInput): ISimulator | null {
+      readonly createdInputs: CircuitJson[] = [];
+      create(input: CircuitJson): ISimulator | null {
         this.createdInputs.push(input);
         return null;
       }
     }
 
     it('create() が null を返すパネルはスキップし、他のパネルは正常に動作する', () => {
-      const input1: WasmCircuitInput = {
+      const input1: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
-      const input2: WasmCircuitInput = {
+      const input2: CircuitJson = {
         wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }],
       };
 
@@ -482,7 +506,7 @@ describe('useSimulation', () => {
       class PartialFailFactory implements ISimulatorFactory {
         readonly created: StubSimulator[] = [];
         private callCount = 0;
-        create(_input: WasmCircuitInput): ISimulator | null {
+        create(_input: CircuitJson): ISimulator | null {
           this.callCount++;
           if (this.callCount === 1) {
             const sim = new StubSimulator(states1);

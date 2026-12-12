@@ -1,0 +1,15 @@
+{
+  // Real テスト（src/tests.real）の型検査用。Node の API を使うため、Node の型を読む。
+  // ブラウザのコード（src/web）に Node の型が入らないよう、tsconfig.json とは別のプログラムにする
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [
+    "additional.d.ts",
+    "src/tests.real/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

@@ -1,4 +1,4 @@
-/** ワイヤの極性。WasmWireKind と同じ値の union 型。 */
+/** ワイヤの極性。lgcell2-core の WireKindJson と同じ値の union 型。 */
 export type WireKind = 'positive' | 'negative';
 
 /** コピー操作で保持するクリップボードデータ */

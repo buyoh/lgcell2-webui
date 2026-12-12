@@ -1,5 +1,5 @@
 import { atom } from 'jotai';
-import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
 import { parseCircuit } from '../services/circuitParser';
 import type { Circuit, CircuitRef } from '../types/circuit';
 import {
@@ -27,17 +27,13 @@ export const activeCircuitRefAtom = atom<CircuitRef | null>((get) => {
  * こちらはツールバー・コンテキストメニュー等、アクティブパネルを対象とする操作で使う。
  */
 export const circuitInputAtom = atom(
-  (get): WasmCircuitInput => {
+  (get): CircuitJson => {
     const project = get(projectAtom);
     const ref = get(activeCircuitRefAtom);
     if (!ref) return { wires: [] };
     return resolveCircuitInput(project, ref);
   },
-  (
-    get,
-    set,
-    update: WasmCircuitInput | ((prev: WasmCircuitInput) => WasmCircuitInput)
-  ) => {
+  (get, set, update: CircuitJson | ((prev: CircuitJson) => CircuitJson)) => {
     const ref = get(activeCircuitRefAtom);
     if (!ref) return;
     const newInput =

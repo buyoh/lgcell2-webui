@@ -41,6 +41,7 @@ import {
 } from '../services/circuitOperations';
 import type { CircuitRef, Pos, SubCircuitRef } from '../types/circuit';
 import { circuitRefEquals } from '../types/circuit';
+import { defNames, getDef } from '../utils/circuitDefs';
 import styles from './CircuitContainer.module.scss';
 
 export interface CircuitContainerProps {
@@ -75,15 +76,14 @@ export function CircuitContainer({
 
   // サブ回路名一覧
   const subCircuitNames = useMemo(() => {
-    const subs = project.sub_circuits;
-    return subs ? Array.from(subs.keys()) : [];
+    return defNames(project);
   }, [project]);
 
   // 配置ハンドラ
   const handlePlaceModule = useCallback(
     (pos: Pos) => {
       if (!placementTarget) return;
-      const subDef = project.sub_circuits?.get(placementTarget);
+      const subDef = getDef(project, placementTarget);
       if (!subDef) return;
 
       // サブ回路編集中は、配置先(ホスト)が配置対象から到達可能なら循環参照になる
@@ -112,7 +112,7 @@ export function CircuitContainer({
   const handlePlacePort = useCallback(
     (portType: 'input' | 'output', pos: Pos) => {
       if (activeCircuitRef === null || activeCircuitRef.main) return;
-      const sub = project.sub_circuits?.get(activeCircuitRef.id);
+      const sub = getDef(project, activeCircuitRef.id);
       if (!sub) return;
 
       const error = validatePortRelocation(sub, portType, pos);

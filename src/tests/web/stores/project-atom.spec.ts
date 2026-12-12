@@ -1,6 +1,6 @@
 import { createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
-import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
 import {
   projectAtom,
   circuitRefsAtom,
@@ -15,7 +15,7 @@ import {
 } from '../../../web/stores/projectAtom';
 
 /** テスト用の最小プロジェクト */
-function minimalProject(): WasmCircuitInput {
+function minimalProject(): CircuitJson {
   return { wires: [] };
 }
 
@@ -48,38 +48,40 @@ describe('projectAtom', () => {
   describe('addSubCircuit', () => {
     it('サブ回路を追加できる', () => {
       const project = addSubCircuit(minimalProject(), 'inverter', 1, 1);
-      expect(project.sub_circuits).toBeDefined();
-      expect(project.sub_circuits!.has('inverter')).toBe(true);
-      const sub = project.sub_circuits!.get('inverter')!;
+      expect(project.defs).toHaveProperty('inverter');
+      const sub = project.defs!.inverter;
       expect(sub.wires).toEqual([]);
-      expect(sub.sub_input).toEqual([[0, 0]]);
-      expect(sub.sub_output).toEqual([[2, 0]]);
+      expect(sub.in).toEqual([[0, 0]]);
+      expect(sub.out).toEqual([[2, 0]]);
     });
 
     it('既存のワイヤやサブ回路は保持される', () => {
-      const base: WasmCircuitInput = {
+      const base: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
       const project = addSubCircuit(base, 'inv', 1, 1);
       expect(project.wires).toHaveLength(1);
       const project2 = addSubCircuit(project, 'nand', 1, 1);
-      expect(project2.sub_circuits!.has('inv')).toBe(true);
-      expect(project2.sub_circuits!.has('nand')).toBe(true);
+      expect(project2.defs).toHaveProperty('inv');
+      expect(project2.defs).toHaveProperty('nand');
     });
 
     it('同名を追加すると上書きされる', () => {
       let project = addSubCircuit(minimalProject(), 'inv', 1, 1);
       // wires を手動で設定
-      const subs = new Map(project.sub_circuits!);
-      subs.set('inv', {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
-        sub_input: [],
-        sub_output: [],
-      });
-      project = { ...project, sub_circuits: subs };
+      project = {
+        ...project,
+        defs: {
+          inv: {
+            wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+            in: [],
+            out: [],
+          },
+        },
+      };
       // 同名で再追加すると空に上書き
       const overwritten = addSubCircuit(project, 'inv', 2, 2);
-      expect(overwritten.sub_circuits!.get('inv')!.wires).toEqual([]);
+      expect(overwritten.defs!.inv.wires).toEqual([]);
     });
   });
 
@@ -92,14 +94,14 @@ describe('projectAtom', () => {
         1
       );
       const result = removeSubCircuit(project, 'inv');
-      expect(result.sub_circuits!.has('inv')).toBe(false);
-      expect(result.sub_circuits!.has('nand')).toBe(true);
+      expect(result.defs).not.toHaveProperty('inv');
+      expect(result.defs).toHaveProperty('nand');
     });
 
     it('存在しない名前を削除しても問題ない', () => {
       const project = addSubCircuit(minimalProject(), 'inv', 1, 1);
       const result = removeSubCircuit(project, 'nonexistent');
-      expect(result.sub_circuits!.has('inv')).toBe(true);
+      expect(result.defs).toHaveProperty('inv');
     });
   });
 
@@ -130,6 +132,29 @@ describe('projectAtom', () => {
       );
     });
 
+    it('Object.prototype のプロパティ名も未使用の名前として扱う（defs が Record になったため）', () => {
+      const project = minimalProject();
+      expect(validateSubCircuitName(project, 'constructor')).toBeNull();
+      expect(validateSubCircuitName(project, 'toString')).toBeNull();
+    });
+
+    it('"__proto__" や "constructor" をサブ回路名として追加・削除できる', () => {
+      const store = createStore();
+      let project = addSubCircuit(minimalProject(), '__proto__', 1, 1);
+      project = addSubCircuit(project, 'constructor', 1, 1);
+      store.set(projectAtom, project);
+      expect(store.get(circuitRefsAtom)).toEqual([
+        { main: true },
+        { main: false, id: '__proto__' },
+        { main: false, id: 'constructor' },
+      ]);
+      expect(validateSubCircuitName(project, '__proto__')).toBe(
+        '同名のサブ回路が既に存在します'
+      );
+      const removed = removeSubCircuit(project, '__proto__');
+      expect(Object.keys(removed.defs!)).toEqual(['constructor']);
+    });
+
     it('"Main" をサブ回路名として使える（CircuitRef が構造的に区別するため）', () => {
       const project = minimalProject();
       expect(validateSubCircuitName(project, 'Main')).toBeNull();
@@ -152,12 +177,12 @@ describe('projectAtom', () => {
   describe('addSubCircuit (ポート座標)', () => {
     it('inputCount=2, outputCount=3 で正しいポート座標を生成する', () => {
       const project = addSubCircuit(minimalProject(), 'gate', 2, 3);
-      const sub = project.sub_circuits!.get('gate')!;
-      expect(sub.sub_input).toEqual([
+      const sub = project.defs!.gate;
+      expect(sub.in).toEqual([
         [0, 0],
         [0, 1],
       ]);
-      expect(sub.sub_output).toEqual([
+      expect(sub.out).toEqual([
         [3, 0],
         [3, 1],
         [3, 2],
@@ -166,9 +191,9 @@ describe('projectAtom', () => {
 
     it('inputCount=0 のとき入力ポートは空', () => {
       const project = addSubCircuit(minimalProject(), 'out_only', 0, 2);
-      const sub = project.sub_circuits!.get('out_only')!;
-      expect(sub.sub_input).toEqual([]);
-      expect(sub.sub_output).toEqual([
+      const sub = project.defs!.out_only;
+      expect(sub.in).toEqual([]);
+      expect(sub.out).toEqual([
         [1, 0],
         [1, 1],
       ]);
@@ -179,8 +204,8 @@ describe('projectAtom', () => {
     it('入力ポートを指定位置に再配置する', () => {
       const project = addSubCircuit(minimalProject(), 'inv', 2, 1);
       const result = relocateSubInput(project, 'inv', { x: 5, y: 3 });
-      const sub = result.sub_circuits!.get('inv')!;
-      expect(sub.sub_input).toEqual([
+      const sub = result.defs!.inv;
+      expect(sub.in).toEqual([
         [5, 3],
         [5, 4],
       ]);
@@ -197,8 +222,8 @@ describe('projectAtom', () => {
     it('出力ポートを指定位置に再配置する', () => {
       const project = addSubCircuit(minimalProject(), 'inv', 1, 2);
       const result = relocateSubOutput(project, 'inv', { x: 10, y: 1 });
-      const sub = result.sub_circuits!.get('inv')!;
-      expect(sub.sub_output).toEqual([
+      const sub = result.defs!.inv;
+      expect(sub.out).toEqual([
         [10, 1],
         [10, 2],
       ]);
@@ -209,8 +234,8 @@ describe('projectAtom', () => {
     it('入力ポートが出力ポートより左であれば null', () => {
       const sub = {
         wires: [],
-        sub_input: [[0, 0]] as [number, number][],
-        sub_output: [[5, 0]] as [number, number][],
+        in: [[0, 0]] as [number, number][],
+        out: [[5, 0]] as [number, number][],
       };
       expect(validatePortRelocation(sub, 'input', { x: 3, y: 0 })).toBeNull();
     });
@@ -218,8 +243,8 @@ describe('projectAtom', () => {
     it('入力ポートが出力ポートと同じ x ならエラー', () => {
       const sub = {
         wires: [],
-        sub_input: [[0, 0]] as [number, number][],
-        sub_output: [[5, 0]] as [number, number][],
+        in: [[0, 0]] as [number, number][],
+        out: [[5, 0]] as [number, number][],
       };
       expect(
         validatePortRelocation(sub, 'input', { x: 5, y: 0 })
@@ -229,8 +254,8 @@ describe('projectAtom', () => {
     it('出力ポートが入力ポートより右であれば null', () => {
       const sub = {
         wires: [],
-        sub_input: [[2, 0]] as [number, number][],
-        sub_output: [[5, 0]] as [number, number][],
+        in: [[2, 0]] as [number, number][],
+        out: [[5, 0]] as [number, number][],
       };
       expect(validatePortRelocation(sub, 'output', { x: 3, y: 0 })).toBeNull();
     });
@@ -238,8 +263,8 @@ describe('projectAtom', () => {
     it('出力ポートが入力ポートより左ならエラー', () => {
       const sub = {
         wires: [],
-        sub_input: [[2, 0]] as [number, number][],
-        sub_output: [[5, 0]] as [number, number][],
+        in: [[2, 0]] as [number, number][],
+        out: [[5, 0]] as [number, number][],
       };
       expect(
         validatePortRelocation(sub, 'output', { x: 1, y: 0 })
@@ -248,41 +273,38 @@ describe('projectAtom', () => {
   });
 
   describe('ポート再配置時のワイヤ追従', () => {
-    function projectWithWires(): WasmCircuitInput {
+    function projectWithWires(): CircuitJson {
       return {
         wires: [],
-        sub_circuits: new Map([
-          [
-            'S',
-            {
-              wires: [
-                // 入力ポート0 → 内部セル
-                { src: [0, 0], dst: [1, 0], kind: 'positive' },
-                // 入力ポート1 → 入力ポート0（同一列内の接続）
-                { src: [0, 1], dst: [0, 0], kind: 'negative' },
-                // 内部セル → 出力ポート0
-                { src: [1, 0], dst: [3, 0], kind: 'positive' },
-                // ポートと無関係
-                { src: [1, 5], dst: [2, 5], kind: 'positive' },
-                // 入力ポート1 → 出力ポート0（直結）
-                { src: [0, 1], dst: [3, 0], kind: 'negative' },
-              ],
-              sub_input: [
-                [0, 0],
-                [0, 1],
-              ],
-              sub_output: [[3, 0]],
-            },
-          ],
-        ]),
+        defs: {
+          S: {
+            wires: [
+              // 入力ポート0 → 内部セル
+              { src: [0, 0], dst: [1, 0], kind: 'positive' },
+              // 入力ポート1 → 入力ポート0（同一列内の接続）
+              { src: [0, 1], dst: [0, 0], kind: 'negative' },
+              // 内部セル → 出力ポート0
+              { src: [1, 0], dst: [3, 0], kind: 'positive' },
+              // ポートと無関係
+              { src: [1, 5], dst: [2, 5], kind: 'positive' },
+              // 入力ポート1 → 出力ポート0（直結）
+              { src: [0, 1], dst: [3, 0], kind: 'negative' },
+            ],
+            in: [
+              [0, 0],
+              [0, 1],
+            ],
+            out: [[3, 0]],
+          },
+        },
       };
     }
 
     it('入力ポートの再配置で接続ワイヤの端点が同じインデックスの新ポートへ移動する', () => {
       // 1 段下へずらす: 新ポート0 = 旧ポート1 の位置になるが、旧座標基準で同時に移動する
       const result = relocateSubInput(projectWithWires(), 'S', { x: 0, y: 1 });
-      const sub = result.sub_circuits!.get('S')!;
-      expect(sub.sub_input).toEqual([
+      const sub = result.defs!.S;
+      expect(sub.in).toEqual([
         [0, 1],
         [0, 2],
       ]);
@@ -297,8 +319,8 @@ describe('projectAtom', () => {
 
     it('出力ポートの再配置で接続ワイヤの端点が新ポートへ移動する', () => {
       const result = relocateSubOutput(projectWithWires(), 'S', { x: 6, y: 4 });
-      const sub = result.sub_circuits!.get('S')!;
-      expect(sub.sub_output).toEqual([[6, 4]]);
+      const sub = result.defs!.S;
+      expect(sub.out).toEqual([[6, 4]]);
       expect(sub.wires).toEqual([
         { src: [0, 0], dst: [1, 0], kind: 'positive' },
         { src: [0, 1], dst: [0, 0], kind: 'negative' },
@@ -315,20 +337,20 @@ describe('projectAtom', () => {
       wires: [],
       modules: [
         {
-          sub_circuit: 'X',
-          input: [[4, 3]] as [number, number][],
-          output: [
+          def: 'X',
+          in: [[4, 3]] as [number, number][],
+          out: [
             [5, 3],
             [5, 4],
             [5, 5],
           ] as [number, number][],
         },
       ],
-      sub_input: [
+      in: [
         [0, 0],
         [0, 1],
       ] as [number, number][],
-      sub_output: [[10, 0]] as [number, number][],
+      out: [[10, 0]] as [number, number][],
     };
 
     it('ポート列がモジュールのポートセルに重なるとエラー', () => {
@@ -362,11 +384,11 @@ describe('projectAtom', () => {
         { src: [1, 0], dst: [2, 0], kind: 'positive' as const },
         { src: [0, 1], dst: [0, 0], kind: 'negative' as const },
       ] as { src: [number, number]; dst: [number, number]; kind: 'positive' }[],
-      sub_input: [
+      in: [
         [0, 0],
         [0, 1],
       ] as [number, number][],
-      sub_output: [[5, 0]] as [number, number][],
+      out: [[5, 0]] as [number, number][],
     };
 
     it('ポートでないワイヤ端点に重なるとエラー（自己ループ・重複ワイヤ防止）', () => {
@@ -405,15 +427,16 @@ describe('projectAtom', () => {
         1,
         1
       );
-      const subs = new Map(project.sub_circuits!);
-      const subA = subs.get('a')!;
-      subs.set('a', {
-        ...subA,
-        modules: [
-          { type: 'sub', sub_circuit: 'b', input: [[0, 0]], output: [[1, 0]] },
-        ],
-      });
-      project = { ...project, sub_circuits: subs };
+      project = {
+        ...project,
+        defs: {
+          ...project.defs,
+          a: {
+            ...project.defs!.a,
+            modules: [{ def: 'b', in: [[0, 0]], out: [[1, 0]] }],
+          },
+        },
+      };
       // b の中に a を配置 → 循環
       expect(hasCircularDependency(project, 'b', 'a')).toBe(true);
     });

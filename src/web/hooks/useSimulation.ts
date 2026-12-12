@@ -8,7 +8,7 @@ import {
 import type { CellStateMap, PanelId, SimulationStatus } from '../types/circuit';
 import { panelsAtom } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
-import { resolveCircuitInput } from '../utils/circuitResolver';
+import { resolveSimulationInput } from '../utils/circuitResolver';
 
 const TICK_INTERVAL_MS = 200;
 
@@ -68,8 +68,7 @@ export function useSimulation(
         // サブ回路パネルはシミュレーション対象外
         if (!panel.circuitRef.main) continue;
 
-        const circuitInput = resolveCircuitInput(project, panel.circuitRef);
-        const sim = factoryRef.current.create(circuitInput);
+        const sim = factoryRef.current.create(resolveSimulationInput(project));
         if (!sim) continue; // シミュレータ生成失敗時はスキップ
         newSimulators.set(panel.id, sim);
         newCellStatesMap.set(panel.id, toCellStateMap(sim.getState()));
@@ -85,8 +84,9 @@ export function useSimulation(
       const newCellStatesMap = new Map<PanelId, CellStateMap>();
       let tick = 0;
       for (const [panelId, simulator] of simulatorsRef.current) {
-        const result = simulator.run(1);
-        tick = result.tick;
+        const result = simulator.run(1n);
+        // 表示用に number にする（2^53 tick に達することは想定しない）
+        tick = Number(result.tick);
         newCellStatesMap.set(panelId, toCellStateMap(result.cells));
       }
       setCellStatesMap(newCellStatesMap);

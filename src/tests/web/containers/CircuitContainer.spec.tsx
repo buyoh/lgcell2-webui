@@ -15,7 +15,7 @@ import {
   editorModeAtom,
   placementTargetAtom,
 } from '../../../web/stores/editorAtom';
-import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
 
 /** シミュレータを生成しないスタブファクトリ（本テストはシミュレーションを扱わない） */
 class NullSimulatorFactory implements ISimulatorFactory {
@@ -48,7 +48,7 @@ globalThis.ResizeObserver =
 
 /** サブ回路タブをアクティブにした store を作る */
 function setupSubCircuitStore(
-  project: WasmCircuitInput,
+  project: CircuitJson,
   subId: string
 ): ReturnType<typeof createStore> {
   const store = createStore();
@@ -108,9 +108,7 @@ describe('CircuitContainer', () => {
     // サブ回路を projectAtom に追加
     store.set(projectAtom, {
       wires: [],
-      sub_circuits: new Map([
-        ['Sub1', { wires: [], sub_input: [[0, 0]], sub_output: [[2, 0]] }],
-      ]),
+      defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
     });
     // サブ回路タブをアクティブにする
     const subPanel: PanelState = {
@@ -156,28 +154,25 @@ describe('CircuitContainer', () => {
     });
 
     const project = store.get(projectAtom);
-    const sub = project.sub_circuits?.get('MySub');
+    const sub = project.defs?.MySub;
     expect(sub).toBeDefined();
-    expect(sub!.sub_input).toHaveLength(3);
-    expect(sub!.sub_output).toHaveLength(2);
+    expect(sub!.in).toHaveLength(3);
+    expect(sub!.out).toHaveLength(2);
   });
 
   describe('サブ回路のポート配置', () => {
-    const project: WasmCircuitInput = {
+    const project: CircuitJson = {
       wires: [],
-      sub_circuits: new Map([
-        [
-          'Sub1',
-          {
-            wires: [],
-            sub_input: [
-              [0, 0],
-              [0, 1],
-            ],
-            sub_output: [[3, 0]],
-          },
-        ],
-      ]),
+      defs: {
+        Sub1: {
+          wires: [],
+          in: [
+            [0, 0],
+            [0, 1],
+          ],
+          out: [[3, 0]],
+        },
+      },
     };
 
     it('入力ポート配置モードでセルをクリックすると、入力ポート列がクリック位置を先頭に再配置される', () => {
@@ -189,12 +184,12 @@ describe('CircuitContainer', () => {
 
       clickCell(1, 5);
 
-      const sub = store.get(projectAtom).sub_circuits!.get('Sub1')!;
-      expect(sub.sub_input).toEqual([
+      const sub = store.get(projectAtom).defs!.Sub1;
+      expect(sub.in).toEqual([
         [1, 5],
         [1, 6],
       ]);
-      expect(sub.sub_output).toEqual([[3, 0]]);
+      expect(sub.out).toEqual([[3, 0]]);
     });
 
     it('出力ポート配置モードでセルをクリックすると、出力ポート列が再配置される', () => {
@@ -206,8 +201,8 @@ describe('CircuitContainer', () => {
 
       clickCell(5, 2);
 
-      const sub = store.get(projectAtom).sub_circuits!.get('Sub1')!;
-      expect(sub.sub_output).toEqual([[5, 2]]);
+      const sub = store.get(projectAtom).defs!.Sub1;
+      expect(sub.out).toEqual([[5, 2]]);
     });
 
     it('入力ポートより左に出力ポートを置こうとするとエラーを表示し更新しない', () => {
@@ -222,8 +217,8 @@ describe('CircuitContainer', () => {
       expect(
         screen.getByText('出力ポートは入力ポートより右に配置してください')
       ).toBeDefined();
-      const sub = store.get(projectAtom).sub_circuits!.get('Sub1')!;
-      expect(sub.sub_output).toEqual([[3, 0]]);
+      const sub = store.get(projectAtom).defs!.Sub1;
+      expect(sub.out).toEqual([[3, 0]]);
     });
 
     // クリックが CircuitContainer のハンドラまで届くことは上の再配置テストで確認している。
@@ -241,22 +236,17 @@ describe('CircuitContainer', () => {
 
   describe('モジュール配置の循環参照チェック', () => {
     // A は B をモジュールとして含む
-    const project: WasmCircuitInput = {
+    const project: CircuitJson = {
       wires: [],
-      sub_circuits: new Map([
-        [
-          'A',
-          {
-            wires: [],
-            modules: [
-              { sub_circuit: 'B', input: [[10, 0]], output: [[12, 0]] },
-            ],
-            sub_input: [[0, 0]],
-            sub_output: [[2, 0]],
-          },
-        ],
-        ['B', { wires: [], sub_input: [[0, 0]], sub_output: [[2, 0]] }],
-      ]),
+      defs: {
+        A: {
+          wires: [],
+          modules: [{ def: 'B', in: [[10, 0]], out: [[12, 0]] }],
+          in: [[0, 0]],
+          out: [[2, 0]],
+        },
+        B: { wires: [], in: [[0, 0]], out: [[2, 0]] },
+      },
     };
 
     it('B の中に A を配置しようとすると循環参照エラーになる', () => {
@@ -271,9 +261,7 @@ describe('CircuitContainer', () => {
       expect(
         screen.getByText('循環参照になるため配置できません')
       ).toBeDefined();
-      expect(
-        store.get(projectAtom).sub_circuits!.get('B')!.modules ?? []
-      ).toHaveLength(0);
+      expect(store.get(projectAtom).defs!.B.modules ?? []).toHaveLength(0);
     });
 
     it('自分自身を配置しようとすると循環参照エラーになる', () => {
@@ -299,9 +287,7 @@ describe('CircuitContainer', () => {
 
       clickCell(20, 5);
 
-      expect(
-        store.get(projectAtom).sub_circuits!.get('A')!.modules
-      ).toHaveLength(2);
+      expect(store.get(projectAtom).defs!.A.modules).toHaveLength(2);
     });
   });
 });

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig, configDefaults } from 'vitest/config';
 import viteConfig from './vite.config';
 
@@ -45,6 +46,22 @@ export default mergeConfig(
         },
         {
           extends: true,
+          resolve: {
+            alias: [
+              {
+                // 生成物の入口（.wasm を ES モジュールとして import する）を、Node で .wasm を
+                // ファイルから読み込むローダーに差し替える。vite-plugin-wasm は fetch で読み込むため、
+                // サーバーのない Vitest では使えない
+                find: /^.*\/lgcell2-core\/lgcell2_core(\.js)?$/,
+                replacement: fileURLToPath(
+                  new URL(
+                    './src/tests.real/fixtures/lgcell2-core-node.ts',
+                    import.meta.url
+                  )
+                ),
+              },
+            ],
+          },
           test: {
             name: 'real',
             // Real テストはファイル I/O・リモートアクセスを行うため Node 環境で実行する
@@ -54,5 +71,5 @@ export default mergeConfig(
         },
       ],
     },
-  }),
+  })
 );

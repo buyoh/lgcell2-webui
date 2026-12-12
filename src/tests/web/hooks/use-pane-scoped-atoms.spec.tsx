@@ -74,9 +74,7 @@ describe('usePaneScopedAtoms', () => {
     const store = createStore();
     store.set(projectAtom, {
       wires: [{ src: [9, 9], dst: [9, 8], kind: 'positive' }],
-      sub_circuits: new Map([
-        ['Sub1', { wires: [], sub_input: [[0, 0]], sub_output: [[2, 0]] }],
-      ]),
+      defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
     });
     // アクティブパネルは Main
     const mainPanel = createDefaultPanel(() => 'main');
@@ -108,7 +106,7 @@ describe('usePaneScopedAtoms', () => {
       store.set(result.current.circuitInputAtom, { wires: newWires });
     });
     const project = store.get(projectAtom);
-    expect(project.sub_circuits?.get('Sub1')?.wires).toEqual(newWires);
+    expect(project.defs?.Sub1?.wires).toEqual(newWires);
     // Main 回路は変更されない
     expect(project.wires).toEqual([
       { src: [9, 9], dst: [9, 8], kind: 'positive' },

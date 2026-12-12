@@ -1,4 +1,4 @@
-import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
 import type {
   Circuit,
   GridBounds,
@@ -10,14 +10,11 @@ import type {
 import { posKey } from '../utils/gridGeometry';
 
 /**
- * WasmCircuitInput をパースし、描画用の Circuit に変換する。
+ * CircuitJson（1 つの回路の本体）をパースし、描画用の Circuit に変換する。
  * subPorts を渡した場合（サブ回路編集時）、ポート端子セルを cells/bounds にマージし、
  * Circuit.subPorts として付与する。
  */
-export function parseCircuit(
-  input: WasmCircuitInput,
-  subPorts?: SubPorts
-): Circuit {
+export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
   const cellSet = new Set<string>();
   const wires: Wire[] = [];
 
@@ -32,13 +29,13 @@ export function parseCircuit(
   // モジュールポートからセルを抽出
   const modules: ModuleRect[] = [];
   for (const m of input.modules ?? []) {
-    const inputPorts: Pos[] = m.input.map(([x, y]) => ({ x, y }));
-    const outputPorts: Pos[] = m.output.map(([x, y]) => ({ x, y }));
+    const inputPorts: Pos[] = m.in.map(([x, y]) => ({ x, y }));
+    const outputPorts: Pos[] = m.out.map(([x, y]) => ({ x, y }));
     for (const p of [...inputPorts, ...outputPorts]) {
       cellSet.add(posKey(p.x, p.y));
     }
     modules.push({
-      subCircuit: m.sub_circuit ?? '',
+      subCircuit: m.def,
       inputPorts,
       outputPorts,
     });

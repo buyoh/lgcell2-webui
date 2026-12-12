@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { atom, type PrimitiveAtom } from 'jotai';
-import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
 import type { Pos, PanelState } from '../types/circuit';
 import type { PaneAtoms } from './PaneAtomsContext';
 import { projectAtom } from '../stores/projectAtom';
@@ -59,7 +59,7 @@ export function usePaneScopedAtoms(
       atom(
         (get) =>
           resolveCircuitInput(get(projectAtom), get(panelAtom).circuitRef),
-        (get, set, update: WasmCircuitInput) => {
+        (get, set, update: CircuitJson) => {
           const ref = get(panelAtom).circuitRef;
           set(projectAtom, applyCircuitInput(get(projectAtom), ref, update));
         }

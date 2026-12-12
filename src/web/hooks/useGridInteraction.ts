@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { useAtom } from 'jotai';
 import type React from 'react';
-import type { WasmCircuitInput } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
 import type { Circuit, EditorMode, Pos, SelectionRect } from '../types/circuit';
 import {
   viewSelectedCellsAtom,
@@ -14,8 +14,8 @@ import type { InteractionState } from './gridInteractionReducer';
 
 export interface UseGridInteractionParams {
   mode: EditorMode;
-  circuitInput: WasmCircuitInput;
-  setCircuitInput: (input: WasmCircuitInput) => void;
+  circuitInput: CircuitJson;
+  setCircuitInput: (input: CircuitJson) => void;
   circuit: Circuit;
   svgRef: React.RefObject<SVGSVGElement | null>;
   cellSize: number;

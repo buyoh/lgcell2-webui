@@ -8,7 +8,7 @@ import {
 } from '../../../web/stores/panelAtom';
 import { projectAtom } from '../../../web/stores/projectAtom';
 import defaultCircuitJson from '../../../web/resources/default-circuit.json';
-import type { WasmCircuitInput } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
 
 describe('circuitAtom', () => {
   describe('circuitInputAtom', () => {
@@ -19,7 +19,7 @@ describe('circuitAtom', () => {
 
     it('set で値が更新される', () => {
       const store = createStore();
-      const newInput: WasmCircuitInput = {
+      const newInput: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
       store.set(circuitInputAtom, newInput);
@@ -28,7 +28,7 @@ describe('circuitAtom', () => {
 
     it('アクティブパネルの circuitInput が更新される', () => {
       const store = createStore();
-      const newInput: WasmCircuitInput = {
+      const newInput: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
       store.set(circuitInputAtom, newInput);
@@ -47,7 +47,7 @@ describe('circuitAtom', () => {
 
     it('circuitInputAtom が更新されると circuitAtom も更新される', () => {
       const store = createStore();
-      const newInput: WasmCircuitInput = {
+      const newInput: CircuitJson = {
         wires: [{ src: [5, 5], dst: [6, 5], kind: 'negative' }],
       };
       store.set(circuitInputAtom, newInput);
@@ -65,9 +65,7 @@ describe('circuitAtom', () => {
       const store = createStore();
       store.set(projectAtom, {
         wires: [],
-        sub_circuits: new Map([
-          ['Sub1', { wires: [], sub_input: [[0, 0]], sub_output: [[2, 0]] }],
-        ]),
+        defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
       });
       const subPanel = {
         ...createDefaultPanel(() => 'sub'),

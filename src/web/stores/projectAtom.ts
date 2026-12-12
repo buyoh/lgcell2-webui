@@ -1,27 +1,33 @@
 import { atom } from 'jotai';
-import type {
-  WasmCircuitInput,
-  WasmSubCircuitInput,
-} from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson, DefJson } from '../libs/lgcell2-core/lgcell2_core';
 import type { CircuitRef, Pos } from '../types/circuit';
 import { MAIN_CIRCUIT_REF } from '../types/circuit';
 import defaultCircuitJson from '../resources/default-circuit.json';
 import { posKey } from '../utils/gridGeometry';
+import {
+  defNames,
+  deleteDef,
+  getDef,
+  hasDef,
+  setDef,
+} from '../utils/circuitDefs';
 
-const defaultProject = defaultCircuitJson as WasmCircuitInput;
+const defaultProject = defaultCircuitJson as CircuitJson;
 
-/** プロジェクト全体のデータ（Main 回路 + サブ回路定義） */
-export const projectAtom = atom<WasmCircuitInput>(defaultProject);
+/**
+ * プロジェクト全体のデータ（Main 回路 + サブ回路定義）。
+ * lgcell2-core の回路 JSON（スキーマ v2）と同じ形で持つ。サブ回路は `defs` の定義、
+ * 配置したサブ回路は `modules` のモジュールである
+ */
+export const projectAtom = atom<CircuitJson>(defaultProject);
 
 /** プロジェクト内の回路参照一覧（Main + サブ回路） */
 export const circuitRefsAtom = atom<CircuitRef[]>((get) => {
   const project = get(projectAtom);
-  const subRefs: CircuitRef[] = project.sub_circuits
-    ? Array.from(project.sub_circuits.keys()).map((id) => ({
-        main: false as const,
-        id,
-      }))
-    : [];
+  const subRefs: CircuitRef[] = defNames(project).map((id) => ({
+    main: false as const,
+    id,
+  }));
   return [MAIN_CIRCUIT_REF, ...subRefs];
 });
 
@@ -38,37 +44,33 @@ export function generatePortCoords(
 
 /** サブ回路を追加する */
 export function addSubCircuit(
-  project: WasmCircuitInput,
+  project: CircuitJson,
   name: string,
   inputCount: number,
   outputCount: number
-): WasmCircuitInput {
-  const newSubs = new Map(project.sub_circuits ?? new Map());
-  newSubs.set(name, {
+): CircuitJson {
+  return setDef(project, name, {
     wires: [],
-    sub_input: generatePortCoords(0, inputCount),
-    sub_output: generatePortCoords(inputCount + 1, outputCount),
+    in: generatePortCoords(0, inputCount),
+    out: generatePortCoords(inputCount + 1, outputCount),
   });
-  return { ...project, sub_circuits: newSubs };
 }
 
 /** サブ回路を削除する */
 export function removeSubCircuit(
-  project: WasmCircuitInput,
+  project: CircuitJson,
   name: string
-): WasmCircuitInput {
-  const newSubs = new Map(project.sub_circuits ?? new Map());
-  newSubs.delete(name);
-  return { ...project, sub_circuits: newSubs };
+): CircuitJson {
+  return deleteDef(project, name);
 }
 
 /** サブ回路識別子のバリデーション。null = 有効、string = エラーメッセージ */
 export function validateSubCircuitName(
-  project: WasmCircuitInput,
+  project: CircuitJson,
   name: string
 ): string | null {
   if (name.trim() === '') return '識別子を入力してください';
-  if (project.sub_circuits?.has(name)) return '同名のサブ回路が既に存在します';
+  if (hasDef(project, name)) return '同名のサブ回路が既に存在します';
   return null;
 }
 
@@ -78,16 +80,15 @@ export function validateSubCircuitName(
  * 旧ポート座標に接続されていたワイヤの端点は、同じインデックスの新ポート座標へ追従させる。
  */
 function relocateSubPorts(
-  project: WasmCircuitInput,
+  project: CircuitJson,
   subCircuitId: string,
   portType: 'input' | 'output',
   topLeft: Pos
-): WasmCircuitInput {
-  const subs = new Map(project.sub_circuits ?? new Map());
-  const sub = subs.get(subCircuitId);
+): CircuitJson {
+  const sub = getDef(project, subCircuitId);
   if (!sub) return project;
 
-  const oldPorts = portType === 'input' ? sub.sub_input : sub.sub_output;
+  const oldPorts = portType === 'input' ? sub.in : sub.out;
   const newPorts: [number, number][] = oldPorts.map(
     (_, i): [number, number] => [topLeft.x, topLeft.y + i]
   );
@@ -103,31 +104,28 @@ function relocateSubPorts(
     dst: move(w.dst),
   }));
 
-  subs.set(subCircuitId, {
+  return setDef(project, subCircuitId, {
     ...sub,
     wires,
-    ...(portType === 'input'
-      ? { sub_input: newPorts }
-      : { sub_output: newPorts }),
+    ...(portType === 'input' ? { in: newPorts } : { out: newPorts }),
   });
-  return { ...project, sub_circuits: subs };
 }
 
 /** サブ回路の入力ポート列を再配置する（接続ワイヤの端点も追従する） */
 export function relocateSubInput(
-  project: WasmCircuitInput,
+  project: CircuitJson,
   subCircuitId: string,
   topLeft: Pos
-): WasmCircuitInput {
+): CircuitJson {
   return relocateSubPorts(project, subCircuitId, 'input', topLeft);
 }
 
 /** サブ回路の出力ポート列を再配置する（接続ワイヤの端点も追従する） */
 export function relocateSubOutput(
-  project: WasmCircuitInput,
+  project: CircuitJson,
   subCircuitId: string,
   topLeft: Pos
-): WasmCircuitInput {
+): CircuitJson {
   return relocateSubPorts(project, subCircuitId, 'output', topLeft);
 }
 
@@ -139,29 +137,29 @@ export function relocateSubOutput(
  *   重なると、ワイヤ追従によって自己ループや重複ワイヤが生じ、コアに拒否される回路になり得るため
  */
 export function validatePortRelocation(
-  sub: WasmSubCircuitInput,
+  sub: DefJson,
   portType: 'input' | 'output',
   topLeft: Pos
 ): string | null {
   if (portType === 'output') {
-    if (sub.sub_input.length > 0 && topLeft.x <= sub.sub_input[0][0]) {
+    if (sub.in.length > 0 && topLeft.x <= sub.in[0][0]) {
       return '出力ポートは入力ポートより右に配置してください';
     }
   }
   if (portType === 'input') {
-    if (sub.sub_output.length > 0 && topLeft.x >= sub.sub_output[0][0]) {
+    if (sub.out.length > 0 && topLeft.x >= sub.out[0][0]) {
       return '入力ポートは出力ポートより左に配置してください';
     }
   }
 
-  const oldPorts = portType === 'input' ? sub.sub_input : sub.sub_output;
+  const oldPorts = portType === 'input' ? sub.in : sub.out;
   const newCells = oldPorts.map((_, i) => ({
     x: topLeft.x,
     y: topLeft.y + i,
   }));
 
   for (const m of sub.modules ?? []) {
-    const ports = [...m.input, ...m.output];
+    const ports = [...m.in, ...m.out];
     if (ports.length === 0) continue;
     const xs = ports.map(([x]) => x);
     const ys = ports.map(([, y]) => y);
@@ -198,13 +196,10 @@ export function validatePortRelocation(
  * 存在する場合、to の中に from を配置すると循環参照になる。
  */
 export function hasCircularDependency(
-  project: WasmCircuitInput,
+  project: CircuitJson,
   from: string,
   to: string
 ): boolean {
-  const subs = project.sub_circuits;
-  if (!subs) return false;
-
   const visited = new Set<string>();
   const queue = [to];
   while (queue.length > 0) {
@@ -212,12 +207,10 @@ export function hasCircularDependency(
     if (current === from) return true;
     if (visited.has(current)) continue;
     visited.add(current);
-    const sub = subs.get(current);
+    const sub = getDef(project, current);
     if (!sub || !sub.modules) continue;
     for (const m of sub.modules) {
-      if (m.sub_circuit) {
-        queue.push(m.sub_circuit);
-      }
+      queue.push(m.def);
     }
   }
   return false;
