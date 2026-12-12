@@ -246,6 +246,145 @@ describe('projectAtom', () => {
     });
   });
 
+  describe('ポート再配置時のワイヤ追従', () => {
+    function projectWithWires(): WasmCircuitInput {
+      return {
+        wires: [],
+        sub_circuits: new Map([
+          [
+            'S',
+            {
+              wires: [
+                // 入力ポート0 → 内部セル
+                { src: [0, 0], dst: [1, 0], kind: 'positive' },
+                // 入力ポート1 → 入力ポート0（同一列内の接続）
+                { src: [0, 1], dst: [0, 0], kind: 'negative' },
+                // 内部セル → 出力ポート0
+                { src: [1, 0], dst: [3, 0], kind: 'positive' },
+                // ポートと無関係
+                { src: [1, 5], dst: [2, 5], kind: 'positive' },
+                // 入力ポート1 → 出力ポート0（直結）
+                { src: [0, 1], dst: [3, 0], kind: 'negative' },
+              ],
+              sub_input: [
+                [0, 0],
+                [0, 1],
+              ],
+              sub_output: [[3, 0]],
+            },
+          ],
+        ]),
+      };
+    }
+
+    it('入力ポートの再配置で接続ワイヤの端点が同じインデックスの新ポートへ移動する', () => {
+      // 1 段下へずらす: 新ポート0 = 旧ポート1 の位置になるが、旧座標基準で同時に移動する
+      const result = relocateSubInput(projectWithWires(), 'S', { x: 0, y: 1 });
+      const sub = result.sub_circuits!.get('S')!;
+      expect(sub.sub_input).toEqual([
+        [0, 1],
+        [0, 2],
+      ]);
+      expect(sub.wires).toEqual([
+        { src: [0, 1], dst: [1, 0], kind: 'positive' },
+        { src: [0, 2], dst: [0, 1], kind: 'negative' },
+        { src: [1, 0], dst: [3, 0], kind: 'positive' },
+        { src: [1, 5], dst: [2, 5], kind: 'positive' },
+        { src: [0, 2], dst: [3, 0], kind: 'negative' },
+      ]);
+    });
+
+    it('出力ポートの再配置で接続ワイヤの端点が新ポートへ移動する', () => {
+      const result = relocateSubOutput(projectWithWires(), 'S', { x: 6, y: 4 });
+      const sub = result.sub_circuits!.get('S')!;
+      expect(sub.sub_output).toEqual([[6, 4]]);
+      expect(sub.wires).toEqual([
+        { src: [0, 0], dst: [1, 0], kind: 'positive' },
+        { src: [0, 1], dst: [0, 0], kind: 'negative' },
+        { src: [1, 0], dst: [6, 4], kind: 'positive' },
+        { src: [1, 5], dst: [2, 5], kind: 'positive' },
+        { src: [0, 1], dst: [6, 4], kind: 'negative' },
+      ]);
+    });
+  });
+
+  describe('validatePortRelocation（モジュールとの重複）', () => {
+    // 1 入力 / 3 出力のモジュール。占有矩形は x=4..5, y=3..5
+    const sub = {
+      wires: [],
+      modules: [
+        {
+          sub_circuit: 'X',
+          input: [[4, 3]] as [number, number][],
+          output: [
+            [5, 3],
+            [5, 4],
+            [5, 5],
+          ] as [number, number][],
+        },
+      ],
+      sub_input: [
+        [0, 0],
+        [0, 1],
+      ] as [number, number][],
+      sub_output: [[10, 0]] as [number, number][],
+    };
+
+    it('ポート列がモジュールのポートセルに重なるとエラー', () => {
+      // 入力 2 個: (4,2),(4,3) → (4,3) がモジュール入力と重複
+      expect(validatePortRelocation(sub, 'input', { x: 4, y: 2 })).toBe(
+        'ポートがモジュールと重複しています'
+      );
+      expect(validatePortRelocation(sub, 'output', { x: 5, y: 3 })).toBe(
+        'ポートがモジュールと重複しています'
+      );
+    });
+
+    it('ポートの無いモジュール矩形内のセルに重なってもエラー', () => {
+      // (4,4) は入力ポートは無いが矩形内
+      expect(validatePortRelocation(sub, 'input', { x: 4, y: 4 })).toBe(
+        'ポートがモジュールと重複しています'
+      );
+    });
+
+    it('モジュール矩形の外側に隣接する位置なら null', () => {
+      expect(validatePortRelocation(sub, 'input', { x: 3, y: 3 })).toBeNull();
+      expect(validatePortRelocation(sub, 'input', { x: 4, y: 6 })).toBeNull();
+      expect(validatePortRelocation(sub, 'input', { x: 4, y: 1 })).toBeNull();
+    });
+  });
+
+  describe('validatePortRelocation（既存ワイヤとの重複）', () => {
+    const sub = {
+      wires: [
+        { src: [0, 0], dst: [2, 0], kind: 'positive' as const },
+        { src: [1, 0], dst: [2, 0], kind: 'positive' as const },
+        { src: [0, 1], dst: [0, 0], kind: 'negative' as const },
+      ] as { src: [number, number]; dst: [number, number]; kind: 'positive' }[],
+      sub_input: [
+        [0, 0],
+        [0, 1],
+      ] as [number, number][],
+      sub_output: [[5, 0]] as [number, number][],
+    };
+
+    it('ポートでないワイヤ端点に重なるとエラー（自己ループ・重複ワイヤ防止）', () => {
+      // (1,0) へ移動すると (0,0)->(2,0) が (1,0)->(2,0) と重複する
+      expect(validatePortRelocation(sub, 'input', { x: 1, y: 0 })).toBe(
+        'ポートが既存のワイヤと重複しています'
+      );
+      // (2,0) へ移動すると旧ポート0 (0,0) が (2,0) になり (0,0)->(2,0) が自己ループになる
+      expect(validatePortRelocation(sub, 'input', { x: 2, y: 0 })).toBe(
+        'ポートが既存のワイヤと重複しています'
+      );
+    });
+
+    it('同じ種別の旧ポート位置へのずらし移動は許可', () => {
+      expect(validatePortRelocation(sub, 'input', { x: 0, y: 1 })).toBeNull();
+      expect(validatePortRelocation(sub, 'input', { x: 0, y: -1 })).toBeNull();
+    });
+  });
+
   describe('hasCircularDependency', () => {
     it('循環参照がなければ false', () => {
       const project = addSubCircuit(

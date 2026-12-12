@@ -119,25 +119,3 @@ export interface PanelState {
   /** 1 セルあたりの描画サイズ（px） */
   cellSize: number;
 }
-
-/** 画面分割の方向 */
-export type SplitDirection = 'horizontal' | 'vertical';
-
-/** 分割ノード */
-export interface SplitNode {
-  type: 'split';
-  direction: SplitDirection;
-  /** first ペインが占める割合（0–1） */
-  ratio: number;
-  first: LayoutNode;
-  second: LayoutNode;
-}
-
-/** ペインノード（末端） */
-export interface PaneNode {
-  type: 'pane';
-  panelId: PanelId;
-}
-
-/** レイアウトツリーのノード */
-export type LayoutNode = SplitNode | PaneNode;
