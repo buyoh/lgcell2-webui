@@ -7,6 +7,7 @@ import {
   editorModeAtom,
   partKindAtom,
   placementTargetAtom,
+  placementWidthAtom,
 } from '../stores/editorAtom';
 import { viewSelectedCellsAtom, clipboardAtom } from '../stores/selectionAtom';
 import {
@@ -48,13 +49,19 @@ import {
   pasteSelection,
   deleteSelectedWires,
   deleteRelatedWires,
-  validateModulePlacement,
   addModule,
 } from '../services/circuitOperations';
 import { placeUiPart, removeUiPartsAt } from '../services/ui-part-operations';
 import type { CircuitRef, Pos } from '../types/circuit';
-import { defNames, findDefUsages, getDef } from '../utils/circuitDefs';
-import { placementLayout, portsFromLayout } from '../utils/module-geometry';
+import { MAIN_CIRCUIT_REF } from '../types/circuit';
+import {
+  defNames,
+  findDefUsages,
+  getDef,
+  nextInstanceName,
+  placementCandidates,
+} from '../utils/circuitDefs';
+import { planPlacement } from '../hooks/use-placement-preview';
 import styles from './CircuitContainer.module.scss';
 
 export interface CircuitContainerProps {
@@ -77,6 +84,7 @@ export function CircuitContainer({
   const [cellSize, setCellSize] = useAtom(cellSizeAtom);
   const [placementTarget, setPlacementTarget] = useAtom(placementTargetAtom);
   const [partKind, setPartKind] = useAtom(partKindAtom);
+  const [placementWidth, setPlacementWidth] = useAtom(placementWidthAtom);
 
   const [panels, setPanels] = useAtom(panelsAtom);
   const [activePanelId, setActivePanelId] = useAtom(activePanelIdAtom);
@@ -125,33 +133,45 @@ export function CircuitContainer({
     return map;
   }, [project]);
 
-  // サブ回路名一覧
-  const subCircuitNames = useMemo(() => {
-    return defNames(project);
-  }, [project]);
+  // 配置対象の候補（表示中の回路に置けるか）
+  const candidates = useMemo(
+    () => placementCandidates(project, activeCircuitRef ?? MAIN_CIRCUIT_REF),
+    [project, activeCircuitRef]
+  );
 
-  // 配置ハンドラ
+  // 配置ハンドラ。プレビュー（usePlacementPreview）と同じ計算で置く。置いたモジュールには必ず名前を付ける
   const handlePlaceModule = useCallback(
     (pos: Pos) => {
       if (!placementTarget || activeCircuitRef === null) return;
-      const subDef = getDef(project, placementTarget);
-      if (!subDef) return;
-
-      const ports = portsFromLayout(subDef, placementLayout(pos, 1));
-      const check = validateModulePlacement(
+      const plan = planPlacement(
         project,
         activeCircuitRef,
         placementTarget,
-        ports
+        pos,
+        placementWidth
       );
-      if (!check.ok) {
-        setErrorMessage(check.reason);
+      if (!plan) return;
+      if (!plan.check.ok) {
+        setErrorMessage(plan.check.reason);
         return;
       }
-
-      setCircuitInput(addModule(circuitInput, placementTarget, ports));
+      setCircuitInput(
+        addModule(
+          circuitInput,
+          placementTarget,
+          plan.ports,
+          nextInstanceName(circuitInput, placementTarget)
+        )
+      );
     },
-    [placementTarget, project, activeCircuitRef, circuitInput, setCircuitInput]
+    [
+      placementTarget,
+      placementWidth,
+      project,
+      activeCircuitRef,
+      circuitInput,
+      setCircuitInput,
+    ]
   );
 
   // UI パーツの配置ハンドラ（Main 回路だけ。定義の中への配置は範囲外）
@@ -333,15 +353,16 @@ export function CircuitContainer({
   const handleModeChange = useCallback(
     (newMode: typeof mode) => {
       setMode(newMode);
-      if (
-        newMode === 'place-sub' &&
-        subCircuitNames.length > 0 &&
-        !placementTarget
-      ) {
-        setPlacementTarget(subCircuitNames[0]);
+      // Place モードに入るとき、配置対象が未選択か置けないものなら、最初の置けるものを選ぶ
+      if (newMode === 'place-sub') {
+        const current = candidates.find((c) => c.name === placementTarget);
+        if (!current?.placeable) {
+          const first = candidates.find((c) => c.placeable);
+          if (first) setPlacementTarget(first.name);
+        }
       }
     },
-    [setMode, subCircuitNames, placementTarget, setPlacementTarget]
+    [setMode, candidates, placementTarget, setPlacementTarget]
   );
 
   return (
@@ -351,7 +372,9 @@ export function CircuitContainer({
         onModeChange={handleModeChange}
         cellSize={cellSize}
         onCellSizeChange={setCellSize}
-        subCircuitNames={subCircuitNames}
+        placementCandidates={candidates}
+        placementWidth={placementWidth}
+        onPlacementWidthChange={setPlacementWidth}
         placementTarget={placementTarget}
         onPlacementTargetChange={setPlacementTarget}
         isSubCircuit={isSubCircuit}
@@ -388,6 +411,7 @@ export function CircuitContainer({
                 onPlaceOutputPort={handlePlaceOutputPort}
                 onPlacePart={handlePlacePart}
                 onEditError={setErrorMessage}
+                onEscape={() => setMode('view')}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   if (mode !== 'view') return;

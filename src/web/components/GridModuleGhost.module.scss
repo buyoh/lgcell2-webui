@@ -1,0 +1,60 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.ghost {
+  pointer-events: none;
+}
+
+.box {
+  fill: none;
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $svg-ghost-dash;
+}
+
+.valid {
+  .box {
+    stroke: $grid-ghost-valid;
+  }
+
+  .port {
+    fill: $grid-ghost-valid-fill;
+  }
+}
+
+.invalid {
+  .box {
+    stroke: $grid-ghost-invalid;
+  }
+
+  .port {
+    fill: none;
+  }
+}
+
+.bad {
+  fill: $grid-ghost-invalid-fill;
+  stroke: $grid-ghost-invalid;
+  stroke-width: $svg-stroke-base;
+}
+
+.index {
+  fill: $grid-ghost-valid;
+  font-size: $svg-port-index-font-size;
+  font-weight: $font-weight-bold;
+}
+
+.title {
+  fill: $grid-ghost-valid;
+  font-size: $svg-label-font-size;
+  font-weight: $font-weight-bold;
+}
+
+.reasonBg {
+  fill: $grid-ghost-invalid;
+  rx: $radius-sm;
+}
+
+.reason {
+  fill: $grid-ghost-invalid-text;
+  font-size: $svg-label-font-size;
+}

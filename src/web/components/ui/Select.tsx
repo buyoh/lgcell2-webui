@@ -14,7 +14,7 @@ export interface SelectProps<T extends string> extends Omit<
   'value' | 'onChange'
 > {
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; disabled?: boolean }[];
   onChange: (value: T) => void;
   tone?: ControlTone;
 }
@@ -39,7 +39,11 @@ export function Select<T extends string>({
       {...rest}
     >
       {options.map((option) => (
-        <option key={option.value} value={option.value}>
+        <option
+          key={option.value}
+          value={option.value}
+          disabled={option.disabled}
+        >
           {option.label}
         </option>
       ))}

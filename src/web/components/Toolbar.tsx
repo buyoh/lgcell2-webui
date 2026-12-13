@@ -2,6 +2,10 @@ import React from 'react';
 import type { EditorMode, UiPartKind } from '../types/circuit';
 import { UI_PART_KINDS, isUiPartKind } from '../services/ui-part-operations';
 import { UI_PART_LABEL } from './ui-part-labels';
+import type { PlacementCandidate } from '../utils/circuitDefs';
+
+/** 配置の幅の上限 */
+export const MAX_PLACEMENT_WIDTH = 16;
 import { MAX_CELL_SIZE, MIN_CELL_SIZE } from '../utils/gridGeometry';
 import { Field } from './ui/Field';
 import { InputNumber } from './ui/InputNumber';
@@ -14,12 +18,15 @@ export interface ToolbarProps {
   onModeChange: (mode: EditorMode) => void;
   cellSize: number;
   onCellSizeChange: (size: number) => void;
-  subCircuitNames: string[];
+  /** 配置対象の候補（置けないものは理由付きで disabled にする） */
+  placementCandidates: PlacementCandidate[];
   placementTarget: string | null;
   onPlacementTargetChange: (name: string | null) => void;
   isSubCircuit: boolean;
   partKind: UiPartKind;
   onPartKindChange: (kind: UiPartKind) => void;
+  placementWidth: number;
+  onPlacementWidthChange: (width: number) => void;
 }
 
 /**
@@ -59,14 +66,16 @@ export function Toolbar({
   onModeChange,
   cellSize,
   onCellSizeChange,
-  subCircuitNames,
+  placementCandidates,
   placementTarget,
   onPlacementTargetChange,
   isSubCircuit,
   partKind,
   onPartKindChange,
+  placementWidth,
+  onPlacementWidthChange,
 }: ToolbarProps): React.ReactNode {
-  const noSubCircuits = subCircuitNames.length === 0;
+  const noPlaceable = !placementCandidates.some((c) => c.placeable);
 
   return (
     <div className={styles.toolbar}>
@@ -77,7 +86,7 @@ export function Toolbar({
           ...m,
           className: MODE_CLASS[m.value],
           disabled:
-            (m.value === 'place-sub' && noSubCircuits) ||
+            (m.value === 'place-sub' && noPlaceable) ||
             // UI パーツは Main 回路にだけ置ける（定義の中への配置は範囲外）
             (m.value === 'place-part' && isSubCircuit),
         }))}
@@ -90,11 +99,27 @@ export function Toolbar({
               id={id}
               tone="dark"
               value={placementTarget ?? ''}
-              options={subCircuitNames.map((name) => ({
-                value: name,
-                label: name,
+              options={placementCandidates.map((c) => ({
+                value: c.name,
+                label: c.reason ? `${c.name}（${c.reason}）` : c.name,
+                disabled: !c.placeable,
               }))}
               onChange={(name) => onPlacementTargetChange(name || null)}
+            />
+          )}
+        </Field>
+      )}
+      {mode === 'place-sub' && (
+        <Field inline tone="dark" label="幅:">
+          {({ id }) => (
+            <InputNumber
+              id={id}
+              tone="dark"
+              min={1}
+              max={MAX_PLACEMENT_WIDTH}
+              value={placementWidth}
+              onChange={onPlacementWidthChange}
+              className={styles.sizeInput}
             />
           )}
         </Field>

@@ -107,6 +107,8 @@ export const MODULE_LABEL_CHAR_WIDTH = 6;
 /** 置けないゴーストの理由の帯の高さ（px）と、箱の下辺からの距離（px） */
 export const GHOST_REASON_HEIGHT = 18;
 export const GHOST_REASON_GAP = 4;
+/** 置けない理由の文字のベースライン（帯の上辺からの y オフセット, px） */
+export const GHOST_REASON_BASELINE = 13;
 /** 置けない理由の帯の幅の見積もり（1 文字あたりの px。日本語を想定） */
 export const GHOST_REASON_CHAR_WIDTH = 11;
 /** ワイヤの矢頭マーカーの寸法（userSpaceOnUse, px） */

@@ -21,6 +21,7 @@ import { GridSubPorts } from './GridSubPorts';
 import { GridParts } from './GridParts';
 import { GridBand } from './GridBand';
 import { GridProblems } from './GridProblems';
+import { GridModuleGhost, type GridModuleGhostProps } from './GridModuleGhost';
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -32,11 +33,13 @@ export interface GridViewProps {
   isDragging: boolean;
   containerHandlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
+    onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
   };
   svgHandlers: {
     onMouseDown: (event: React.MouseEvent<SVGSVGElement>) => void;
     onMouseMove: (event: React.MouseEvent<SVGSVGElement>) => void;
     onMouseUp: (event: React.MouseEvent<SVGSVGElement>) => void;
+    onMouseLeave?: (event: React.MouseEvent<SVGSVGElement>) => void;
   };
   svgRef?: React.RefObject<SVGSVGElement>;
   onContextMenu?: (event: React.MouseEvent) => void;
@@ -44,6 +47,8 @@ export interface GridViewProps {
   panelId?: PanelId;
   /** 表示中の回路の問題（pos のあるものをセルの枠で示す） */
   problems?: CircuitProblem[];
+  /** 配置・移動のプレビュー */
+  ghost?: Omit<GridModuleGhostProps, 'cellSize' | 'showLabels'> | null;
 }
 
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
@@ -61,6 +66,7 @@ export function GridView({
   onContextMenu,
   panelId,
   problems = [],
+  ghost = null,
 }: GridViewProps): React.ReactNode {
   const { cells, wires, modules } = circuit;
 
@@ -135,7 +141,13 @@ export function GridView({
     <div
       className={cx(styles.view, isDragging && styles.dragging)}
       ref={containerRef}
-      onMouseDown={containerHandlers.onMouseDown}
+      // キー入力（Escape・矢印・Delete）を受けるため、フォーカスできるようにし、グリッドの mousedown でフォーカスする
+      tabIndex={0}
+      onMouseDown={(e) => {
+        containerRef.current?.focus({ preventScroll: true });
+        containerHandlers.onMouseDown(e);
+      }}
+      onKeyDown={containerHandlers.onKeyDown}
       onContextMenu={onContextMenu ?? ((e) => e.preventDefault())}
     >
       <svg
@@ -149,6 +161,7 @@ export function GridView({
         onMouseDown={svgHandlers.onMouseDown}
         onMouseMove={svgHandlers.onMouseMove}
         onMouseUp={svgHandlers.onMouseUp}
+        onMouseLeave={svgHandlers.onMouseLeave}
       >
         {/* セル */}
         <GridCells
@@ -201,6 +214,15 @@ export function GridView({
 
         {/* ワイヤ（矢印） */}
         <GridWires wires={wires} cellSize={cellSize} />
+
+        {/* 配置・移動のプレビュー */}
+        {ghost && (
+          <GridModuleGhost
+            {...ghost}
+            cellSize={cellSize}
+            showLabels={showLabels}
+          />
+        )}
 
         {/* 問題のセル */}
         <GridProblems problems={problems} cellSize={cellSize} />

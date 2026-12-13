@@ -161,3 +161,47 @@ export function findDefUsages(
   }
   return usages;
 }
+
+/** 配置の候補 1 つ。置けない理由があれば reason に入れる */
+export interface PlacementCandidate {
+  name: string;
+  placeable: boolean;
+  reason: string | null;
+}
+
+/**
+ * host に置けるかどうかを、定義ごとに返す（defNames の順）。
+ * 置けないもの: host 自身（自分自身）、host へ到達できる定義（循環参照）、入出力のどちらかが空の定義（ポートなし）
+ */
+export function placementCandidates(
+  project: CircuitJson,
+  host: CircuitRef
+): PlacementCandidate[] {
+  return defNames(project).map((name) => {
+    const def = getDef(project, name)!;
+    let reason: string | null = null;
+    if (!host.main && name === host.id) reason = '自分自身';
+    else if (!host.main && hasCircularDependency(project, host.id, name)) {
+      reason = '循環参照';
+    } else if (def.in.length === 0 || def.out.length === 0) {
+      reason = 'ポートなし';
+    }
+    return { name, placeable: reason === null, reason };
+  });
+}
+
+/**
+ * body の中で一意なインスタンス名を返す。`{base}{n}`（n は 0 から、使われていない最小の数）。
+ * base は定義名の `/` を `_` に置き換えたもの（インスタンス名は `/` を含めない）。
+ * 定義名が数字で終わるときは `{base}_{n}` にする（adder4 の 0 番目が adder40 と読めないように）
+ */
+export function nextInstanceName(body: CircuitJson, defName: string): string {
+  let base = defName.replace(/\//g, '_');
+  if (/\d$/.test(base)) base += '_';
+  const used = new Set(
+    (body.modules ?? []).flatMap((m) => (m.name !== undefined ? [m.name] : []))
+  );
+  let n = 0;
+  while (used.has(`${base}${n}`)) n++;
+  return `${base}${n}`;
+}

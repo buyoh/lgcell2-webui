@@ -515,4 +515,80 @@ describe('CircuitContainer', () => {
       expect(document.querySelector('[data-band-outside]')).not.toBeNull();
     });
   });
+
+  describe('モジュールの配置（プレビュー・名前）', () => {
+    // 既存の inverter0: 入力 (1,0)、出力 (2,0)。(9,0) → (5,1) のワイヤがある
+    const project: CircuitJson = {
+      wires: [{ src: [9, 0], dst: [5, 1], kind: 'positive' }],
+      modules: [
+        { name: 'inverter0', def: 'inverter', in: [[1, 0]], out: [[2, 0]] },
+      ],
+      defs: { inverter: { wires: [], in: [[0, 0]], out: [[3, 0]] } },
+    };
+
+    function setupPlace() {
+      const store = withMode(createStore(), 'place-sub');
+      store.set(projectAtom, project);
+      store.set(placementTargetAtom, 'inverter');
+      renderContainer(store);
+      return store;
+    }
+
+    function hover(gx: number, gy: number): void {
+      fireEvent.mouseMove(document.querySelector(`[data-cell="${gx},${gy}"]`)!);
+    }
+
+    it('ホバーした位置に、置けるかどうかのゴーストを出す', () => {
+      setupPlace();
+      hover(6, 3);
+      expect(document.querySelector('[data-ghost-state]')).toHaveAttribute(
+        'data-ghost-state',
+        'valid'
+      );
+    });
+
+    it('置けない位置（出力ポートにワイヤが入るセル）では invalid になり、クリックしても追加されない', () => {
+      const store = setupPlace();
+      hover(4, 1);
+      expect(document.querySelector('[data-ghost-state]')).toHaveAttribute(
+        'data-ghost-state',
+        'invalid'
+      );
+      clickCell(4, 1);
+      expect(store.get(projectAtom).modules).toHaveLength(1);
+      // 置けない理由は、ゴーストの下とエラー通知の両方に出る
+      expect(
+        screen.getAllByText('出力ポート 0 (5, 1) にワイヤが入っています')
+      ).toHaveLength(2);
+    });
+
+    it('連鎖（既存モジュールの出力を入力にする位置）に置け、名前が自動で付く', () => {
+      const store = setupPlace();
+      clickCell(2, 0);
+      expect(store.get(projectAtom).modules![1]).toEqual({
+        name: 'inverter1',
+        def: 'inverter',
+        in: [[2, 0]],
+        out: [[3, 0]],
+      });
+    });
+
+    it('置いた後も Place モードのままで、Escape で View モードに戻る', () => {
+      const store = setupPlace();
+      clickCell(6, 3);
+      expect(store.get(editorModeAtom)).toBe('place-sub');
+      const grid = document
+        .querySelector('[data-cell="6,3"]')!
+        .closest('[tabindex="0"]')!;
+      fireEvent.keyDown(grid, { key: 'Escape' });
+      expect(store.get(editorModeAtom)).toBe('view');
+    });
+
+    it('SVG の外に出るとゴーストを消す', () => {
+      setupPlace();
+      hover(6, 3);
+      fireEvent.mouseLeave(document.querySelector('svg')!);
+      expect(document.querySelector('[data-ghost-state]')).toBeNull();
+    });
+  });
 });

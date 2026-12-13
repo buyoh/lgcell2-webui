@@ -6,6 +6,7 @@ import { PaneAtomsContext } from '../hooks/PaneAtomsContext';
 import { usePaneScopedAtoms } from '../hooks/usePaneScopedAtoms';
 import { GridView } from '../components/GridView';
 import { problemsAtom } from '../stores/problem-atom';
+import { usePlacementPreview } from '../hooks/use-placement-preview';
 import { circuitRefEquals } from '../types/circuit';
 import type { PanelId, PanelState, Pos, EditorMode } from '../types/circuit';
 
@@ -18,6 +19,7 @@ export interface PaneContainerProps {
   onPlaceOutputPort?: (pos: Pos) => void;
   onPlacePart?: (pos: Pos) => void;
   onEditError?: (message: string) => void;
+  onEscape?: () => void;
   onContextMenu: (event: React.MouseEvent) => void;
   onClearSelection: () => void;
 }
@@ -57,6 +59,7 @@ function PaneInner({
   onPlaceOutputPort,
   onPlacePart,
   onEditError,
+  onEscape,
   onContextMenu,
 }: PaneInnerProps): React.ReactNode {
   const panel = useAtomValue(panelAtom);
@@ -87,7 +90,9 @@ function PaneInner({
     onPlaceOutputPort,
     onPlacePart,
     onEditError,
+    onEscape,
   });
+  const preview = usePlacementPreview(interaction.hoverCell, panel.circuitRef);
 
   return (
     <PaneAtomsContext.Provider value={paneAtoms}>
@@ -105,6 +110,13 @@ function PaneInner({
         onContextMenu={onContextMenu}
         panelId={panel.id}
         problems={problems}
+        ghost={
+          preview && {
+            ports: preview.ports,
+            check: preview.check,
+            title: preview.defName,
+          }
+        }
       />
     </PaneAtomsContext.Provider>
   );

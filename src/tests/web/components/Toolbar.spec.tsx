@@ -10,12 +10,14 @@ function renderToolbar(props: Partial<ToolbarProps> = {}) {
     onModeChange: vi.fn(),
     cellSize: 60,
     onCellSizeChange: vi.fn(),
-    subCircuitNames: [],
+    placementCandidates: [],
     placementTarget: null,
     onPlacementTargetChange: vi.fn(),
     isSubCircuit: false,
     partKind: 'toggle_btn',
     onPartKindChange: vi.fn(),
+    placementWidth: 1,
+    onPlacementWidthChange: vi.fn(),
   };
   const merged = { ...defaultProps, ...props };
   render(<Toolbar {...merged} />);
@@ -30,7 +32,10 @@ describe('Toolbar', () => {
   });
 
   it('すべてのモードボタンに、そのモードの配色クラスが付く（ポートモードボタンの背景色欠落の再現）', () => {
-    renderToolbar({ isSubCircuit: true, subCircuitNames: ['Sub1'] });
+    renderToolbar({
+      isSubCircuit: true,
+      placementCandidates: [{ name: 'Sub1', placeable: true, reason: null }],
+    });
     const labels: Record<string, string> = {
       view: 'View',
       positive: 'Positive',
@@ -105,5 +110,38 @@ describe('Toolbar', () => {
   it('サブ回路のときは UI Part ボタンが無効になる', () => {
     renderToolbar({ isSubCircuit: true });
     expect(screen.getByRole('button', { name: 'UI Part' })).toBeDisabled();
+  });
+
+  it('置けない定義は Sub の選択肢で disabled になり、ラベルに理由を添える', () => {
+    renderToolbar({
+      mode: 'place-sub',
+      placementTarget: 'inverter',
+      placementCandidates: [
+        { name: 'inverter', placeable: true, reason: null },
+        { name: 'half_adder', placeable: false, reason: '循環参照' },
+      ],
+    });
+    const options = Array.from(
+      screen.getByLabelText('Sub:').querySelectorAll('option')
+    );
+    expect(options.map((o) => [o.textContent, o.disabled])).toEqual([
+      ['inverter', false],
+      ['half_adder（循環参照）', true],
+    ]);
+  });
+
+  it('置ける定義が 1 つもなければ Place ボタンを無効にする', () => {
+    renderToolbar({
+      placementCandidates: [
+        { name: 'empty', placeable: false, reason: 'ポートなし' },
+      ],
+    });
+    expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled();
+  });
+
+  it('place-sub のとき配置の幅を変えられる', () => {
+    const { onPlacementWidthChange } = renderToolbar({ mode: 'place-sub' });
+    fireEvent.change(screen.getByLabelText('幅:'), { target: { value: '3' } });
+    expect(onPlacementWidthChange).toHaveBeenCalledWith(3);
   });
 });

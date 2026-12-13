@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import type React from 'react';
 import type { CircuitJson } from 'lgcell2-core';
@@ -12,7 +12,7 @@ import {
   removeWire,
   validateWireAddition,
 } from '../services/circuitOperations';
-import { CELL_GAP, posKey } from '../utils/gridGeometry';
+import { CELL_GAP, posKey, svgToGrid } from '../utils/gridGeometry';
 import { interactionReducer } from './gridInteractionReducer';
 import type { InteractionState } from './gridInteractionReducer';
 
@@ -32,6 +32,8 @@ export interface UseGridInteractionParams {
   onPlacePart?: (pos: Pos) => void;
   /** 編集を拒否した理由を伝える（ErrorPopup に出す） */
   onEditError?: (message: string) => void;
+  /** Escape キー（グリッドにフォーカスがあるとき）。モードは変えられないので、親が View モードにする */
+  onEscape?: () => void;
 }
 
 export interface UseGridInteractionResult {
@@ -41,13 +43,17 @@ export interface UseGridInteractionResult {
   selectionRect: SelectionRect | null;
   handleCellClick: (pos: Pos, cellExists: boolean) => void;
   clearSelection: () => void;
+  /** place-sub モードでホバー中のセル。SVG の外では null */
+  hoverCell: Pos | null;
   containerHandlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   };
   svgHandlers: {
     onMouseDown: (event: React.MouseEvent<SVGSVGElement>) => void;
     onMouseMove: (event: React.MouseEvent<SVGSVGElement>) => void;
     onMouseUp: (event: React.MouseEvent<SVGSVGElement>) => void;
+    onMouseLeave: (event: React.MouseEvent<SVGSVGElement>) => void;
   };
 }
 
@@ -64,6 +70,29 @@ function clientToSvg(
   if (!ctm) return null;
   const svgPt = pt.matrixTransform(ctm.inverse());
   return { x: svgPt.x, y: svgPt.y };
+}
+
+/**
+ * ポインタの下のセル。セルの当たり判定（data-cell）の上ならそのセル、それ以外は座標から求める。
+ * jsdom には getScreenCTM がないので、当たり判定の属性を先に使う
+ */
+export function cellFromEvent(
+  event: React.MouseEvent,
+  svgRef: React.RefObject<SVGSVGElement | null>,
+  cellSize: number
+): Pos | null {
+  const target = event.target;
+  if (target instanceof Element) {
+    const key = target.closest('[data-cell]')?.getAttribute('data-cell');
+    if (key) {
+      const [x, y] = key.split(',').map(Number);
+      return { x, y };
+    }
+  }
+  const svgPoint = clientToSvg(event, svgRef);
+  if (!svgPoint) return null;
+  const { gx, gy } = svgToGrid(svgPoint.x, svgPoint.y, cellSize);
+  return { x: gx, y: gy };
 }
 
 /** useGridInteraction — セル選択・ドラッグパン・矩形選択を統合管理するカスタムフック。 */
@@ -84,6 +113,7 @@ export function useGridInteraction(
     onPlaceOutputPort,
     onPlacePart,
     onEditError,
+    onEscape,
   } = params;
 
   const [state, dispatch] = useReducer(interactionReducer, { kind: 'idle' });
@@ -94,6 +124,18 @@ export function useGridInteraction(
 
   // ドラッグ直後のクリック抑制用フラグ
   const dragEndedRef = useRef(false);
+
+  // ホバー中のセル（配置プレビュー用）
+  const [hover, setHover] = useState<Pos | null>(null);
+  const updateHover = useCallback((cell: Pos | null) => {
+    // GridView は描画のたびに可視セルの配列を作り直すため、セルが変わらない mousemove で再描画しない
+    setHover((prev) =>
+      prev === cell ||
+      (prev !== null && cell !== null && prev.x === cell.x && prev.y === cell.y)
+        ? prev
+        : cell
+    );
+  }, []);
 
   // --- セルクリック ---
   const handleCellClick = useCallback(
@@ -240,9 +282,27 @@ export function useGridInteraction(
     [mode, svgRef, setSelectionRect, setViewSelectedCells]
   );
 
-  // --- SVG mousemove（矩形選択更新） ---
+  // --- キー入力（グリッドのコンテナにフォーカスがあるとき） ---
+  // document では受けない（Dialog / Menu の Escape と競合するため）
+  const onContainerKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Escape' && mode !== 'view') {
+        event.preventDefault();
+        onEscape?.();
+      }
+    },
+    [mode, onEscape]
+  );
+
+  // --- SVG mouseleave（ホバーの解除） ---
+  const onSvgMouseLeave = useCallback(() => updateHover(null), [updateHover]);
+
+  // --- SVG mousemove（ホバー・矩形選択更新） ---
   const onSvgMouseMove = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
+      if (mode === 'place-sub') {
+        updateHover(cellFromEvent(event, svgRef, cellSize));
+      }
       if (state.kind !== 'rectangle-selecting') return;
 
       const svgPoint = clientToSvg(event, svgRef);
@@ -255,7 +315,7 @@ export function useGridInteraction(
         currentY: svgPoint.y,
       });
     },
-    [state, svgRef, setSelectionRect]
+    [state, svgRef, setSelectionRect, mode, cellSize, updateHover]
   );
 
   // --- SVG mouseup（矩形選択確定） ---
@@ -336,11 +396,16 @@ export function useGridInteraction(
     selectionRect,
     handleCellClick,
     clearSelection,
-    containerHandlers: { onMouseDown: onContainerMouseDown },
+    hoverCell: mode === 'place-sub' ? hover : null,
+    containerHandlers: {
+      onMouseDown: onContainerMouseDown,
+      onKeyDown: onContainerKeyDown,
+    },
     svgHandlers: {
       onMouseDown: onSvgMouseDown,
       onMouseMove: onSvgMouseMove,
       onMouseUp: onSvgMouseUp,
+      onMouseLeave: onSvgMouseLeave,
     },
   };
 }
