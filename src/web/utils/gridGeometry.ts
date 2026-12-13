@@ -78,6 +78,14 @@ export function clampCellSize(size: number): number | null {
 export const CELL_LABEL_BASELINE_OFFSET = 4;
 /** サブ回路ポートの IN / OUT ラベル位置（セル中心からの y オフセット, px） */
 export const SUB_PORT_LABEL_OFFSET = -8;
+/** UI パーツのボタンの略号の位置（セル中心からの y オフセット, px）。中央の座標ラベルと重ならないよう上にずらす */
+export const PART_LABEL_OFFSET = SUB_PORT_LABEL_OFFSET;
+/** ボタンの矩形をセルの内側へ寄せる量（セルの大きさに対する比） */
+export const PART_BUTTON_INSET_RATIO = 0.12;
+/** ボタンの角丸の半径（セルの大きさに対する比） */
+export const PART_BUTTON_RADIUS_RATIO = 0.12;
+/** ライトの円の半径（セルの大きさに対する比） */
+export const PART_LIGHT_RADIUS_RATIO = 0.2;
 /** モジュール名ラベル位置（モジュール枠の上辺からの y オフセット, px） */
 export const MODULE_LABEL_OFFSET = -4;
 /** ワイヤの矢頭マーカーの寸法（userSpaceOnUse, px） */

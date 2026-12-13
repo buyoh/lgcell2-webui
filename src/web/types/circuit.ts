@@ -1,3 +1,6 @@
+import type { ComponentJson } from 'lgcell2-core';
+import type { Assert, Equal } from '../../lib/type-assert';
+
 /** ワイヤの極性。lgcell2-core の WireKindJson と同じ値の union 型。 */
 export type WireKind = 'positive' | 'negative';
 
@@ -16,6 +19,7 @@ export type EditorMode =
   | 'negative'
   | 'delete'
   | 'place-sub'
+  | 'place-part'
   | 'place-input-port'
   | 'place-output-port';
 
@@ -69,17 +73,48 @@ export interface SubPorts {
   outputPorts: Pos[];
 }
 
+/** UI パーツの JSON（core の ComponentJson のうち、webui が編集する 4 種類） */
+export type UiPartJson = Extract<
+  ComponentJson,
+  { type: 'toggle_btn' | 'pulse_btn' | 'push_btn' | 'cell_light' }
+>;
+
+/** UI パーツの種類。JSON の type と同じ文字列 */
+export type UiPartKind = UiPartJson['type'];
+
+/**
+ * UiPartKind が 4 つの文字列とちょうど一致することの型検査。
+ * Extract は core が type の文字列を変えるとエラーにならずに狭い型になるため、ここで気付けるようにする
+ */
+export type UiPartKindCheck = Assert<
+  Equal<UiPartKind, 'toggle_btn' | 'pulse_btn' | 'push_btn' | 'cell_light'>
+>;
+
+/** ボタンの種類 */
+export type ButtonKind = Exclude<UiPartKind, 'cell_light'>;
+
+/** 描画用の UI パーツ */
+export interface UiPart {
+  kind: UiPartKind;
+  pos: Pos;
+}
+
 /** パース済み回路データ（描画用） */
 export interface Circuit {
   cells: Pos[];
   wires: Wire[];
   bounds: GridBounds;
   modules: ModuleView[];
+  /** UI パーツ（回路の本体の components のうち、ボタン・ライト） */
+  parts: UiPart[];
   subPorts?: SubPorts;
 }
 
 /** セル座標をキーとした状態マップ。キーは "x,y" 形式の文字列 */
 export type CellStateMap = Map<string, boolean>;
+
+/** シミュレータが持つボタンの状態。キーは posKey。値は現在の値（次の tick で書き込まれる値） */
+export type ButtonStateMap = Map<string, { kind: ButtonKind; value: boolean }>;
 
 /** シミュレーションの実行状態 */
 export type SimulationStatus = 'stopped' | 'running' | 'paused';

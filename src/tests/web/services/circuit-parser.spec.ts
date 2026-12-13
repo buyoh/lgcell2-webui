@@ -165,4 +165,37 @@ describe('parseCircuit', () => {
     const circuit = parseCircuit({ wires: [] });
     expect(circuit.subPorts).toBeUndefined();
   });
+
+  it('ワイヤのない UI パーツ・generator のセルを cells に入れ、UI パーツを parts に集める', () => {
+    const circuit = parseCircuit({
+      wires: [],
+      components: [
+        { type: 'toggle_btn', target: [1, 2] },
+        { type: 'cell_light', target: [3, 4] },
+        { type: 'generator', target: [5, 6], pattern: '1' },
+      ],
+    });
+    expect(circuit.cells).toEqual(
+      expect.arrayContaining([
+        { x: 1, y: 2 },
+        { x: 3, y: 4 },
+        { x: 5, y: 6 },
+      ])
+    );
+    expect(circuit.parts).toEqual([
+      { kind: 'toggle_btn', pos: { x: 1, y: 2 } },
+      { kind: 'cell_light', pos: { x: 3, y: 4 } },
+    ]);
+  });
+
+  it('instance 付きの tester の target（インスタンスのローカル座標）はセルにしない', () => {
+    const circuit = parseCircuit({
+      wires: [],
+      components: [
+        { type: 'tester', target: [7, 7], expected: '1', instance: 'a0' },
+        { type: 'tester', target: [8, 8], expected: '1' },
+      ],
+    });
+    expect(circuit.cells).toEqual([{ x: 8, y: 8 }]);
+  });
 });

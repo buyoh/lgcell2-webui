@@ -11,6 +11,7 @@ import {
   deleteRelatedWires,
   validateModulePlacement,
   addModule,
+  validateWireAddition,
 } from '../../../web/services/circuitOperations';
 
 // --- テストデータ ---
@@ -88,6 +89,32 @@ describe('removeWire', () => {
     const result = removeWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 });
     expect(result).not.toBeNull();
     expect(result!.wires).toHaveLength(0);
+  });
+});
+
+// --- validateWireAddition ---
+
+describe('validateWireAddition', () => {
+  const circuit: CircuitJson = {
+    wires: [],
+    components: [
+      { type: 'push_btn', target: [1, 0] },
+      { type: 'generator', target: [2, 0], pattern: '1' },
+      { type: 'cell_light', target: [3, 0] },
+    ],
+  };
+
+  it('ボタン・generator のセルを dst にするワイヤは拒否する', () => {
+    for (const x of [1, 2]) {
+      expect(validateWireAddition(circuit, { x, y: 0 })).toBe(
+        'ボタン・ジェネレータのセルにはワイヤを入力できません'
+      );
+    }
+  });
+
+  it('ライトのセルや、コンポーネントのないセルへのワイヤは許可する', () => {
+    expect(validateWireAddition(circuit, { x: 3, y: 0 })).toBeNull();
+    expect(validateWireAddition(circuit, { x: 9, y: 9 })).toBeNull();
   });
 });
 
@@ -236,6 +263,16 @@ describe('pasteSelection', () => {
     assert(!result.success);
     expect(result.conflictingCells.length).toBeGreaterThan(0);
     expect(result.conflictingCells).toContainEqual({ x: 0, y: 0 });
+  });
+
+  it('ボタンのセル（ワイヤのない UI パーツ）へのペーストは衝突になる', () => {
+    const circuit: CircuitJson = {
+      wires: [],
+      components: [{ type: 'toggle_btn', target: [1, 0] }],
+    };
+    const result = pasteSelection(circuit, clipboard, { x: 0, y: 0 });
+    assert(!result.success);
+    expect(result.conflictingCells).toEqual([{ x: 1, y: 0 }]);
   });
 
   it('オフセットを適用してペーストする', () => {

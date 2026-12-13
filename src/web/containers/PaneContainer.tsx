@@ -14,6 +14,8 @@ export interface PaneContainerProps {
   onPlaceModule?: (pos: Pos) => void;
   onPlaceInputPort?: (pos: Pos) => void;
   onPlaceOutputPort?: (pos: Pos) => void;
+  onPlacePart?: (pos: Pos) => void;
+  onEditError?: (message: string) => void;
   onContextMenu: (event: React.MouseEvent) => void;
   onClearSelection: () => void;
 }
@@ -51,6 +53,8 @@ function PaneInner({
   onPlaceModule,
   onPlaceInputPort,
   onPlaceOutputPort,
+  onPlacePart,
+  onEditError,
   onContextMenu,
 }: PaneInnerProps): React.ReactNode {
   const panel = useAtomValue(panelAtom);
@@ -73,6 +77,8 @@ function PaneInner({
     onPlaceModule,
     onPlaceInputPort,
     onPlaceOutputPort,
+    onPlacePart,
+    onEditError,
   });
 
   return (

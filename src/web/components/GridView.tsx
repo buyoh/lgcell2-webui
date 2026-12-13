@@ -16,6 +16,7 @@ import { GridCells } from './GridCells';
 import { GridWires } from './GridWires';
 import { GridModules } from './GridModules';
 import { GridSubPorts } from './GridSubPorts';
+import { GridParts } from './GridParts';
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -138,6 +139,14 @@ export function GridView({
         {/* モジュール境界 */}
         <GridModules
           modules={modules}
+          cellSize={cellSize}
+          showLabels={showLabels}
+        />
+
+        {/* UI パーツ（モジュールの枠より前面、ワイヤより背面） */}
+        <GridParts
+          parts={circuit.parts}
+          cellStates={cellStates}
           cellSize={cellSize}
           showLabels={showLabels}
         />

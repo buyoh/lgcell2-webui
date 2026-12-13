@@ -14,7 +14,7 @@ import {
   toPos,
   type ModulePorts,
 } from '../utils/module-geometry';
-import { inputTargetKeys } from './ui-part-operations';
+import { componentTargetKeys, inputTargetKeys } from './ui-part-operations';
 
 export type { ClipboardData };
 
@@ -47,6 +47,20 @@ export function addWire(
       { src: [src.x, src.y], dst: [dst.x, dst.y], kind },
     ],
   };
+}
+
+/**
+ * ワイヤの追加の検証。dst が入力コンポーネント（generator・ボタン）の target ならエラーを返す。
+ * ボタンを置いた後でワイヤを入れると、core がシミュレータの生成を拒否する（input-target-has-incoming-wires）ため
+ */
+export function validateWireAddition(
+  circuitInput: CircuitJson,
+  dst: Pos
+): string | null {
+  if (inputTargetKeys(circuitInput).has(posKey(dst.x, dst.y))) {
+    return 'ボタン・ジェネレータのセルにはワイヤを入力できません';
+  }
+  return null;
 }
 
 /** Wire を削除する。対象の Wire が存在しない場合は null を返す。 */
@@ -124,8 +138,8 @@ export function pasteSelection(
   clipboard: ClipboardData,
   targetPos: Pos
 ): PasteResult {
-  // 既存セルの集合を構築
-  const existingCells = new Set<string>();
+  // 既存セルの集合を構築。貼り付けたワイヤが UI パーツ・入出力コンポーネントのセルに入らないよう、target も含める
+  const existingCells = componentTargetKeys(circuitInput);
   for (const w of circuitInput.wires) {
     existingCells.add(posKey(w.src[0], w.src[1]));
     existingCells.add(posKey(w.dst[0], w.dst[1]));

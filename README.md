@@ -37,13 +37,13 @@ npm run build
 
 [lgcell2-core](https://github.com/buyoh/lgcell2-core) を wasm-pack でビルドした生成物は、npm workspaces のパッケージ `packages/lgcell2-core/` に置き、webui からはパッケージ名 `lgcell2-core` で import する。依存は `file:packages/lgcell2-core` で指定しているため、`npm install` は常にこのディレクトリを `node_modules/lgcell2-core` にリンクし、レジストリからは取得しない。生成物（`lgcell2_core.js`・`lgcell2_core_bg.js`・`lgcell2_core_bg.wasm`・`*.d.ts`）は gitignore 済みで、`package.json` だけを追跡する。clone 後や core を更新したときに次の手順で用意する。
 
-- 対応する core の版: `f54403b`（回路 JSON スキーマ v2。webui のデータモデルは core の `CircuitJson` をそのまま使う）
+- 対応する core の版: `4d6089e`（回路 JSON スキーマ v2 と UI コンポーネント。webui のデータモデルは core の `CircuitJson` をそのまま使う）
 - core を更新したときは、この版の記載も更新する
 
 ```bash
 # lgcell2-core を隣に clone している前提（../lgcell2-core）
 cd ../lgcell2-core
-git checkout f54403b          # 作業ツリーに未コミットの変更がないこと
+git checkout 4d6089e          # 作業ツリーに未コミットの変更がないこと
 NO_DEBUG=true ./build-wasm.sh # release ビルドを pkg/ に出力する
 
 cd ../lgcell2-webui

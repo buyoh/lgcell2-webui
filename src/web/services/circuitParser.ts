@@ -9,6 +9,7 @@ import type {
 } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 import { moduleBox, toPos } from '../utils/module-geometry';
+import { componentTargetKeys, toUiParts } from './ui-part-operations';
 
 /**
  * CircuitJson（1 つの回路の本体）をパースし、描画用の Circuit に変換する。
@@ -45,6 +46,11 @@ export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
     });
   });
 
+  // core はコンポーネントの target のセルを自動で登録するので、それに合わせる
+  // （ワイヤにつながっていないボタンやライトも、セルとして描画・選択できるようにする）。
+  // instance 付きの tester の target はインスタンスのローカル座標なので足さない
+  for (const key of componentTargetKeys(input)) cellSet.add(key);
+
   if (subPorts) {
     for (const p of [...subPorts.inputPorts, ...subPorts.outputPorts]) {
       cellSet.add(posKey(p.x, p.y));
@@ -73,7 +79,8 @@ export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
     bounds = { minX, maxX, minY, maxY };
   }
 
+  const parts = toUiParts(input);
   return subPorts
-    ? { cells, wires, bounds, modules, subPorts }
-    : { cells, wires, bounds, modules };
+    ? { cells, wires, bounds, modules, parts, subPorts }
+    : { cells, wires, bounds, modules, parts };
 }

@@ -26,6 +26,7 @@ const parsedCircuit: Circuit = {
     { src: { x: 1, y: 0 }, dst: { x: 2, y: 0 }, kind: 'negative' },
   ],
   modules: [],
+  parts: [],
 };
 
 function createWrapper(
@@ -238,6 +239,40 @@ describe('useGridInteraction', () => {
 
       expect(onPlaceModule).toHaveBeenCalledWith({ x: 3, y: 4 });
       expect(result.current.selectedCells).toEqual([]);
+    });
+
+    it('place-part モードでは、セルの有無を問わず onPlacePart が呼ばれる', () => {
+      const onPlacePart = vi.fn();
+      const { result } = setup('place-part', { onPlacePart });
+
+      act(() => {
+        result.current.handleCellClick({ x: 7, y: 8 }, false);
+      });
+
+      expect(onPlacePart).toHaveBeenCalledWith({ x: 7, y: 8 });
+    });
+
+    it('Positive モードでボタンのセルを dst にすると onEditError が呼ばれ、回路は変わらない', () => {
+      const onEditError = vi.fn();
+      const { result, setCircuitInput } = setup('positive', {
+        onEditError,
+        circuitInput: {
+          ...baseCircuit,
+          components: [{ type: 'toggle_btn', target: [5, 5] }],
+        },
+      });
+
+      act(() => {
+        result.current.handleCellClick({ x: 0, y: 0 }, true);
+      });
+      act(() => {
+        result.current.handleCellClick({ x: 5, y: 5 }, true);
+      });
+
+      expect(onEditError).toHaveBeenCalledWith(
+        'ボタン・ジェネレータのセルにはワイヤを入力できません'
+      );
+      expect(setCircuitInput).not.toHaveBeenCalled();
     });
   });
 

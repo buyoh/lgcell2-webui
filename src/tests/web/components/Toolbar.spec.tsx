@@ -14,6 +14,8 @@ function renderToolbar(props: Partial<ToolbarProps> = {}) {
     placementTarget: null,
     onPlacementTargetChange: vi.fn(),
     isSubCircuit: false,
+    partKind: 'toggle_btn',
+    onPartKindChange: vi.fn(),
   };
   const merged = { ...defaultProps, ...props };
   render(<Toolbar {...merged} />);
@@ -35,6 +37,7 @@ describe('Toolbar', () => {
       negative: 'Negative',
       delete: 'Delete',
       'place-sub': 'Place',
+      'place-part': 'UI Part',
       'place-input-port': 'Input Port',
       'place-output-port': 'Output Port',
     };
@@ -82,5 +85,25 @@ describe('Toolbar', () => {
     const { onModeChange } = renderToolbar();
     fireEvent.click(screen.getByRole('button', { name: 'Positive' }));
     expect(onModeChange).toHaveBeenCalledWith('positive');
+  });
+
+  it('place-part のとき UI パーツの種類を選べ、選ぶと onPartKindChange が呼ばれる', () => {
+    const { onPartKindChange } = renderToolbar({ mode: 'place-part' });
+    const select = screen.getByLabelText('Part:');
+    expect(
+      Array.from(select.querySelectorAll('option')).map((o) => o.textContent)
+    ).toEqual(['Toggle', 'Pulse', 'Push', 'Light']);
+    fireEvent.change(select, { target: { value: 'cell_light' } });
+    expect(onPartKindChange).toHaveBeenCalledWith('cell_light');
+  });
+
+  it('place-part 以外では種類の選択を出さない', () => {
+    renderToolbar({ mode: 'view' });
+    expect(screen.queryByLabelText('Part:')).toBeNull();
+  });
+
+  it('サブ回路のときは UI Part ボタンが無効になる', () => {
+    renderToolbar({ isSubCircuit: true });
+    expect(screen.getByRole('button', { name: 'UI Part' })).toBeDisabled();
   });
 });

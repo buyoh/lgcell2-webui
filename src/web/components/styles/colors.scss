@@ -25,6 +25,7 @@ $-bluegray-500: #607d8b;
 $-violet-500:   #8b5cf6;
 $-gold-400:     #ffd700;
 $-gold-700:     #b8860b;   // 明るい背景の上で見える濃い金（矩形選択の枠）
+$-lemon-300:    #f4ff81;   // 点灯したライト（選択の金と見分けられる、緑寄りの明るい黄）
 
 // ===== 状態色（UI 全般） =====
 $accent:          $-blue-500;              // フォーカス・アクティブ表示・主ボタン
@@ -97,6 +98,14 @@ $grid-sub-circuit-fill:     rgba($-violet-500, 0.08);
 $grid-selection:            $-gold-400;              // 選択中セルの枠
 $grid-selection-stroke:     $-gold-700;              // 矩形選択の枠（明るい地の上で見えるよう濃い金）
 $grid-selection-fill:       rgba($-gold-400, 0.15);  // 矩形選択の塗り
+// UI パーツ（ボタン・ライト）
+$grid-part-button:              $-slate-700;   // ボタンの枠
+$grid-part-button-fill:         $-silver-300;  // ボタンの地
+$grid-part-button-pressed-fill: $-orange-500;  // 値が true のボタンの地
+$grid-part-label:               $-slate-900;   // ボタンの略号
+$grid-light-off:                $-gray-600;    // 消灯のライト
+$grid-light-on:                 $-lemon-300;   // 点灯のライト
+$grid-light-stroke:             $-slate-800;   // ライトの縁
 
 // ==========================================================
 // 凡例（UI がグリッドの色を示す箇所）。対応するグリッドの変数を参照する
@@ -104,6 +113,7 @@ $grid-selection-fill:       rgba($-gold-400, 0.15);  // 矩形選択の塗り
 $mode-positive:    $grid-wire-positive;
 $mode-negative:    $grid-wire-negative;
 $mode-place-sub:   $grid-sub-circuit;
+$mode-place-part:  $grid-part-button;
 $mode-input-port:  $grid-sub-port-input;
 $mode-output-port: $grid-sub-port-output;
 $mode-delete:      $-orange-500;     // グリッドに対応する色がない

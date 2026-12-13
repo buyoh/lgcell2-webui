@@ -1,0 +1,44 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.button {
+  fill: $grid-part-button-fill;
+  stroke: $grid-part-button;
+}
+
+.toggle {
+  stroke-width: $svg-stroke-base;
+}
+
+.pulse {
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $svg-part-pulse-dash;
+}
+
+.push {
+  stroke-width: $svg-stroke-emphasis;
+}
+
+.pressed {
+  fill: $grid-part-button-pressed-fill;
+}
+
+.label {
+  fill: $grid-part-label;
+  font-size: $svg-label-font-size;
+  font-weight: $font-weight-bold;
+}
+
+.operable {
+  cursor: pointer;
+}
+
+.lamp {
+  fill: $grid-light-off;
+  stroke: $grid-light-stroke;
+  stroke-width: $svg-stroke-thin;
+}
+
+.lit {
+  fill: $grid-light-on;
+}

@@ -17,6 +17,27 @@ afterEach(() => {
   cleanup();
 });
 
+// jsdom（26.1.0）には PointerEvent がない。fireEvent.pointerDown は Event で代用され、button が undefined になるため、
+// MouseEvent を継承した最小の PointerEvent を定義する（実装の側は button === 0 の判定を緩めない）
+if (typeof window !== 'undefined' && !('PointerEvent' in window)) {
+  class PointerEventPolyfill extends MouseEvent {
+    readonly pointerId: number;
+    readonly pointerType: string;
+    readonly isPrimary: boolean;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 1;
+      this.pointerType = init.pointerType ?? 'mouse';
+      this.isPrimary = init.isPrimary ?? true;
+    }
+  }
+  Object.defineProperty(window, 'PointerEvent', {
+    value: PointerEventPolyfill,
+    configurable: true,
+    writable: true,
+  });
+}
+
 afterAll(() => {
   reactActGlobal.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
 });

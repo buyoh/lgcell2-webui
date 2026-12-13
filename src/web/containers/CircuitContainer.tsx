@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
 import { cellSizeAtom } from '../stores/viewportAtom';
-import { editorModeAtom, placementTargetAtom } from '../stores/editorAtom';
+import {
+  editorModeAtom,
+  partKindAtom,
+  placementTargetAtom,
+} from '../stores/editorAtom';
 import { viewSelectedCellsAtom, clipboardAtom } from '../stores/selectionAtom';
 import {
   activePanelIdAtom,
@@ -40,6 +44,7 @@ import {
   validateModulePlacement,
   addModule,
 } from '../services/circuitOperations';
+import { placeUiPart, removeUiPartsAt } from '../services/ui-part-operations';
 import type { CircuitRef, Pos, SubCircuitRef } from '../types/circuit';
 import { circuitRefEquals } from '../types/circuit';
 import { defNames, getDef } from '../utils/circuitDefs';
@@ -65,6 +70,7 @@ export function CircuitContainer({
   const [mode, setMode] = useAtom(editorModeAtom);
   const [cellSize, setCellSize] = useAtom(cellSizeAtom);
   const [placementTarget, setPlacementTarget] = useAtom(placementTargetAtom);
+  const [partKind, setPartKind] = useAtom(partKindAtom);
 
   const [panels, setPanels] = useAtom(panelsAtom);
   const [activePanelId, setActivePanelId] = useAtom(activePanelIdAtom);
@@ -107,6 +113,23 @@ export function CircuitContainer({
       setCircuitInput(addModule(circuitInput, placementTarget, ports));
     },
     [placementTarget, project, activeCircuitRef, circuitInput, setCircuitInput]
+  );
+
+  // UI パーツの配置ハンドラ（Main 回路だけ。定義の中への配置は範囲外）
+  const handlePlacePart = useCallback(
+    (pos: Pos) => {
+      if (activeCircuitRef === null || !activeCircuitRef.main) {
+        setErrorMessage('サブ回路には UI パーツを配置できません');
+        return;
+      }
+      const result = placeUiPart(circuitInput, partKind, pos);
+      if (!result.success) {
+        setErrorMessage(result.error);
+        return;
+      }
+      setCircuitInput(result.circuitInput);
+    },
+    [activeCircuitRef, circuitInput, partKind, setCircuitInput]
   );
 
   // サブ回路のポート列再配置ハンドラ（サブ回路タブがアクティブなときのみ動作）
@@ -179,23 +202,35 @@ export function CircuitContainer({
     }
   }, [clipboard, contextMenu, circuitInput, setCircuitInput]);
 
-  // 削除
-  const handleDelete = useCallback(() => {
-    if (viewSelectedCells.length === 0) return;
-    const updated = deleteSelectedWires(circuitInput, viewSelectedCells);
-    if (updated !== null) {
-      setCircuitInput(updated);
-    }
-  }, [viewSelectedCells, circuitInput, setCircuitInput]);
+  // ワイヤの削除に続けて、選択したセルの UI パーツを取り除く。どちらかが変われば書き戻す
+  const deleteWithParts = useCallback(
+    (
+      deleteWires: (
+        input: typeof circuitInput,
+        cells: Pos[]
+      ) => typeof circuitInput | null
+    ) => {
+      if (viewSelectedCells.length === 0) return;
+      const afterWires = deleteWires(circuitInput, viewSelectedCells);
+      const base = afterWires ?? circuitInput;
+      const afterParts = removeUiPartsAt(base, viewSelectedCells);
+      const updated = afterParts ?? afterWires;
+      if (updated !== null) setCircuitInput(updated);
+    },
+    [viewSelectedCells, circuitInput, setCircuitInput]
+  );
 
-  // 関連するWireも削除
-  const handleDeleteWithRelated = useCallback(() => {
-    if (viewSelectedCells.length === 0) return;
-    const updated = deleteRelatedWires(circuitInput, viewSelectedCells);
-    if (updated !== null) {
-      setCircuitInput(updated);
-    }
-  }, [viewSelectedCells, circuitInput, setCircuitInput]);
+  // 削除（選択の中のワイヤと、選択したセルの UI パーツ）
+  const handleDelete = useCallback(
+    () => deleteWithParts(deleteSelectedWires),
+    [deleteWithParts]
+  );
+
+  // 関連するWireも削除（選択に関わるワイヤと、選択したセルの UI パーツ）
+  const handleDeleteWithRelated = useCallback(
+    () => deleteWithParts(deleteRelatedWires),
+    [deleteWithParts]
+  );
 
   // 開いているタブの CircuitRef 一覧
   const openCircuitRefs = useMemo(
@@ -322,6 +357,8 @@ export function CircuitContainer({
         placementTarget={placementTarget}
         onPlacementTargetChange={setPlacementTarget}
         isSubCircuit={isSubCircuit}
+        partKind={partKind}
+        onPartKindChange={setPartKind}
       />
       <div className={styles.body}>
         <CircuitListSidebar
@@ -348,6 +385,8 @@ export function CircuitContainer({
                 onPlaceModule={handlePlaceModule}
                 onPlaceInputPort={handlePlaceInputPort}
                 onPlaceOutputPort={handlePlaceOutputPort}
+                onPlacePart={handlePlacePart}
+                onEditError={setErrorMessage}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   if (mode !== 'view') return;

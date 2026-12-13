@@ -7,7 +7,11 @@ import {
   viewSelectedCellsAtom,
   selectionRectAtom,
 } from '../stores/selectionAtom';
-import { addWire, removeWire } from '../services/circuitOperations';
+import {
+  addWire,
+  removeWire,
+  validateWireAddition,
+} from '../services/circuitOperations';
 import { CELL_GAP, posKey } from '../utils/gridGeometry';
 import { interactionReducer } from './gridInteractionReducer';
 import type { InteractionState } from './gridInteractionReducer';
@@ -24,6 +28,10 @@ export interface UseGridInteractionParams {
   onPlaceModule?: (pos: Pos) => void;
   onPlaceInputPort?: (pos: Pos) => void;
   onPlaceOutputPort?: (pos: Pos) => void;
+  /** place-part モードでクリックしたセルに UI パーツを置く */
+  onPlacePart?: (pos: Pos) => void;
+  /** 編集を拒否した理由を伝える（ErrorPopup に出す） */
+  onEditError?: (message: string) => void;
 }
 
 export interface UseGridInteractionResult {
@@ -74,6 +82,8 @@ export function useGridInteraction(
     onPlaceModule,
     onPlaceInputPort,
     onPlaceOutputPort,
+    onPlacePart,
+    onEditError,
   } = params;
 
   const [state, dispatch] = useReducer(interactionReducer, { kind: 'idle' });
@@ -111,6 +121,11 @@ export function useGridInteraction(
         return;
       }
 
+      if (mode === 'place-part') {
+        onPlacePart?.(pos);
+        return;
+      }
+
       if (state.kind === 'dragging') return;
 
       // cell-selected 状態で 2 つ目のセルが選択された場合、Wire 操作を実行
@@ -119,8 +134,13 @@ export function useGridInteraction(
         const dst = pos;
         if (!(src.x === dst.x && src.y === dst.y)) {
           if (mode === 'positive' || mode === 'negative') {
-            const updated = addWire(circuitInput, src, dst, mode);
-            if (updated !== null) setCircuitInput(updated);
+            const error = validateWireAddition(circuitInput, dst);
+            if (error !== null) {
+              onEditError?.(error);
+            } else {
+              const updated = addWire(circuitInput, src, dst, mode);
+              if (updated !== null) setCircuitInput(updated);
+            }
           } else if (mode === 'delete') {
             const updated = removeWire(circuitInput, src, dst);
             if (updated !== null) setCircuitInput(updated);
@@ -141,6 +161,8 @@ export function useGridInteraction(
       onPlaceModule,
       onPlaceInputPort,
       onPlaceOutputPort,
+      onPlacePart,
+      onEditError,
     ]
   );
 

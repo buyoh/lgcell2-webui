@@ -98,6 +98,9 @@ export function GridWires({
             y2={y2}
             className={cx(styles.wire, WIRE_CLASS[wire.kind].line)}
             markerEnd={`url(#${markerId[wire.kind]})`}
+            // ワイヤにはクリックの処理がない。線がポインタを取ると、下のセル・UI パーツ・モジュールの
+            // 当たり判定に届かず、SVG まで伝わって矩形選択が始まるため、受けない
+            pointerEvents="none"
           />
         );
       })}

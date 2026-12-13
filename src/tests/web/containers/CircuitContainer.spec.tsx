@@ -12,8 +12,10 @@ import { projectAtom } from '../../../web/stores/projectAtom';
 import type { EditorMode, PanelState } from '../../../web/types/circuit';
 import {
   editorModeAtom,
+  partKindAtom,
   placementTargetAtom,
 } from '../../../web/stores/editorAtom';
+import { viewSelectedCellsAtom } from '../../../web/stores/selectionAtom';
 import type { CircuitJson } from 'lgcell2-core';
 import { failingSimulatorFactory } from '../fixtures/simulator-stub';
 import { CircuitValidatorStub } from '../fixtures/circuit-validator-stub';
@@ -287,6 +289,97 @@ describe('CircuitContainer', () => {
       clickCell(20, 5);
 
       expect(store.get(projectAtom).defs!.A.modules).toHaveLength(2);
+    });
+  });
+
+  describe('UI パーツの配置', () => {
+    it('ツールバーで UI Part を選んでセルをクリックすると描かれ、もう一度クリックすると消える', () => {
+      const store = createStore();
+      renderContainer(store);
+      fireEvent.click(screen.getByRole('button', { name: 'UI Part' }));
+
+      clickCell(2, 1);
+      expect(
+        document.querySelector('[data-part="toggle_btn"][data-part-pos="2,1"]')
+      ).not.toBeNull();
+      expect(store.get(projectAtom).components).toEqual([
+        { type: 'toggle_btn', target: [2, 1] },
+      ]);
+
+      clickCell(2, 1);
+      expect(document.querySelector('[data-part]')).toBeNull();
+    });
+
+    it('選んだ種類のパーツを置く', () => {
+      const store = withMode(createStore(), 'place-part');
+      store.set(partKindAtom, 'cell_light');
+      renderContainer(store);
+
+      clickCell(3, 3);
+
+      expect(store.get(projectAtom).components).toEqual([
+        { type: 'cell_light', target: [3, 3] },
+      ]);
+    });
+
+    it('ワイヤの入力があるセルにボタンを置くとエラーを表示し、置かない', () => {
+      const store = withMode(createStore(), 'place-part');
+      const project: CircuitJson = {
+        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      };
+      store.set(projectAtom, project);
+      renderContainer(store);
+
+      clickCell(1, 0);
+
+      expect(
+        screen.getByText('ボタンのセルにはワイヤを入力できません')
+      ).toBeDefined();
+      expect(store.get(projectAtom)).toBe(project);
+    });
+
+    it('サブ回路のタブでは置けない', () => {
+      const project: CircuitJson = {
+        wires: [],
+        defs: { Sub1: { wires: [], in: [[0, 0]], out: [[3, 0]] } },
+      };
+      const store = withMode(
+        setupSubCircuitStore(project, 'Sub1'),
+        'place-part'
+      );
+      renderContainer(store);
+
+      clickCell(1, 0);
+
+      expect(
+        screen.getByText('サブ回路には UI パーツを配置できません')
+      ).toBeDefined();
+      expect(store.get(projectAtom).defs!.Sub1.components).toBeUndefined();
+    });
+
+    it('コンテキストメニューの Delete で、選択したセルの UI パーツが消える（ワイヤのないパーツも）', () => {
+      const store = createStore();
+      store.set(projectAtom, {
+        wires: [],
+        components: [
+          { type: 'cell_light', target: [1, 1] },
+          { type: 'generator', target: [1, 1], pattern: '1' },
+          { type: 'push_btn', target: [4, 4] },
+        ],
+      });
+      renderContainer(store);
+      // マウント時のモード変更の effect が選択をクリアするので、描画の後で選択する
+      act(() => {
+        store.set(viewSelectedCellsAtom, [{ x: 1, y: 1 }]);
+      });
+
+      fireEvent.contextMenu(document.querySelector('[data-cell="1,1"]')!);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+
+      expect(store.get(projectAtom).components).toEqual([
+        { type: 'generator', target: [1, 1], pattern: '1' },
+        { type: 'push_btn', target: [4, 4] },
+      ]);
     });
   });
 });

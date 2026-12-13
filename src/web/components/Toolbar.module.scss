@@ -45,6 +45,11 @@
   --button-fg: #{$text-on-color};
 }
 
+.modePlacePart {
+  --button-bg: #{$mode-place-part};
+  --button-fg: #{$text-on-color};
+}
+
 .modeInputPort {
   --button-bg: #{$mode-input-port};
   --button-fg: #{$text-on-color};

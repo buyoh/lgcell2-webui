@@ -1,5 +1,7 @@
 import React from 'react';
-import type { EditorMode } from '../types/circuit';
+import type { EditorMode, UiPartKind } from '../types/circuit';
+import { UI_PART_KINDS, isUiPartKind } from '../services/ui-part-operations';
+import { UI_PART_LABEL } from './ui-part-labels';
 import { MAX_CELL_SIZE, MIN_CELL_SIZE } from '../utils/gridGeometry';
 import { Field } from './ui/Field';
 import { InputNumber } from './ui/InputNumber';
@@ -16,6 +18,8 @@ export interface ToolbarProps {
   placementTarget: string | null;
   onPlacementTargetChange: (name: string | null) => void;
   isSubCircuit: boolean;
+  partKind: UiPartKind;
+  onPartKindChange: (kind: UiPartKind) => void;
 }
 
 /**
@@ -30,6 +34,7 @@ export const MODE_CLASS: Record<EditorMode, string | undefined> = {
   negative: styles.modeNegative,
   delete: styles.modeDelete,
   'place-sub': styles.modePlaceSub,
+  'place-part': styles.modePlacePart,
   'place-input-port': styles.modeInputPort,
   'place-output-port': styles.modeOutputPort,
 };
@@ -40,6 +45,7 @@ const MODES: { value: EditorMode; label: string }[] = [
   { value: 'negative', label: 'Negative' },
   { value: 'delete', label: 'Delete' },
   { value: 'place-sub', label: 'Place' },
+  { value: 'place-part', label: 'UI Part' },
 ];
 
 const PORT_MODES: { value: EditorMode; label: string }[] = [
@@ -57,6 +63,8 @@ export function Toolbar({
   placementTarget,
   onPlacementTargetChange,
   isSubCircuit,
+  partKind,
+  onPartKindChange,
 }: ToolbarProps): React.ReactNode {
   const noSubCircuits = subCircuitNames.length === 0;
 
@@ -68,7 +76,10 @@ export function Toolbar({
         options={MODES.map((m) => ({
           ...m,
           className: MODE_CLASS[m.value],
-          disabled: m.value === 'place-sub' && noSubCircuits,
+          disabled:
+            (m.value === 'place-sub' && noSubCircuits) ||
+            // UI パーツは Main 回路にだけ置ける（定義の中への配置は範囲外）
+            (m.value === 'place-part' && isSubCircuit),
         }))}
         onChange={onModeChange}
       />
@@ -84,6 +95,24 @@ export function Toolbar({
                 label: name,
               }))}
               onChange={(name) => onPlacementTargetChange(name || null)}
+            />
+          )}
+        </Field>
+      )}
+      {mode === 'place-part' && (
+        <Field inline tone="dark" label="Part:">
+          {({ id }) => (
+            <Select
+              id={id}
+              tone="dark"
+              value={partKind}
+              options={UI_PART_KINDS.map((kind) => ({
+                value: kind,
+                label: UI_PART_LABEL[kind],
+              }))}
+              onChange={(value: string) => {
+                if (isUiPartKind(value)) onPartKindChange(value);
+              }}
             />
           )}
         </Field>

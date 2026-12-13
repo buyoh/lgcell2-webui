@@ -5,6 +5,7 @@ import {
   relocateSubInput,
 } from '../../../web/stores/projectAtom';
 import { addModule } from '../../../web/services/circuitOperations';
+import { placeUiPart } from '../../../web/services/ui-part-operations';
 import {
   applyCircuitInput,
   resolveSimulationInput,
@@ -133,5 +134,28 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
     expect(result.error.message).not.toBe('');
     expect(result.error.subCircuitPath).toEqual(['wip']);
     expect(result.error.pos).toEqual({ x: 0, y: 3 });
+  });
+
+  it('placeUiPart で置いた toggle_btn と cell_light を core が受け付け、ボタンの値がライトのセルに届く', () => {
+    let circuit: CircuitJson = {
+      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+    };
+    for (const [kind, pos] of [
+      ['toggle_btn', { x: 0, y: 0 }],
+      ['cell_light', { x: 1, y: 0 }],
+    ] as const) {
+      const placed = placeUiPart(circuit, kind, pos);
+      assert(placed.success);
+      circuit = placed.circuitInput;
+    }
+
+    const sim = createOk(circuit);
+    expect(sim.getInteractiveInputs()).toEqual([
+      { instance: '', x: 0, y: 0, kind: 'toggle_btn', value: false },
+    ]);
+    sim.setInteractiveInput('', 0, 0, true);
+    const cells = toCellStateMap(sim.run(1n).cells);
+    expect(cells.get('1,0')).toBe(true);
+    sim.free();
   });
 });

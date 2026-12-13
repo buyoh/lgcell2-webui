@@ -55,4 +55,13 @@ describe('GridWires', () => {
       expect(classes.arrow, `${kind}.arrow`).toEqual(expect.any(String));
     }
   });
+
+  it('ワイヤの線はポインタのイベントを受けない（下のセル・UI パーツの当たり判定に通す）', () => {
+    const { getByTestId } = renderTwoGrids();
+    for (const line of Array.from(
+      getByTestId('grid-a').querySelectorAll('line')
+    )) {
+      expect(line).toHaveAttribute('pointer-events', 'none');
+    }
+  });
 });
