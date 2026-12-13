@@ -2,16 +2,8 @@ import React from 'react';
 import { renderHook, act } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { CircuitJson, WasmCellState } from 'lgcell2-core';
 import { useSimulation } from '../../../web/hooks/useSimulation';
-import type {
-  CreateSimulatorResult,
-  ISimulatorFactory,
-} from '../../../web/services/simulationService';
-import type { CircuitJson, DefJson, WasmCellState } from 'lgcell2-core';
-import {
-  SimulatorFactoryStub as StubSimulatorFactory,
-  SimulatorStub as StubSimulator,
-} from '../fixtures/simulator-stub';
 import { panelsAtom, activePanelIdAtom } from '../../../web/stores/panelAtom';
 import { projectAtom } from '../../../web/stores/projectAtom';
 import {
@@ -19,56 +11,56 @@ import {
   type CircuitRef,
   type PanelState,
 } from '../../../web/types/circuit';
+import { SimulatorFactoryStub } from '../fixtures/simulator-stub';
 
 const sampleInput: CircuitJson = {
   wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
 };
 
+/** Main が inv（in (0,0) → out (3,0)）を inv0 として置く */
+const withModule: CircuitJson = {
+  wires: [{ src: [0, 0], dst: [2, 0], kind: 'positive' }],
+  modules: [{ name: 'inv0', def: 'inv', in: [[2, 0]], out: [[3, 0]] }],
+  defs: {
+    inv: {
+      wires: [{ src: [0, 0], dst: [3, 0], kind: 'negative' }],
+      in: [[0, 0]],
+      out: [[3, 0]],
+    },
+  },
+};
+
 function makePanel(
   id: string,
-  circuitRef: CircuitRef = MAIN_CIRCUIT_REF
+  circuitRef: CircuitRef = MAIN_CIRCUIT_REF,
+  instancePath: string[] | null = null
 ): PanelState {
   return {
     id,
     circuitRef,
+    instancePath,
     viewportOffset: { x: 0, y: 0 },
     cellSize: 60,
   };
 }
 
-function setupStore(panels?: PanelState[], project: CircuitJson = sampleInput) {
+function setupStore(panels: PanelState[], project: CircuitJson = sampleInput) {
   const store = createStore();
-  if (panels) {
-    store.set(panelsAtom, panels);
-    store.set(activePanelIdAtom, panels[0].id);
-  }
+  store.set(panelsAtom, panels);
+  store.set(activePanelIdAtom, panels[0]?.id ?? null);
   store.set(projectAtom, project);
   return store;
 }
 
-function makeProjectWithSub(
-  mainInput: CircuitJson,
-  subId: string,
-  subInput: CircuitJson
-): CircuitJson {
-  const sub: DefJson = {
-    wires: subInput.wires,
-    in: [],
-    out: [],
-    modules: subInput.modules,
-  };
-  return {
-    wires: mainInput.wires,
-    components: mainInput.components,
-    modules: mainInput.modules,
-    defs: { [subId]: sub },
-  };
-}
-
-function createWrapper(store: ReturnType<typeof createStore>) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <Provider store={store}>{children}</Provider>;
-  };
+function renderSimulation(
+  factory: SimulatorFactoryStub,
+  store: ReturnType<typeof createStore>
+) {
+  return renderHook(() => useSimulation(factory), {
+    wrapper: ({ children }: React.PropsWithChildren) => (
+      <Provider store={store}>{children}</Provider>
+    ),
+  });
 }
 
 describe('useSimulation', () => {
@@ -81,113 +73,48 @@ describe('useSimulation', () => {
   });
 
   it('初期状態は stopped, tick=0', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
-
+    const { result } = renderSimulation(
+      new SimulatorFactoryStub(),
+      setupStore([makePanel('p1')])
+    );
     expect(result.current.status).toBe('stopped');
     expect(result.current.currentTick).toBe(0);
   });
 
-  it('start() を呼ぶと status が running になる', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
+  it('タブの数によらず、Main 回路のシミュレータを 1 つ作る（Main タブがなくても動く）', () => {
+    const factory = new SimulatorFactoryStub();
+    const { result } = renderSimulation(factory, setupStore([], withModule));
 
     act(() => {
-      result.current.start();
+      expect(result.current.start()).toBeNull();
     });
 
     expect(result.current.status).toBe('running');
+    expect(factory.createdSimulators).toHaveLength(1);
+    // 定義（defs）を含めて渡す（定義が無いと core が生成に失敗する）
+    expect(factory.createdInputs).toEqual([withModule]);
   });
 
-  it('start() で全パネルのシミュレータが生成される', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1'), makePanel('p2')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
+  it('200ms ごとに tick が進み、pause で止まり、start で再開する（再生成しない）', () => {
+    const factory = new SimulatorFactoryStub();
+    const { result } = renderSimulation(factory, setupStore([makePanel('p1')]));
 
     act(() => {
       result.current.start();
     });
-
-    expect(factory.createdSimulators).toHaveLength(2);
-  });
-
-  it('start() 後に 200ms 経過すると tick が進む', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      result.current.start();
-    });
-
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-
-    expect(result.current.currentTick).toBe(1);
-  });
-
-  it('start() 後に 600ms 経過すると tick が 3 になる', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      result.current.start();
-    });
-
     act(() => {
       vi.advanceTimersByTime(600);
     });
-
     expect(result.current.currentTick).toBe(3);
-  });
 
-  it('pause() を呼ぶと status が paused になりタイマーが止まる', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      result.current.start();
-    });
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
     act(() => {
       result.current.pause();
     });
-
-    const tickAfterPause = result.current.currentTick;
-
     act(() => {
       vi.advanceTimersByTime(400);
     });
-
     expect(result.current.status).toBe('paused');
-    expect(result.current.currentTick).toBe(tickAfterPause);
-  });
-
-  it('pause() 後に start() で再開できる', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
+    expect(result.current.currentTick).toBe(3);
 
     act(() => {
       result.current.start();
@@ -195,330 +122,143 @@ describe('useSimulation', () => {
     act(() => {
       vi.advanceTimersByTime(200);
     });
-    act(() => {
-      result.current.pause();
-    });
-    act(() => {
-      result.current.start();
-    });
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-
-    expect(result.current.status).toBe('running');
-    expect(result.current.currentTick).toBe(2);
+    expect(result.current.currentTick).toBe(4);
+    expect(factory.createdSimulators).toHaveLength(1);
   });
 
-  it('reset() を呼ぶと status が stopped になり tick が 0 に戻る', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
+  it('reset で stopped・tick 0 に戻り、シミュレータを解放してタイマーを止める', () => {
+    const factory = new SimulatorFactoryStub();
+    const { result } = renderSimulation(factory, setupStore([makePanel('p1')]));
 
     act(() => {
       result.current.start();
-    });
-    act(() => {
-      vi.advanceTimersByTime(400);
     });
     act(() => {
       result.current.reset();
+    });
+    act(() => {
+      vi.advanceTimersByTime(400);
     });
 
     expect(result.current.status).toBe('stopped');
     expect(result.current.currentTick).toBe(0);
+    expect(factory.createdSimulators[0].freed).toBe(true);
   });
 
-  it('reset() 後にタイマーが止まる', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
+  it('Main タブには Main のセルの値、定義の編集タブには値を出さない', () => {
+    const states: WasmCellState[] = [{ x: 0, y: 0, value: true }];
+    const factory = new SimulatorFactoryStub().withStates(withModule, states);
+    const store = setupStore(
+      [makePanel('main'), makePanel('def', { main: false, id: 'inv' })],
+      withModule
+    );
+    const { result } = renderSimulation(factory, store);
+
+    act(() => {
+      result.current.start();
     });
+
+    expect(result.current.getCellStates('main').get('0,0')).toBe(true);
+    expect(result.current.getCellStates('def').size).toBe(0);
+    expect(result.current.getCellStates('nonexistent').size).toBe(0);
+  });
+
+  it('インスタンスタブの値は、定義の本体のセルごとに getInstanceCell から求める', () => {
+    const factory = new SimulatorFactoryStub().withInstanceCells({
+      inv0: { '0,0': true, '3,0': false },
+    });
+    const store = setupStore(
+      [makePanel('inst', { main: false, id: 'inv' }, ['inv0'])],
+      withModule
+    );
+    const { result } = renderSimulation(factory, store);
+
+    act(() => {
+      result.current.start();
+    });
+
+    const cells = result.current.getCellStates('inst');
+    expect(cells.get('0,0')).toBe(true);
+    expect(cells.get('3,0')).toBe(false);
+    expect(result.current.getInstanceError('inst')).toBeNull();
+  });
+
+  it('開始後に追加したインスタンスのタブは値を空にし、stale を返す', () => {
+    // シミュレータは inv0 を知らない（instanceCells にない → unknown-instance）
+    const factory = new SimulatorFactoryStub();
+    const store = setupStore([makePanel('main')], withModule);
+    const { result } = renderSimulation(factory, store);
 
     act(() => {
       result.current.start();
     });
     act(() => {
-      result.current.reset();
+      store.set(panelsAtom, [
+        makePanel('main'),
+        makePanel('inst', { main: false, id: 'inv' }, ['inv0']),
+      ]);
+    });
+
+    expect(result.current.getCellStates('inst').size).toBe(0);
+    expect(result.current.getInstanceError('inst')).toBe('stale');
+  });
+
+  it('project で解決できないインスタンスのタブは値を空にする（stale にはしない）', () => {
+    const factory = new SimulatorFactoryStub();
+    const store = setupStore(
+      [makePanel('inst', { main: false, id: 'inv' }, ['none'])],
+      withModule
+    );
+    const { result } = renderSimulation(factory, store);
+
+    act(() => {
+      result.current.start();
+    });
+
+    expect(result.current.getCellStates('inst').size).toBe(0);
+    expect(result.current.getInstanceError('inst')).toBeNull();
+  });
+
+  it('タブを閉じても実行を続ける（シミュレータを解放しない）', () => {
+    const factory = new SimulatorFactoryStub();
+    const store = setupStore([makePanel('p1')]);
+    const { result } = renderSimulation(factory, store);
+
+    act(() => {
+      result.current.start();
+    });
+    act(() => {
+      store.set(panelsAtom, []);
+    });
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(result.current.status).toBe('running');
+    expect(result.current.currentTick).toBe(1);
+    expect(factory.createdSimulators[0].freed).toBe(false);
+  });
+
+  it('create が失敗したら開始せず、理由を返す', () => {
+    const error = {
+      code: 'self-loop',
+      message: 'self-loop',
+      subCircuitPath: [],
+      pos: { x: 0, y: 0 },
+    };
+    const factory = new SimulatorFactoryStub().failWith(error);
+    const { result } = renderSimulation(factory, setupStore([makePanel('p1')]));
+
+    let returned: unknown;
+    act(() => {
+      returned = result.current.start();
     });
     act(() => {
       vi.advanceTimersByTime(400);
     });
 
+    expect(returned).toEqual(error);
+    expect(result.current.status).toBe('stopped');
     expect(result.current.currentTick).toBe(0);
-  });
-
-  it('pause() 後の start() ではシミュレータが再生成されない', () => {
-    const factory = new StubSimulatorFactory();
-    const store = setupStore([makePanel('p1')]);
-    const { result } = renderHook(() => useSimulation(factory), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      result.current.start();
-    });
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-    act(() => {
-      result.current.pause();
-    });
-
-    const countBeforeResume = factory.createdSimulators.length;
-
-    act(() => {
-      result.current.start();
-    }); // resume
-
-    expect(factory.createdSimulators).toHaveLength(countBeforeResume);
-    expect(result.current.status).toBe('running');
-  });
-
-  describe('マルチパネルシミュレーション', () => {
-    it('複数パネルの同時シミュレーション: サブ回路パネルはスキップされる', () => {
-      const input1: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
-      };
-      const input2: CircuitJson = {
-        wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }],
-      };
-
-      const states1: WasmCellState[] = [{ x: 0, y: 0, value: true }];
-
-      const factory = new StubSimulatorFactory();
-      factory.withStates(input1, states1);
-      const subId = 'sub1';
-      const project = makeProjectWithSub(input1, subId, input2);
-
-      const store = setupStore(
-        [
-          makePanel('p1', MAIN_CIRCUIT_REF),
-          makePanel('p2', { main: false, id: subId }),
-        ],
-        project
-      );
-      const { result } = renderHook(() => useSimulation(factory), {
-        wrapper: createWrapper(store),
-      });
-
-      act(() => {
-        result.current.start();
-      });
-
-      // Main パネルのみシミュレーション対象
-      const cs1 = result.current.getCellStates('p1');
-      expect(cs1.get('0,0')).toBe(true);
-      // サブ回路パネルは空
-      const cs2 = result.current.getCellStates('p2');
-      expect(cs2.size).toBe(0);
-    });
-
-    it('getCellStates に存在しないパネル ID を渡すと空の CellStateMap を返す', () => {
-      const factory = new StubSimulatorFactory();
-      const store = setupStore([makePanel('p1')]);
-      const { result } = renderHook(() => useSimulation(factory), {
-        wrapper: createWrapper(store),
-      });
-
-      act(() => {
-        result.current.start();
-      });
-
-      const cs = result.current.getCellStates('nonexistent');
-      expect(cs.size).toBe(0);
-    });
-
-    it('パネルごとに異なる回路でもサブ回路パネルはスキップされる', () => {
-      const input1: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
-      };
-      const input2: CircuitJson = {
-        wires: [{ src: [5, 5], dst: [6, 5], kind: 'negative' }],
-      };
-
-      const factory = new StubSimulatorFactory();
-      const subId = 'sub1';
-      const project = makeProjectWithSub(input1, subId, input2);
-      const store = setupStore(
-        [
-          makePanel('p1', MAIN_CIRCUIT_REF),
-          makePanel('p2', { main: false, id: subId }),
-        ],
-        project
-      );
-      const { result } = renderHook(() => useSimulation(factory), {
-        wrapper: createWrapper(store),
-      });
-
-      act(() => {
-        result.current.start();
-      });
-
-      // Main パネルのみシミュレータが生成される
-      expect(factory.createdInputs).toHaveLength(1);
-      expect(factory.createdInputs[0]).toMatchObject({ wires: input1.wires });
-    });
-
-    it('Main とサブ回路参照で Main のみシミュレータが生成される', () => {
-      const inputMain: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
-        components: [
-          { type: 'generator', target: [0, 0], pattern: '1010', loop: true },
-        ],
-      };
-      const inputSub: CircuitJson = {
-        wires: [{ src: [9, 9], dst: [10, 9], kind: 'negative' }],
-      };
-      const subId = 'sub2';
-      const project = makeProjectWithSub(inputMain, subId, inputSub);
-      const factory = new StubSimulatorFactory();
-      const store = setupStore(
-        [
-          makePanel('p1', MAIN_CIRCUIT_REF),
-          makePanel('p2', { main: false, id: subId }),
-        ],
-        project
-      );
-
-      const { result } = renderHook(() => useSimulation(factory), {
-        wrapper: createWrapper(store),
-      });
-
-      act(() => {
-        result.current.start();
-      });
-
-      // Main のみ
-      expect(factory.createdInputs).toHaveLength(1);
-      expect(factory.createdInputs[0]).toMatchObject({
-        wires: inputMain.wires,
-        components: inputMain.components,
-      });
-    });
-
-    it('モジュールを含む Main 回路は、定義（defs）を含めてシミュレータを生成する（定義が無いと core が生成に失敗していた）', () => {
-      const project: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [2, 0], kind: 'positive' }],
-        modules: [{ def: 'inv', in: [[2, 0]], out: [[3, 0]] }],
-        defs: {
-          inv: {
-            wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
-            in: [[0, 0]],
-            out: [[1, 0]],
-          },
-        },
-      };
-      const factory = new StubSimulatorFactory();
-      const store = setupStore([makePanel('p1', MAIN_CIRCUIT_REF)], project);
-      const { result } = renderHook(() => useSimulation(factory), {
-        wrapper: createWrapper(store),
-      });
-
-      act(() => {
-        result.current.start();
-      });
-
-      expect(factory.createdInputs).toEqual([project]);
-    });
-  });
-
-  describe('シミュレータ生成失敗', () => {
-    const failure: CreateSimulatorResult = {
-      ok: false,
-      error: {
-        code: 'unknown',
-        message: 'stub',
-        subCircuitPath: [],
-        pos: null,
-      },
-    };
-
-    /** create() が失敗を返すファクトリ */
-    class FailingSimulatorFactory implements ISimulatorFactory {
-      readonly createdInputs: CircuitJson[] = [];
-      create(input: CircuitJson): CreateSimulatorResult {
-        this.createdInputs.push(input);
-        return failure;
-      }
-    }
-
-    it('create() が失敗するパネルはスキップし、他のパネルは正常に動作する', () => {
-      const input1: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
-      };
-      const input2: CircuitJson = {
-        wires: [{ src: [2, 2], dst: [3, 3], kind: 'negative' }],
-      };
-
-      const states1: WasmCellState[] = [{ x: 0, y: 0, value: true }];
-
-      /** 最初のパネルだけ成功し、2番目は null を返すファクトリ */
-      class PartialFailFactory implements ISimulatorFactory {
-        readonly created: StubSimulator[] = [];
-        private callCount = 0;
-        create(_input: CircuitJson): CreateSimulatorResult {
-          this.callCount++;
-          if (this.callCount === 1) {
-            const sim = new StubSimulator(states1);
-            this.created.push(sim);
-            return { ok: true, simulator: sim };
-          }
-          return failure;
-        }
-      }
-
-      const factory = new PartialFailFactory();
-      const subId = 'sub1';
-      const project = makeProjectWithSub(input1, subId, input2);
-      const store = setupStore(
-        [
-          makePanel('p1', MAIN_CIRCUIT_REF),
-          makePanel('p2', { main: false, id: subId }),
-        ],
-        project
-      );
-
-      const { result } = renderHook(() => useSimulation(factory), {
-        wrapper: createWrapper(store),
-      });
-
-      act(() => {
-        result.current.start();
-      });
-
-      // 成功パネルの状態は取得できる
-      const cs1 = result.current.getCellStates('p1');
-      expect(cs1.get('0,0')).toBe(true);
-
-      // 失敗パネルは空
-      const cs2 = result.current.getCellStates('p2');
-      expect(cs2.size).toBe(0);
-
-      expect(result.current.status).toBe('running');
-    });
-
-    it('全パネルで create() が失敗しても start は正常に完了する', () => {
-      const factory = new FailingSimulatorFactory();
-      const store = setupStore([makePanel('p1'), makePanel('p2')]);
-      const { result } = renderHook(() => useSimulation(factory), {
-        wrapper: createWrapper(store),
-      });
-
-      act(() => {
-        result.current.start();
-      });
-
-      expect(result.current.status).toBe('running');
-      expect(factory.createdInputs).toHaveLength(2);
-
-      // tick を進めてもクラッシュしない
-      act(() => {
-        vi.advanceTimersByTime(200);
-      });
-      expect(result.current.currentTick).toBe(0);
-    });
   });
 });

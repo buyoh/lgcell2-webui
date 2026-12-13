@@ -1,7 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import type { DefJson } from 'lgcell2-core';
-import type { CircuitRef } from '../types/circuit';
+import type { CellStateMap, CircuitRef, PanelId } from '../types/circuit';
+import { InspectorInstanceSection } from '../components/InspectorInstanceSection';
+import { panelsAtom } from '../stores/panelAtom';
+import { posKey } from '../utils/gridGeometry';
 import { activeCircuitRefAtom, circuitAtom } from '../stores/circuitAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { problemsAtom } from '../stores/problem-atom';
@@ -34,8 +37,19 @@ export interface InspectorContainerProps {
   /** モジュールの操作のハンドラ（CircuitContainer の useModuleOperations の戻り値） */
   moduleOps: Pick<
     UseModuleOperationsResult,
-    'selected' | 'rename' | 'reshape' | 'remove' | 'removeAt' | 'openDef'
+    | 'selected'
+    | 'rename'
+    | 'reshape'
+    | 'remove'
+    | 'removeAt'
+    | 'openDef'
+    | 'openInstanceAt'
+    | 'openInstanceDisabledReason'
   >;
+  /** パネルの表示値（useSimulation） */
+  getCellStates: (panelId: PanelId) => CellStateMap;
+  /** 値の tick。停止中は null */
+  tick: number | null;
 }
 
 /** 列の説明。「x=0（y=0〜1）」、空なら「なし」 */
@@ -59,7 +73,10 @@ function describeBand(def: DefJson): string {
 export function InspectorContainer({
   defManagement,
   moduleOps,
+  getCellStates,
+  tick,
 }: InspectorContainerProps): React.ReactNode {
+  const panels = useAtomValue(panelsAtom);
   const ref = useAtomValue(activeCircuitRefAtom);
   const activePanelId = useAtomValue(activePanelIdAtom);
   const [focusRequest, setFocusRequest] = useAtom(inspectorFocusRequestAtom);
@@ -86,6 +103,30 @@ export function InspectorContainer({
     return <InspectorPanel heading="Inspector" title="タブがありません" />;
   }
 
+  // インスタンスタブは読み取り専用のインスタンスのセクションだけを出す
+  const activePanel = panels.find((p) => p.id === activePanelId);
+  const instancePath = activePanel?.instancePath;
+  if (activePanel && instancePath && !ref.main) {
+    const def = getDef(project, ref.id);
+    const values = getCellStates(activePanel.id);
+    const valueAt = ([x, y]: [number, number]) => values.get(posKey(x, y));
+    return (
+      <InspectorPanel
+        heading="インスタンス"
+        title={instancePath[instancePath.length - 1]}
+      >
+        <InspectorInstanceSection
+          path={instancePath}
+          defName={ref.id}
+          inputValues={(def?.in ?? []).map(valueAt)}
+          outputValues={(def?.out ?? []).map(valueAt)}
+          tick={tick}
+          onOpenDef={() => defManagement.openCircuit(ref)}
+        />
+      </InspectorPanel>
+    );
+  }
+
   // モジュールを選んでいれば、モジュールのプロパティを出す
   const selected = moduleOps.selected;
   if (selected && selected.panelId === activePanelId) {
@@ -103,6 +144,13 @@ export function InspectorContainer({
           onRename={moduleOps.rename}
           onReshape={moduleOps.reshape}
           onRemove={() => moduleOps.remove()}
+          onOpenInstance={() =>
+            moduleOps.openInstanceAt(selected.panelId, selected.index)
+          }
+          openInstanceDisabledReason={moduleOps.openInstanceDisabledReason(
+            selected.panelId,
+            selected.index
+          )}
           focusNameRequested={focusRequest === 'instance-name'}
           onFocusRequestConsumed={consumeFocusRequest}
         />

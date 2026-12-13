@@ -1,0 +1,8 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.instance {
+  margin-left: $space-1;
+  color: $legend-instance;
+  font-size: $font-size-xs;
+}

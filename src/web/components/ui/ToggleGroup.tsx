@@ -10,6 +10,8 @@ export interface ToggleGroupOption<T extends string> {
   /** Button の variant="custom" に渡す配色クラス（--button-bg / --button-fg を設定するクラス） */
   className?: string;
   disabled?: boolean;
+  /** 補足（無効な理由など） */
+  title?: string;
 }
 
 export interface ToggleGroupProps<T extends string> {
@@ -60,6 +62,7 @@ export function ToggleGroup<T extends string>({
             pressed={option.value === value}
             className={option.className}
             disabled={option.disabled}
+            title={option.title}
             onClick={() => onChange(option.value)}
           >
             {option.label}

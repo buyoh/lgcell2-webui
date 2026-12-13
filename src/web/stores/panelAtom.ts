@@ -1,6 +1,8 @@
 import { atom } from 'jotai';
 import { splitAtom } from 'jotai/utils';
+import type { CircuitJson, ModuleJson } from 'lgcell2-core';
 import type { PanelId, PanelState, CircuitRef } from '../types/circuit';
+import { resolveCircuitInput } from '../utils/circuitResolver';
 import { MAIN_CIRCUIT_REF, circuitRefEquals } from '../types/circuit';
 import { DEFAULT_CELL_SIZE } from '../utils/gridGeometry';
 
@@ -11,6 +13,7 @@ export function createDefaultPanel(
   return {
     id: idGenerator(),
     circuitRef: MAIN_CIRCUIT_REF,
+    instancePath: null,
     viewportOffset: { x: 0, y: 0 },
     cellSize: DEFAULT_CELL_SIZE,
   };
@@ -22,18 +25,92 @@ export function openCircuitTab(
   circuitRef: CircuitRef,
   idGenerator: () => string = () => crypto.randomUUID()
 ): { panels: PanelState[]; panelId: PanelId } {
-  const existing = panels.find((p) =>
-    circuitRefEquals(p.circuitRef, circuitRef)
+  // 同じ定義の編集タブとインスタンスタブは別のタブ。編集タブだけを同一視する
+  const existing = panels.find(
+    (p) => !isInstancePanel(p) && circuitRefEquals(p.circuitRef, circuitRef)
   );
   if (existing) return { panels, panelId: existing.id };
 
   const newPanel: PanelState = {
     id: idGenerator(),
     circuitRef,
+    instancePath: null,
     viewportOffset: { x: 0, y: 0 },
     cellSize: DEFAULT_CELL_SIZE,
   };
   return { panels: [...panels, newPanel], panelId: newPanel.id };
+}
+
+/** インスタンスタブか（instancePath が null でない） */
+export function isInstancePanel(panel: PanelState): boolean {
+  return panel.instancePath !== undefined && panel.instancePath !== null;
+}
+
+/** 読み取り専用のパネルか。インスタンスタブは読み取り専用（中の値を観測するためのタブ） */
+export function isReadOnlyPanel(panel: PanelState): boolean {
+  return isInstancePanel(panel);
+}
+
+function samePath(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((name, i) => name === b[i]);
+}
+
+/** インスタンスタブを開く。同じパスのタブがあればそれを返す */
+export function openInstanceTab(
+  panels: PanelState[],
+  defName: string,
+  instancePath: string[],
+  idGenerator: () => string = () => crypto.randomUUID()
+): { panels: PanelState[]; panelId: PanelId } {
+  const existing = panels.find(
+    (p) => p.instancePath && samePath(p.instancePath, instancePath)
+  );
+  if (existing) return { panels, panelId: existing.id };
+  const newPanel: PanelState = {
+    id: idGenerator(),
+    circuitRef: { main: false, id: defName },
+    instancePath: [...instancePath],
+    viewportOffset: { x: 0, y: 0 },
+    cellSize: DEFAULT_CELL_SIZE,
+  };
+  return { panels: [...panels, newPanel], panelId: newPanel.id };
+}
+
+/**
+ * モジュールの改名に、開いているインスタンスタブの instancePath を追従させる。
+ * パスを先頭からたどり、host の本体の oldName のモジュール（改名したモジュール）を通る段の名前を newName にする。
+ * project は改名前のもの（たどるのに古い名前が要る）
+ */
+export function renameInstanceInPanels(
+  panels: PanelState[],
+  project: CircuitJson,
+  host: CircuitRef,
+  oldName: string,
+  newName: string
+): PanelState[] {
+  let changed = false;
+  const next = panels.map((panel) => {
+    const path = panel.instancePath;
+    if (!path) return panel;
+    let current: CircuitRef = MAIN_CIRCUIT_REF;
+    let renamedPath: string[] | null = null;
+    for (const [i, name] of path.entries()) {
+      if (circuitRefEquals(current, host) && name === oldName) {
+        renamedPath = [...path];
+        renamedPath[i] = newName;
+        break;
+      }
+      const modules: ModuleJson[] =
+        resolveCircuitInput(project, current).modules ?? [];
+      const m = modules.find((mod) => mod.name === name);
+      if (!m) break;
+      current = { main: false, id: m.def };
+    }
+    if (!renamedPath) return panel;
+    changed = true;
+    return { ...panel, instancePath: renamedPath };
+  });
+  return changed ? next : panels;
 }
 
 /** タブを閉じる。タブが0個になることも許容する */
@@ -87,4 +164,10 @@ export const activePanelAtom = atom((get) => {
   const idx = panels.findIndex((p) => p.id === activeId);
   if (idx < 0) return undefined;
   return panelAtoms[idx];
+});
+
+/** アクティブパネルが読み取り専用か（インスタンスタブ） */
+export const activePanelReadOnlyAtom = atom((get) => {
+  const panelAtom = get(activePanelAtom);
+  return panelAtom ? isReadOnlyPanel(get(panelAtom)) : false;
 });

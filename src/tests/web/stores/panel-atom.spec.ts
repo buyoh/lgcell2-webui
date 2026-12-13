@@ -9,6 +9,9 @@ import {
   panelAtomsAtom,
   panelsAtom,
   renameCircuitRefInPanels,
+  openInstanceTab,
+  renameInstanceInPanels,
+  isReadOnlyPanel,
 } from '../../../web/stores/panelAtom';
 import { MAIN_CIRCUIT_REF } from '../../../web/types/circuit';
 import type { PanelState, CircuitRef } from '../../../web/types/circuit';
@@ -197,6 +200,78 @@ describe('panelAtom', () => {
       ]);
       expect(result[0]).toBe(panels[0]);
       expect(renameCircuitRefInPanels(panels, 'none', 'z')).toBe(panels);
+    });
+  });
+
+  describe('インスタンスタブ', () => {
+    const ids = () => {
+      let n = 0;
+      return () => `id${n++}`;
+    };
+
+    it('openInstanceTab は同じパスのタブを返し、違うパスなら新しいタブを開く', () => {
+      const gen = ids();
+      const first = openInstanceTab([], 'ha', ['adder0', 'ha1'], gen);
+      expect(first.panels[0]).toMatchObject({
+        circuitRef: { main: false, id: 'ha' },
+        instancePath: ['adder0', 'ha1'],
+      });
+      expect(isReadOnlyPanel(first.panels[0])).toBe(true);
+      const same = openInstanceTab(first.panels, 'ha', ['adder0', 'ha1'], gen);
+      expect(same.panels).toBe(first.panels);
+      expect(same.panelId).toBe(first.panelId);
+      const other = openInstanceTab(first.panels, 'ha', ['adder0', 'ha0'], gen);
+      expect(other.panels).toHaveLength(2);
+    });
+
+    it('openCircuitTab は同じ定義のインスタンスタブを編集タブと同一視しない', () => {
+      const gen = ids();
+      const { panels } = openInstanceTab([], 'ha', ['ha0'], gen);
+      const opened = openCircuitTab(panels, { main: false, id: 'ha' }, gen);
+      expect(opened.panels).toHaveLength(2);
+      expect(opened.panels[1].instancePath).toBeNull();
+      expect(isReadOnlyPanel(opened.panels[1])).toBe(false);
+    });
+
+    it('renameInstanceInPanels は、改名したモジュールを通る段だけを書き換える', () => {
+      const project = {
+        wires: [],
+        modules: [{ name: 'adder0', def: 'adder', in: [], out: [] }],
+        defs: {
+          adder: {
+            wires: [],
+            in: [],
+            out: [],
+            modules: [{ name: 'ha1', def: 'ha', in: [], out: [] }],
+          },
+          ha: { wires: [], in: [], out: [] },
+        },
+      } as const;
+      const gen = ids();
+      let panels = openInstanceTab([], 'ha', ['adder0', 'ha1'], gen).panels;
+      panels = openInstanceTab(panels, 'adder', ['adder0'], gen).panels;
+      const host = { main: false, id: 'adder' } as const;
+      const result = renameInstanceInPanels(
+        panels,
+        structuredClone(project) as never,
+        host,
+        'ha1',
+        'half'
+      );
+      expect(result.map((p) => p.instancePath)).toEqual([
+        ['adder0', 'half'],
+        ['adder0'],
+      ]);
+      // Main の ha1 という名前のモジュールではないので、Main を host にした改名では変わらない
+      expect(
+        renameInstanceInPanels(
+          panels,
+          structuredClone(project) as never,
+          { main: true },
+          'ha1',
+          'x'
+        )
+      ).toBe(panels);
     });
   });
 });

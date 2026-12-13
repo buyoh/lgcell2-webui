@@ -1,0 +1,49 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-2;
+}
+
+.ports {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: $font-size-xs;
+
+  td {
+    padding: $space-0_5 $space-1;
+    border-bottom: $border-width solid $divider-inspector;
+  }
+}
+
+.in {
+  color: $legend-input-port;
+  font-weight: $font-weight-bold;
+}
+
+.out {
+  color: $legend-output-port;
+  font-weight: $font-weight-bold;
+}
+
+.on,
+.off {
+  padding: 0 $space-1;
+  border-radius: $radius-sm;
+  color: $text-on-color;
+}
+
+.on {
+  background-color: $value-on-bg;
+}
+
+.off {
+  background-color: $value-off-bg;
+}
+
+.none {
+  color: $text-on-dark-muted;
+}

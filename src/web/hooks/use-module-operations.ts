@@ -11,7 +11,13 @@ import {
   reshapeModule,
   reshapedPorts,
 } from '../services/circuitOperations';
-import { panelsAtom } from '../stores/panelAtom';
+import {
+  activePanelIdAtom,
+  isInstancePanel,
+  openInstanceTab,
+  panelsAtom,
+  renameInstanceInPanels,
+} from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
 import {
   inspectorFocusRequestAtom,
@@ -53,8 +59,17 @@ export interface UseModuleOperationsResult {
   removeAt: (host: CircuitRef, index: number) => void;
   /** 選択中のモジュールの定義を開く */
   openDef: () => void;
-  /** パネルの index のモジュールの定義を開く（ダブルクリック） */
+  /** パネルの index のモジュールの定義を開く */
   openDefAt: (panelId: PanelId, index: number) => void;
+  /** ダブルクリック。インスタンスタブでは中のインスタンスタブを、それ以外では定義のタブを開く */
+  activateAt: (panelId: PanelId, index: number) => void;
+  /** パネルの index のモジュールのインスタンスタブを開けない理由。開けるなら null */
+  openInstanceDisabledReason: (
+    panelId: PanelId,
+    index: number
+  ) => string | null;
+  /** パネルの index のモジュールのインスタンスタブを開く */
+  openInstanceAt: (panelId: PanelId, index: number) => void;
   /** Inspector のインスタンス名の欄にフォーカスする */
   focusName: () => void;
 }
@@ -172,6 +187,19 @@ export function useModuleOperations({
       const body = resolveCircuitInput(project, sel.host);
       const error = validateInstanceName(project, body, sel.index, name);
       if (error) return error;
+      // 開いているインスタンスタブのパスも新しい名前に追従させる（改名前の project でたどる）
+      if (sel.module.name !== undefined && name !== '') {
+        store.set(
+          panelsAtom,
+          renameInstanceInPanels(
+            store.get(panelsAtom),
+            project,
+            sel.host,
+            sel.module.name,
+            name
+          )
+        );
+      }
       commit(
         sel.panelId,
         sel.host,
@@ -220,6 +248,49 @@ export function useModuleOperations({
     [store, hostOf, openCircuit]
   );
 
+  const openInstanceDisabledReason = useCallback(
+    (panelId: PanelId, index: number): string | null => {
+      const panel = store.get(panelsAtom).find((p) => p.id === panelId);
+      if (!panel) return 'タブがありません';
+      // 定義の編集タブの中のモジュールは、ルートからのパスが決まらない（その定義は複数の場所で使われうる）
+      if (!panel.circuitRef.main && !isInstancePanel(panel)) {
+        return '定義の編集タブからは開けません。Main かインスタンスのタブから開いてください';
+      }
+      const m = resolveCircuitInput(store.get(projectAtom), panel.circuitRef)
+        .modules?.[index];
+      if (!m) return 'モジュールがありません';
+      if (m.name === undefined) return '名前を付けると開けます';
+      return null;
+    },
+    [store]
+  );
+
+  const openInstanceAt = useCallback(
+    (panelId: PanelId, index: number) => {
+      if (openInstanceDisabledReason(panelId, index) !== null) return;
+      const panel = store.get(panelsAtom).find((p) => p.id === panelId)!;
+      const m = resolveCircuitInput(store.get(projectAtom), panel.circuitRef)
+        .modules![index];
+      const { panels, panelId: opened } = openInstanceTab(
+        store.get(panelsAtom),
+        m.def,
+        [...(panel.instancePath ?? []), m.name!]
+      );
+      store.set(panelsAtom, panels);
+      store.set(activePanelIdAtom, opened);
+    },
+    [store, openInstanceDisabledReason]
+  );
+
+  const activateAt = useCallback(
+    (panelId: PanelId, index: number) => {
+      const panel = store.get(panelsAtom).find((p) => p.id === panelId);
+      if (panel && isInstancePanel(panel)) openInstanceAt(panelId, index);
+      else openDefAt(panelId, index);
+    },
+    [store, openInstanceAt, openDefAt]
+  );
+
   const focusName = useCallback(
     () => store.set(inspectorFocusRequestAtom, 'instance-name'),
     [store]
@@ -237,6 +308,9 @@ export function useModuleOperations({
     removeAt,
     openDef,
     openDefAt,
+    activateAt,
+    openInstanceDisabledReason,
+    openInstanceAt,
     focusName,
   };
 }

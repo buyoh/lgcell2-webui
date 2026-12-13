@@ -9,47 +9,48 @@ export interface ExecutionPanelProps {
   onStart: () => void;
   onPause: () => void;
   onReset: () => void;
-  isSubCircuit: boolean;
+  /** Main に問題があり、開始できない */
+  blocked: boolean;
+  /** 「Main に問題があります」のクリック（問題パネルを開く） */
+  onShowProblems: () => void;
 }
 
-/** ExecutionPanel — シミュレーション実行制御パネル */
+/** ExecutionPanel — シミュレーション実行制御パネル。どのタブを見ていても Main 回路を動かす */
 export function ExecutionPanel({
   status,
   tick,
   onStart,
   onPause,
   onReset,
-  isSubCircuit,
+  blocked,
+  onShowProblems,
 }: ExecutionPanelProps): React.ReactNode {
   const isRunning = status === 'running';
 
   return (
     <div className={styles.panel}>
-      {isSubCircuit && (
-        <span className={styles.info}>
-          サブ回路はシミュレーションできません
-        </span>
-      )}
-      <span className={styles.tick}>Tick: {isSubCircuit ? '--' : tick}</span>
+      <span className={styles.info}>Main をシミュレーション</span>
+      <span className={styles.tick}>Tick: {tick}</span>
       <div className={styles.buttons}>
         <Button
           variant="success"
           onClick={onStart}
-          disabled={isSubCircuit || isRunning}
+          disabled={isRunning || blocked}
         >
           play
         </Button>
-        <Button
-          variant="warning"
-          onClick={onPause}
-          disabled={isSubCircuit || !isRunning}
-        >
+        <Button variant="warning" onClick={onPause} disabled={!isRunning}>
           pause
         </Button>
-        <Button variant="danger" onClick={onReset} disabled={isSubCircuit}>
+        <Button variant="danger" onClick={onReset}>
           reset
         </Button>
       </div>
+      {blocked && (
+        <Button variant="subtle" size="sm" onClick={onShowProblems}>
+          <span className={styles.blocked}>⚠ Main に問題があります</span>
+        </Button>
+      )}
     </div>
   );
 }

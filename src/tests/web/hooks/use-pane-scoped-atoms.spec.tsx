@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { atom, createStore, Provider } from 'jotai';
 import React from 'react';
 import { describe, it, expect } from 'vitest';
+import type { CircuitJson } from 'lgcell2-core';
 import { usePaneScopedAtoms } from '../../../web/hooks/usePaneScopedAtoms';
 import type { PanelState } from '../../../web/types/circuit';
 import { projectAtom } from '../../../web/stores/projectAtom';
@@ -111,5 +112,32 @@ describe('usePaneScopedAtoms', () => {
     expect(project.wires).toEqual([
       { src: [9, 9], dst: [9, 8], kind: 'positive' },
     ]);
+  });
+
+  it('インスタンスタブ（読み取り専用）のパネルでは、circuitInputAtom に書いても project が変わらない', () => {
+    const store = createStore();
+    const project: CircuitJson = {
+      wires: [],
+      defs: { inv: { wires: [], in: [[0, 0]], out: [[3, 0]] } },
+    };
+    store.set(projectAtom, project);
+    const panelAtom = atom<PanelState>({
+      id: 'inst',
+      circuitRef: { main: false, id: 'inv' },
+      instancePath: ['inv0'],
+      viewportOffset: { x: 0, y: 0 },
+      cellSize: 60,
+    });
+    const { result } = renderHook(() => usePaneScopedAtoms(panelAtom), {
+      wrapper: createWrapper(store),
+    });
+
+    act(() => {
+      store.set(result.current.circuitInputAtom, {
+        wires: [{ src: [1, 0], dst: [2, 0], kind: 'positive' }],
+      });
+    });
+
+    expect(store.get(projectAtom)).toBe(project);
   });
 });

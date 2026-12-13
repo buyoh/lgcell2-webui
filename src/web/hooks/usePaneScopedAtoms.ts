@@ -4,6 +4,7 @@ import type { CircuitJson } from 'lgcell2-core';
 import type { Pos, PanelState } from '../types/circuit';
 import type { PaneAtoms } from './PaneAtomsContext';
 import { projectAtom } from '../stores/projectAtom';
+import { isReadOnlyPanel } from '../stores/panelAtom';
 import { parseCircuit } from '../services/circuitParser';
 import {
   applyCircuitInput,
@@ -60,6 +61,9 @@ export function usePaneScopedAtoms(
         (get) =>
           resolveCircuitInput(get(projectAtom), get(panelAtom).circuitRef),
         (get, set, update: CircuitJson) => {
+          // 最後の砦: インスタンスタブの circuitRef は定義を指すので、そのままでは定義に書けてしまう。
+          // 読み取り専用のパネルへの書き込みは何もしない
+          if (isReadOnlyPanel(get(panelAtom))) return;
           const ref = get(panelAtom).circuitRef;
           set(projectAtom, applyCircuitInput(get(projectAtom), ref, update));
         }

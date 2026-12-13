@@ -27,7 +27,12 @@ export interface ToolbarProps {
   onPartKindChange: (kind: UiPartKind) => void;
   placementWidth: number;
   onPlacementWidthChange: (width: number) => void;
+  /** 読み取り専用のタブ（インスタンスタブ）。編集モードを無効にし、モードを View として扱う */
+  readOnly?: boolean;
 }
+
+/** 読み取り専用のタブで無効にした編集モードの理由 */
+export const READ_ONLY_REASON = 'インスタンスは読み取り専用です';
 
 /**
  * モード → 配色クラス（--button-bg / --button-fg を設定するクラス）。
@@ -74,25 +79,29 @@ export function Toolbar({
   onPartKindChange,
   placementWidth,
   onPlacementWidthChange,
+  readOnly = false,
 }: ToolbarProps): React.ReactNode {
+  const effectiveMode: EditorMode = readOnly ? 'view' : mode;
   const noPlaceable = !placementCandidates.some((c) => c.placeable);
 
   return (
     <div className={styles.toolbar}>
       <ToggleGroup
         label="Mode:"
-        value={mode}
+        value={effectiveMode}
         options={MODES.map((m) => ({
           ...m,
           className: MODE_CLASS[m.value],
           disabled:
+            (readOnly && m.value !== 'view') ||
             (m.value === 'place-sub' && noPlaceable) ||
             // UI パーツは Main 回路にだけ置ける（定義の中への配置は範囲外）
             (m.value === 'place-part' && isSubCircuit),
+          title: readOnly && m.value !== 'view' ? READ_ONLY_REASON : undefined,
         }))}
         onChange={onModeChange}
       />
-      {mode === 'place-sub' && (
+      {effectiveMode === 'place-sub' && (
         <Field inline tone="dark" label="Sub:">
           {({ id }) => (
             <Select
@@ -109,7 +118,7 @@ export function Toolbar({
           )}
         </Field>
       )}
-      {mode === 'place-sub' && (
+      {effectiveMode === 'place-sub' && (
         <Field inline tone="dark" label="幅:">
           {({ id }) => (
             <InputNumber
@@ -124,7 +133,7 @@ export function Toolbar({
           )}
         </Field>
       )}
-      {mode === 'place-part' && (
+      {effectiveMode === 'place-part' && (
         <Field inline tone="dark" label="Part:">
           {({ id }) => (
             <Select
@@ -142,7 +151,7 @@ export function Toolbar({
           )}
         </Field>
       )}
-      {isSubCircuit && (
+      {isSubCircuit && !readOnly && (
         <ToggleGroup
           ariaLabel="Port"
           value={mode}

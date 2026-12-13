@@ -1,0 +1,10 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+// パンくず（インスタンスタブ）とグリッドを縦に並べる
+.pane {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}

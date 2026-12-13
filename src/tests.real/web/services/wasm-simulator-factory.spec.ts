@@ -158,4 +158,38 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
     expect(cells.get('1,0')).toBe(true);
     sim.free();
   });
+
+  it('ネストした定義の中のセルを、インスタンスパスで getInstanceCell から読める', () => {
+    // double_inverter の中に inverter を i0・i1 として 2 段つなぐ
+    const project: CircuitJson = {
+      wires: [],
+      components: [{ type: 'generator', target: [0, 0], pattern: '1' }],
+      modules: [
+        { name: 'a0', def: 'double_inverter', in: [[0, 0]], out: [[1, 0]] },
+      ],
+      defs: {
+        inverter: {
+          wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+          in: [[0, 0]],
+          out: [[1, 0]],
+        },
+        double_inverter: {
+          wires: [],
+          in: [[0, 0]],
+          out: [[3, 0]],
+          modules: [
+            { name: 'i0', def: 'inverter', in: [[0, 0]], out: [[1, 0]] },
+            { name: 'i1', def: 'inverter', in: [[1, 0]], out: [[3, 0]] },
+          ],
+        },
+      },
+    };
+    const sim = createOk(resolveSimulationInput(project));
+    sim.run(8n);
+    // i1 の出力 (1,0)（ローカル座標）は 2 回反転して入力と同じ 1
+    expect(sim.getInstanceCell('a0/i1', 1, 0)).toBe(true);
+    expect(sim.getInstanceCell('a0/i0', 1, 0)).toBe(false);
+    expect(() => sim.getInstanceCell('a0/none', 0, 0)).toThrow();
+    sim.free();
+  });
 });

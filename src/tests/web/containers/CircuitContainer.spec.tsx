@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
 import { CircuitContainer } from '../../../web/containers/CircuitContainer';
@@ -19,7 +19,11 @@ import { viewSelectedCellsAtom } from '../../../web/stores/selectionAtom';
 import { problemsAtom } from '../../../web/stores/problem-atom';
 import type { CircuitProblem } from '../../../web/types/circuit';
 import type { CircuitJson } from 'lgcell2-core';
-import { failingSimulatorFactory } from '../fixtures/simulator-stub';
+import {
+  SimulatorFactoryStub,
+  failingSimulatorFactory,
+} from '../fixtures/simulator-stub';
+import type { ISimulatorFactory } from '../../../web/services/simulationService';
 import { CircuitValidatorStub } from '../fixtures/circuit-validator-stub';
 
 /**
@@ -72,11 +76,12 @@ function createWrapper(
 
 function renderContainer(
   store: ReturnType<typeof createStore>,
-  validator: CircuitValidatorStub = new CircuitValidatorStub()
+  validator: CircuitValidatorStub = new CircuitValidatorStub(),
+  factory: ISimulatorFactory = failingSimulatorFactory()
 ): void {
   render(
     <CircuitContainer
-      simulatorFactory={failingSimulatorFactory()}
+      simulatorFactory={factory}
       circuitValidator={validator}
     />,
     { wrapper: createWrapper(store) }
@@ -731,6 +736,137 @@ describe('CircuitContainer', () => {
       expect(store.get(projectAtom).modules!.map((m) => m.name)).toEqual([
         'inv1',
       ]);
+    });
+  });
+
+  describe('シミュレーションとインスタンスタブ', () => {
+    const project: CircuitJson = {
+      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      modules: [{ name: 'inv0', def: 'inverter', in: [[1, 0]], out: [[2, 0]] }],
+      defs: {
+        inverter: {
+          wires: [{ src: [0, 0], dst: [3, 0], kind: 'negative' }],
+          in: [[0, 0]],
+          out: [[3, 0]],
+        },
+      },
+    };
+
+    function openInstanceOfInv0(): void {
+      fireEvent.mouseDown(
+        document.querySelector('[data-module-index="0"] [data-module-hit]')!,
+        { button: 0 }
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'インスタンスを開く' })
+      );
+    }
+
+    it('Main に問題があると Play を無効にし、「Main に問題があります」で問題パネルを開く', () => {
+      const problems: CircuitProblem[] = [
+        {
+          circuit: { main: true },
+          code: 'self-loop',
+          message: '自分自身へのワイヤがあります',
+          pos: { x: 0, y: 0 },
+        },
+      ];
+      const store = createStore();
+      store.set(problemsAtom, problems);
+      renderContainer(store, new CircuitValidatorStub(problems));
+
+      expect(screen.getByRole('button', { name: 'play' })).toBeDisabled();
+      fireEvent.click(
+        screen.getByRole('button', { name: '⚠ Main に問題があります' })
+      );
+      expect(
+        screen.getByRole('button', { name: /問題 \(1\)/ })
+      ).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('シミュレータを作れなければ開始せず、理由を出す', () => {
+      const store = createStore();
+      renderContainer(
+        store,
+        new CircuitValidatorStub(),
+        failingSimulatorFactory({
+          code: 'self-loop',
+          message: 'core message',
+          subCircuitPath: [],
+          pos: null,
+        })
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '自分自身へのワイヤがあります'
+      );
+      expect(screen.getByRole('button', { name: 'play' })).toBeEnabled();
+    });
+
+    it('Inspector の「インスタンスを開く」でインスタンスタブとパンくずを出し、編集モードを無効にする', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      renderContainer(store);
+
+      openInstanceOfInv0();
+
+      const active = store
+        .get(panelsAtom)
+        .find((p) => p.id === store.get(activePanelIdAtom))!;
+      expect(active.instancePath).toEqual(['inv0']);
+      const breadcrumb = screen.getByRole('navigation', {
+        name: 'インスタンスの階層',
+      });
+      expect(breadcrumb).toHaveTextContent('Main›inv0: inverter');
+      expect(screen.getByRole('button', { name: 'Positive' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Positive' })).toHaveAttribute(
+        'title',
+        'インスタンスは読み取り専用です'
+      );
+      expect(
+        screen.getByRole('complementary', { name: 'Inspector' })
+      ).toHaveTextContent('インスタンス');
+      // パンくずの Main で Main の編集タブに戻る
+      fireEvent.click(within(breadcrumb).getByRole('button', { name: 'Main' }));
+      const back = store
+        .get(panelsAtom)
+        .find((p) => p.id === store.get(activePanelIdAtom))!;
+      expect(back.circuitRef).toEqual({ main: true });
+      expect(back.instancePath ?? null).toBeNull();
+    });
+
+    it('実行中にインスタンスタブを閉じてもリセットしない', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      renderContainer(
+        store,
+        new CircuitValidatorStub(),
+        new SimulatorFactoryStub()
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+      openInstanceOfInv0();
+
+      fireEvent.click(screen.getByRole('button', { name: 'inv0 を閉じる' }));
+
+      expect(screen.getByRole('button', { name: 'pause' })).toBeEnabled();
+    });
+
+    it('開始後に追加したモジュールのインスタンスタブでは「リセットすると表示します」を出す', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      // シミュレータは inv0 を知らない（getInstanceCell が unknown-instance を投げる）
+      renderContainer(
+        store,
+        new CircuitValidatorStub(),
+        new SimulatorFactoryStub()
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+
+      openInstanceOfInv0();
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '開始後に追加・改名されたインスタンスです。リセットすると表示します'
+      );
     });
   });
 });

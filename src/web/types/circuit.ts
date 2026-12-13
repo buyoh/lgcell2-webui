@@ -155,6 +155,11 @@ export function circuitRefEquals(a: CircuitRef, b: CircuitRef): boolean {
 export interface PanelState {
   id: PanelId;
   circuitRef: CircuitRef;
+  /**
+   * インスタンスタブなら、ルートからのインスタンス名の列（例: ['adder0', 'ha1']）。
+   * circuitRef は最後のインスタンスの定義を指す。編集タブなら null（省略も null と同じ）
+   */
+  instancePath?: string[] | null;
   /** SVG viewBox のオフセット（SVG ピクセル座標） */
   viewportOffset: Pos;
   /** 1 セルあたりの描画サイズ（px） */

@@ -8,16 +8,33 @@ import { GridView } from '../components/GridView';
 import { problemsAtom } from '../stores/problem-atom';
 import { usePlacementPreview } from '../hooks/use-placement-preview';
 import type { ModuleKeyCommand } from '../hooks/useGridInteraction';
+import type { InstanceError } from '../hooks/useSimulation';
+import { InstanceBreadcrumb } from '../components/InstanceBreadcrumb';
+import { resolveInstancePath } from '../utils/circuitResolver';
+import styles from './PaneContainer.module.scss';
 import { projectAtom } from '../stores/projectAtom';
 import { selectedModuleViewAtom } from '../stores/selectionAtom';
 import { checkModuleEdit, movedPorts } from '../services/circuitOperations';
 import { circuitRefEquals } from '../types/circuit';
-import type { PanelId, PanelState, Pos, EditorMode } from '../types/circuit';
+import type {
+  PanelId,
+  PanelState,
+  Pos,
+  EditorMode,
+  SimulationStatus,
+} from '../types/circuit';
 
 export interface PaneContainerProps {
   activePanelId: PanelId;
   getCellStates: (id: PanelId) => Map<string, boolean>;
   mode: EditorMode;
+  /** アクティブなパネルが読み取り専用（インスタンスタブ）か */
+  readOnly?: boolean;
+  /** インスタンスタブの値を求められなかった理由（useSimulation） */
+  getInstanceError?: (id: PanelId) => InstanceError | null;
+  simulationStatus?: SimulationStatus;
+  /** パンくずの段のクリック。空のパスは Main */
+  onNavigateInstance?: (path: string[]) => void;
   onPlaceModule?: (pos: Pos) => void;
   onPlaceInputPort?: (pos: Pos) => void;
   onPlaceOutputPort?: (pos: Pos) => void;
@@ -63,6 +80,10 @@ function PaneInner({
   activePanelId,
   getCellStates,
   mode,
+  readOnly = false,
+  getInstanceError,
+  simulationStatus = 'stopped',
+  onNavigateInstance,
   onPlaceModule,
   onPlaceInputPort,
   onPlaceOutputPort,
@@ -128,36 +149,69 @@ function PaneInner({
       title: m.name ?? m.def,
     };
   }, [drag, circuitInput, project, panel.circuitRef]);
+
+  // グリッドの上の通知（値を表示しない理由など）
+  const instanceError = getInstanceError?.(panel.id) ?? null;
+  const path = panel.instancePath ?? null;
+  const notice = useMemo(() => {
+    if (path) {
+      if (resolveInstancePath(project, path) === null) {
+        return `インスタンス ${path.join('/')} が見つかりません`;
+      }
+      if (simulationStatus === 'stopped') {
+        return 'シミュレーションを開始すると値を表示します';
+      }
+      if (instanceError === 'stale') {
+        return '開始後に追加・改名されたインスタンスです。リセットすると表示します';
+      }
+      return null;
+    }
+    if (!panel.circuitRef.main && simulationStatus !== 'stopped') {
+      return '定義の編集中は値を表示しません。インスタンスを開くと値を表示できます';
+    }
+    return null;
+  }, [path, project, simulationStatus, instanceError, panel.circuitRef]);
   const preview = usePlacementPreview(interaction.hoverCell, panel.circuitRef);
 
   return (
     <PaneAtomsContext.Provider value={paneAtoms}>
-      <GridView
-        circuit={circuit}
-        cellStates={cellStates}
-        selectedCells={interaction.selectedCells}
-        handleCellClick={interaction.handleCellClick}
-        cellSize={panel.cellSize}
-        selectionRect={interaction.selectionRect}
-        isDragging={interaction.isDragging}
-        containerHandlers={interaction.containerHandlers}
-        svgHandlers={interaction.svgHandlers}
-        svgRef={svgRef}
-        onContextMenu={onContextMenu}
-        panelId={panel.id}
-        problems={problems}
-        ghost={
-          dragGhost ??
-          (preview && {
-            ports: preview.ports,
-            check: preview.check,
-            title: preview.defName,
-          })
-        }
-        selectedModuleIndex={selectedIndex}
-        draggingModuleIndex={drag?.index ?? null}
-        moduleHandlers={interaction.moduleHandlers}
-      />
+      <div className={styles.pane}>
+        {path && !panel.circuitRef.main && (
+          <InstanceBreadcrumb
+            path={path}
+            defName={panel.circuitRef.id}
+            onNavigate={(depth) => onNavigateInstance?.(path.slice(0, depth))}
+          />
+        )}
+        <GridView
+          circuit={circuit}
+          cellStates={cellStates}
+          selectedCells={interaction.selectedCells}
+          handleCellClick={interaction.handleCellClick}
+          cellSize={panel.cellSize}
+          selectionRect={interaction.selectionRect}
+          isDragging={interaction.isDragging}
+          containerHandlers={interaction.containerHandlers}
+          svgHandlers={interaction.svgHandlers}
+          svgRef={svgRef}
+          onContextMenu={onContextMenu}
+          panelId={panel.id}
+          problems={problems}
+          ghost={
+            dragGhost ??
+            (preview && {
+              ports: preview.ports,
+              check: preview.check,
+              title: preview.defName,
+            })
+          }
+          selectedModuleIndex={selectedIndex}
+          draggingModuleIndex={drag?.index ?? null}
+          moduleHandlers={interaction.moduleHandlers}
+          notice={notice}
+          readOnly={readOnly}
+        />
+      </div>
     </PaneAtomsContext.Provider>
   );
 }

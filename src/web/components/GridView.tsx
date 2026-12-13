@@ -54,6 +54,10 @@ export interface GridViewProps {
   draggingModuleIndex?: number | null;
   /** モジュールの当たり判定のイベント（null なら当たり判定なし） */
   moduleHandlers?: ModuleHandlers | null;
+  /** グリッドの上に出す通知（値を表示しない理由など） */
+  notice?: string | null;
+  /** 読み取り専用のタブ（インスタンスタブ）。帯の網掛けと問題の印を出さない（編集しない画面のため） */
+  readOnly?: boolean;
   /** 配置・移動のプレビュー */
   ghost?: Omit<GridModuleGhostProps, 'cellSize' | 'showLabels'> | null;
 }
@@ -77,6 +81,8 @@ export function GridView({
   selectedModuleIndex = null,
   draggingModuleIndex = null,
   moduleHandlers = null,
+  notice = null,
+  readOnly = false,
 }: GridViewProps): React.ReactNode {
   const { cells, wires, modules } = circuit;
 
@@ -185,7 +191,7 @@ export function GridView({
         />
 
         {/* 帯の外の網掛け（定義の編集タブ） */}
-        {circuit.subPorts && (
+        {circuit.subPorts && !readOnly && (
           <GridBand
             subPorts={circuit.subPorts}
             visible={{
@@ -238,7 +244,7 @@ export function GridView({
         )}
 
         {/* 問題のセル */}
-        <GridProblems problems={problems} cellSize={cellSize} />
+        {!readOnly && <GridProblems problems={problems} cellSize={cellSize} />}
 
         {/* 矩形選択オーバーレイ */}
         {selectionRect && (
@@ -252,6 +258,11 @@ export function GridView({
           />
         )}
       </svg>
+      {notice && (
+        <p className={styles.notice} role="status">
+          {notice}
+        </p>
+      )}
     </div>
   );
 }

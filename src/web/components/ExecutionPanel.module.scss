@@ -26,3 +26,8 @@
   display: flex;
   gap: $space-2;
 }
+
+.blocked {
+  color: $text-problem;
+  text-decoration: underline;
+}

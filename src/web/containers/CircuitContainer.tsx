@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom, useAtomValue, useStore } from 'jotai';
 import type { CircuitJson } from 'lgcell2-core';
 import { circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
 import { cellSizeAtom } from '../stores/viewportAtom';
@@ -12,10 +12,16 @@ import {
 import { viewSelectedCellsAtom, clipboardAtom } from '../stores/selectionAtom';
 import {
   activePanelIdAtom,
+  activePanelReadOnlyAtom,
+  isInstancePanel,
+  isReadOnlyPanel,
   openCircuitTab,
+  openInstanceTab,
   closeTab,
   panelsAtom,
 } from '../stores/panelAtom';
+import { problemMessage } from '../services/problem-messages';
+import { resolveInstancePath } from '../utils/circuitResolver';
 import {
   projectAtom,
   circuitRefsAtom,
@@ -101,19 +107,63 @@ export function CircuitContainer({
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const { status, currentTick, getCellStates, start, pause, reset } =
-    useSimulation(simulatorFactory);
+  const {
+    status,
+    currentTick,
+    getCellStates,
+    getInstanceError,
+    start,
+    pause,
+    reset,
+  } = useSimulation(simulatorFactory);
+  // インスタンスタブは読み取り専用。編集のハンドラは入口で拒否し、モードを View として扱う
+  const readOnly = useAtomValue(activePanelReadOnlyAtom);
+  const effectiveMode = readOnly ? 'view' : mode;
   useProjectValidation(circuitValidator);
   const defManagement = useDefManagement({
     isSimulationStopped: status === 'stopped',
     resetSimulation: reset,
   });
+  const store = useStore();
+  const isReadOnlyPanelId = useCallback(
+    (panelId: string) => {
+      const panel = store.get(panelsAtom).find((p) => p.id === panelId);
+      return panel ? isReadOnlyPanel(panel) : false;
+    },
+    [store]
+  );
   const moduleOps = useModuleOperations({
     onError: setErrorMessage,
     openCircuit: defManagement.openCircuit,
+    isReadOnlyPanel: isReadOnlyPanelId,
   });
   const problems = useAtomValue(problemsAtom);
   const [problemsExpanded, setProblemsExpanded] = useState(false);
+
+  // パンくずの段のクリック。空のパスは Main の編集タブ、それ以外はその階層のインスタンスタブを開く
+  const handleNavigateInstance = useCallback(
+    (path: string[]) => {
+      if (path.length === 0) {
+        defManagement.openCircuit(MAIN_CIRCUIT_REF);
+        return;
+      }
+      const defName = resolveInstancePath(store.get(projectAtom), path);
+      if (defName === null) return;
+      const opened = openInstanceTab(store.get(panelsAtom), defName, path);
+      store.set(panelsAtom, opened.panels);
+      store.set(activePanelIdAtom, opened.panelId);
+    },
+    [store, defManagement]
+  );
+
+  // Main に問題（Main に付いた問題と、依存先の問題）があれば開始しない
+  const mainBlocked = problems.some((p) => p.circuit.main);
+  const handleStart = useCallback(() => {
+    if (mainBlocked) return;
+    // 検証の debounce 中に押された場合に備え、生成に失敗したら理由を出す
+    const error = start();
+    if (error) setErrorMessage(problemMessage(error.code, error.message));
+  }, [mainBlocked, start]);
 
   // 問題のある回路（サイドバー・タブの ⚠）
   const problemCircuits = useMemo(
@@ -151,7 +201,7 @@ export function CircuitContainer({
   // 配置ハンドラ。プレビュー（usePlacementPreview）と同じ計算で置く。置いたモジュールには必ず名前を付ける
   const handlePlaceModule = useCallback(
     (pos: Pos) => {
-      if (!placementTarget || activeCircuitRef === null) return;
+      if (!placementTarget || activeCircuitRef === null || readOnly) return;
       const plan = planPlacement(
         project,
         activeCircuitRef,
@@ -180,12 +230,14 @@ export function CircuitContainer({
       activeCircuitRef,
       circuitInput,
       setCircuitInput,
+      readOnly,
     ]
   );
 
   // UI パーツの配置ハンドラ（Main 回路だけ。定義の中への配置は範囲外）
   const handlePlacePart = useCallback(
     (pos: Pos) => {
+      if (readOnly) return;
       if (activeCircuitRef === null || !activeCircuitRef.main) {
         setErrorMessage('サブ回路には UI パーツを配置できません');
         return;
@@ -197,13 +249,15 @@ export function CircuitContainer({
       }
       setCircuitInput(result.circuitInput);
     },
-    [activeCircuitRef, circuitInput, partKind, setCircuitInput]
+    [activeCircuitRef, circuitInput, partKind, setCircuitInput, readOnly]
   );
 
   // サブ回路のポート列再配置ハンドラ（サブ回路タブがアクティブなときのみ動作）
   const handlePlacePort = useCallback(
     (portType: 'input' | 'output', pos: Pos) => {
-      if (activeCircuitRef === null || activeCircuitRef.main) return;
+      if (activeCircuitRef === null || activeCircuitRef.main || readOnly) {
+        return;
+      }
       const sub = getDef(project, activeCircuitRef.id);
       if (!sub) return;
 
@@ -217,7 +271,7 @@ export function CircuitContainer({
       const id = activeCircuitRef.id;
       setProject((prev) => relocate(prev, id, pos));
     },
-    [activeCircuitRef, project, setProject]
+    [activeCircuitRef, project, setProject, readOnly]
   );
 
   const handlePlaceInputPort = useCallback(
@@ -239,6 +293,8 @@ export function CircuitContainer({
     y: number;
     /** セル用のメニューか、モジュール用のメニューか */
     kind: 'cells' | 'module';
+    /** モジュール用のメニューの対象（パネルと添字） */
+    module?: { panelId: string; index: number };
   } | null>(null);
 
   // モードの変更・タブの切り替えで、モジュールの選択をクリアする
@@ -266,7 +322,7 @@ export function CircuitContainer({
 
   // ペースト
   const handlePaste = useCallback(() => {
-    if (!clipboard || !contextMenu) return;
+    if (!clipboard || !contextMenu || readOnly) return;
     // コンテキストメニューの位置をペースト先とする（グリッド座標=0,0 を基準にペースト）
     const result = pasteSelection(circuitInput, clipboard, { x: 0, y: 0 });
     if (result.success) {
@@ -276,19 +332,19 @@ export function CircuitContainer({
         'Cannot paste: cells already exist at the target position.'
       );
     }
-  }, [clipboard, contextMenu, circuitInput, setCircuitInput]);
+  }, [clipboard, contextMenu, circuitInput, setCircuitInput, readOnly]);
 
   // ワイヤの削除に続けて、選択したセルの UI パーツを取り除く。どちらかが変われば書き戻す
   const deleteWithParts = useCallback(
     (deleteWires: (input: CircuitJson, cells: Pos[]) => CircuitJson | null) => {
-      if (viewSelectedCells.length === 0) return;
+      if (viewSelectedCells.length === 0 || readOnly) return;
       const afterWires = deleteWires(circuitInput, viewSelectedCells);
       const base = afterWires ?? circuitInput;
       const afterParts = removeUiPartsAt(base, viewSelectedCells);
       const updated = afterParts ?? afterWires;
       if (updated !== null) setCircuitInput(updated);
     },
-    [viewSelectedCells, circuitInput, setCircuitInput]
+    [viewSelectedCells, circuitInput, setCircuitInput, readOnly]
   );
 
   // 削除（選択の中のワイヤと、選択したセルの UI パーツ）
@@ -304,8 +360,9 @@ export function CircuitContainer({
   );
 
   // 開いているタブの CircuitRef 一覧
+  // サイドバーの「開いている」印は編集タブだけを数える（インスタンスタブは定義を編集しない）
   const openCircuitRefs = useMemo(
-    () => panels.map((p) => p.circuitRef),
+    () => panels.filter((p) => !isInstancePanel(p)).map((p) => p.circuitRef),
     [panels]
   );
 
@@ -327,11 +384,9 @@ export function CircuitContainer({
       const { panels: newPanels, panelId } = openCircuitTab(panels, newRef);
       setPanels(newPanels);
       setActivePanelId(panelId);
-      if (status !== 'stopped') {
-        reset();
-      }
+      // 単一のシミュレータは Main 回路を開始時点のまま持つので、定義を足しても実行に影響しない（リセットしない）
     },
-    [project, panels, setProject, setPanels, setActivePanelId, status, reset]
+    [project, panels, setProject, setPanels, setActivePanelId]
   );
 
   const handleValidateName = useCallback(
@@ -353,11 +408,9 @@ export function CircuitContainer({
           setActivePanelId(null);
         }
       }
-      if (status !== 'stopped') {
-        reset();
-      }
+      // タブを閉じても実行は続ける（シミュレータはタブと無関係に Main 回路を動かす）
     },
-    [panels, activePanelId, setPanels, setActivePanelId, status, reset]
+    [panels, activePanelId, setPanels, setActivePanelId]
   );
 
   const handleTabSelect = useCallback(
@@ -395,6 +448,7 @@ export function CircuitContainer({
         placementTarget={placementTarget}
         onPlacementTargetChange={setPlacementTarget}
         isSubCircuit={isSubCircuit}
+        readOnly={readOnly}
         partKind={partKind}
         onPartKindChange={setPartKind}
       />
@@ -422,7 +476,10 @@ export function CircuitContainer({
               <PaneContainer
                 activePanelId={activePanelId}
                 getCellStates={getCellStates}
-                mode={mode}
+                mode={effectiveMode}
+                readOnly={readOnly}
+                getInstanceError={getInstanceError}
+                simulationStatus={status}
                 onPlaceModule={handlePlaceModule}
                 onPlaceInputPort={handlePlaceInputPort}
                 onPlaceOutputPort={handlePlaceOutputPort}
@@ -436,17 +493,23 @@ export function CircuitContainer({
                   moduleOps.dragMove(activePanelId, index, delta)
                 }
                 onModuleDoubleClick={(index) =>
-                  moduleOps.openDefAt(activePanelId, index)
+                  moduleOps.activateAt(activePanelId, index)
                 }
-                onModuleContextMenu={(_index, e) =>
-                  setContextMenu({ x: e.clientX, y: e.clientY, kind: 'module' })
+                onModuleContextMenu={(index, e) =>
+                  setContextMenu({
+                    x: e.clientX,
+                    y: e.clientY,
+                    kind: 'module',
+                    module: { panelId: activePanelId, index },
+                  })
                 }
                 onModuleKey={(command) =>
                   moduleOps.handleKey(activePanelId, command)
                 }
+                onNavigateInstance={handleNavigateInstance}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  if (mode !== 'view') return;
+                  if (effectiveMode !== 'view') return;
                   setContextMenu({ x: e.clientX, y: e.clientY, kind: 'cells' });
                 }}
                 onClearSelection={() => setViewSelectedCells([])}
@@ -457,6 +520,8 @@ export function CircuitContainer({
         <InspectorContainer
           defManagement={defManagement}
           moduleOps={moduleOps}
+          getCellStates={getCellStates}
+          tick={status === 'stopped' ? null : currentTick}
         />
       </div>
       <ProblemsPanel
@@ -468,10 +533,11 @@ export function CircuitContainer({
       <ExecutionPanel
         status={status}
         tick={currentTick}
-        onStart={start}
+        onStart={handleStart}
         onPause={pause}
         onReset={reset}
-        isSubCircuit={isSubCircuit}
+        blocked={mainBlocked}
+        onShowProblems={() => setProblemsExpanded(true)}
       />
       <CreateSubCircuitDialog
         isOpen={isDialogOpen}
@@ -500,15 +566,29 @@ export function CircuitContainer({
           groups={
             contextMenu.kind === 'module'
               ? moduleMenuGroups({
-                  openInstanceDisabledReason: 'インスタンスタブは未対応です',
+                  readOnly,
+                  openInstanceDisabledReason: contextMenu.module
+                    ? moduleOps.openInstanceDisabledReason(
+                        contextMenu.module.panelId,
+                        contextMenu.module.index
+                      )
+                    : 'モジュールがありません',
                   onOpenDef: moduleOps.openDef,
-                  onOpenInstance: () => {},
+                  onOpenInstance: () => {
+                    if (contextMenu.module) {
+                      moduleOps.openInstanceAt(
+                        contextMenu.module.panelId,
+                        contextMenu.module.index
+                      );
+                    }
+                  },
                   onRename: moduleOps.focusName,
                   onRemove: () => moduleOps.remove(),
                   onRemoveWithWires: () =>
                     moduleOps.remove({ withWires: true }),
                 })
               : cellMenuGroups({
+                  readOnly,
                   hasSelection: viewSelectedCells.length > 0,
                   hasClipboard: clipboard !== null,
                   onCopy: handleCopy,

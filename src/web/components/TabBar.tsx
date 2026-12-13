@@ -4,6 +4,7 @@ import { circuitRefDisplayName } from '../types/circuit';
 import { MainBadge } from './MainBadge';
 import { NavList } from './ui/NavList';
 import { ProblemBadge } from './ProblemBadge';
+import styles from './TabBar.module.scss';
 
 /** TabBar — タブの一覧表示、切り替え、削除を行うコンポーネント */
 export interface TabBarProps {
@@ -31,15 +32,30 @@ export function TabBar({
       ariaLabel="開いている回路"
       removeLabel="閉じる"
       items={panels.map((panel) => {
-        const name = circuitRefDisplayName(panel.circuitRef);
+        const path = panel.instancePath;
+        const name = path
+          ? path[path.length - 1]
+          : circuitRefDisplayName(panel.circuitRef);
+        const title = path
+          ? `${path.join('/')} : ${circuitRefDisplayName(panel.circuitRef)}`
+          : undefined;
         return {
           key: panel.id,
           name,
           content: (
             <>
               {panel.circuitRef.main && <MainBadge />}
-              <span>{name}</span>
-              {hasProblem?.(panel.circuitRef) && <ProblemBadge />}
+              <span title={title}>{name}</span>
+              {path && (
+                <span
+                  role="img"
+                  aria-label="インスタンス"
+                  className={styles.instance}
+                >
+                  ◉
+                </span>
+              )}
+              {!path && hasProblem?.(panel.circuitRef) && <ProblemBadge />}
             </>
           ),
           current: panel.id === activePanelId,

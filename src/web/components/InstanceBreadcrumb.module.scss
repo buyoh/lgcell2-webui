@@ -1,0 +1,32 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: $space-1_5;
+  min-height: $breadcrumb-height;
+  padding: 0 $space-3;
+  background-color: $surface-breadcrumb;
+  border-bottom: $border-width solid $border-light;
+  color: $text-primary;
+  font-size: $font-size-sm;
+}
+
+// Button の variant="custom" に渡す配色
+.link {
+  --button-bg: transparent;
+  --button-fg: #{$link};
+  font-weight: $font-weight-regular;
+}
+
+.separator,
+.def {
+  color: $text-secondary;
+}
+
+.readOnly {
+  margin-left: auto;
+  color: $text-secondary;
+  font-size: $font-size-xs;
+}

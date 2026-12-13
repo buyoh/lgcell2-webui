@@ -118,3 +118,25 @@ export function resolveSubPorts(
     outputPorts: sub.out.map(([x, y]) => ({ x, y })),
   };
 }
+
+/**
+ * インスタンスパス（ルートからのインスタンス名の列）が指すインスタンスの定義名。
+ * project で解決できなければ null（名前のないモジュールはパスで指せない）
+ */
+export function resolveInstancePath(
+  project: CircuitJson,
+  path: readonly string[]
+): string | null {
+  if (path.length === 0) return null;
+  let modules = project.modules ?? [];
+  let defName: string | null = null;
+  for (const name of path) {
+    const m = modules.find((mod) => mod.name === name);
+    if (!m) return null;
+    const def = getDef(project, m.def);
+    if (!def) return null;
+    defName = m.def;
+    modules = def.modules ?? [];
+  }
+  return defName;
+}

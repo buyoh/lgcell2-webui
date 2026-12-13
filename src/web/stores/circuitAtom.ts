@@ -7,7 +7,7 @@ import {
   resolveCircuitInput,
   resolveSubPorts,
 } from '../utils/circuitResolver';
-import { activePanelAtom } from './panelAtom';
+import { activePanelAtom, activePanelReadOnlyAtom } from './panelAtom';
 import { projectAtom } from './projectAtom';
 
 /** アクティブパネルの回路参照（タブが無い場合は null） */
@@ -36,6 +36,8 @@ export const circuitInputAtom = atom(
   (get, set, update: CircuitJson | ((prev: CircuitJson) => CircuitJson)) => {
     const ref = get(activeCircuitRefAtom);
     if (!ref) return;
+    // 読み取り専用のパネル（インスタンスタブ）には書かない（最後の砦）
+    if (get(activePanelReadOnlyAtom)) return;
     const newInput =
       typeof update === 'function' ? update(get(circuitInputAtom)) : update;
     set(projectAtom, applyCircuitInput(get(projectAtom), ref, newInput));
