@@ -1,5 +1,5 @@
 import { assert, describe, it, expect } from 'vitest';
-import type { CircuitJson } from 'lgcell2-core';
+import type { CircuitJson, ComponentJson } from 'lgcell2-core';
 import {
   addWire,
   removeWire,
@@ -9,7 +9,6 @@ import {
   pasteSelection,
   deleteSelectedWires,
   deleteRelatedWires,
-  computeModulePorts,
   validateModulePlacement,
   addModule,
 } from '../../../web/services/circuitOperations';
@@ -327,209 +326,285 @@ describe('deleteRelatedWires', () => {
   });
 });
 
-// --- computeModulePorts ---
-
-describe('computeModulePorts', () => {
-  it('入出力ポートの座標が正しく算出される', () => {
-    const subCircuit = {
-      wires: [],
-      in: [
-        [0, 0],
-        [0, 1],
-      ] as [number, number][],
-      out: [
-        [1, 0],
-        [1, 1],
-        [1, 2],
-      ] as [number, number][],
-    };
-    const result = computeModulePorts(subCircuit, { x: 3, y: 5 });
-    expect(result.in).toEqual([
-      [3, 5],
-      [3, 6],
-    ]);
-    expect(result.out).toEqual([
-      [4, 5],
-      [4, 6],
-      [4, 7],
-    ]);
-    // occupiedCells は 2 × max(2,3) = 6 セル
-    expect(result.occupiedCells).toHaveLength(6);
-    expect(result.occupiedCells).toEqual([
-      [3, 5],
-      [4, 5],
-      [3, 6],
-      [4, 6],
-      [3, 7],
-      [4, 7],
-    ]);
-  });
-
-  it('入力のみのサブ回路', () => {
-    const subCircuit = {
-      wires: [],
-      in: [[0, 0]] as [number, number][],
-      out: [] as [number, number][],
-    };
-    const result = computeModulePorts(subCircuit, { x: 0, y: 0 });
-    expect(result.in).toEqual([[0, 0]]);
-    expect(result.out).toEqual([]);
-  });
-
-  it('出力のみのサブ回路', () => {
-    const subCircuit = {
-      wires: [],
-      in: [] as [number, number][],
-      out: [[1, 0]] as [number, number][],
-    };
-    const result = computeModulePorts(subCircuit, { x: 2, y: 3 });
-    expect(result.in).toEqual([]);
-    expect(result.out).toEqual([[3, 3]]);
-  });
-});
-
 // --- validateModulePlacement ---
 
 describe('validateModulePlacement', () => {
-  const subWithPorts = {
-    wires: [],
-    in: [[0, 0]] as [number, number][],
-    out: [[1, 0]] as [number, number][],
+  const MAIN = { main: true } as const;
+  /** 1 入力 1 出力の定義 inv と、空のポートを持つ定義 */
+  const defs: CircuitJson['defs'] = {
+    inv: { wires: [], in: [[0, 0]], out: [[2, 0]] },
+    noIn: { wires: [], in: [], out: [[2, 0]] },
+    noOut: { wires: [], in: [[0, 0]], out: [] },
   };
-
-  const subNoPorts = {
+  const ports = (inX: number, outX: number, y = 0) => ({
+    in: [[inX, y]] as [number, number][],
+    out: [[outX, y]] as [number, number][],
+  });
+  const project = (
+    main: Partial<CircuitJson>,
+    extraDefs = {}
+  ): CircuitJson => ({
     wires: [],
-    in: [] as [number, number][],
-    out: [] as [number, number][],
-  };
-
-  it('ポートなしサブ回路はエラー', () => {
-    const result = validateModulePlacement(emptyCircuit, subNoPorts, {
-      x: 0,
-      y: 0,
-    });
-    expect(result).toBe('サブ回路にポートが定義されていません');
+    ...main,
+    defs: { ...defs, ...extraDefs },
   });
 
-  it('既存モジュールとの重複を検出', () => {
-    const circuit: CircuitJson = {
-      wires: [],
-      modules: [
-        {
-          def: 'other',
+  it('#1 定義がなければ拒否する', () => {
+    const check = validateModulePlacement(
+      project({}),
+      MAIN,
+      'none',
+      ports(0, 1)
+    );
+    expect(check).toEqual({
+      ok: false,
+      reason: '定義 none がありません',
+      cells: [],
+    });
+  });
+
+  it('#2 入力か出力のどちらかが空の定義は拒否する', () => {
+    for (const name of ['noIn', 'noOut']) {
+      const check = validateModulePlacement(
+        project({}),
+        MAIN,
+        name,
+        ports(0, 1)
+      );
+      assert(!check.ok);
+      expect(check.reason).toBe(
+        '入力・出力ポートが両方ある定義だけを配置できます'
+      );
+    }
+  });
+
+  it('#3 host へ到達できる定義（自身・間接的な循環）は拒否する', () => {
+    const p = project(
+      {},
+      {
+        a: {
+          wires: [],
           in: [[0, 0]],
-          out: [[1, 0]],
+          out: [[3, 0]],
+          modules: [{ def: 'b', in: [[1, 0]], out: [[2, 0]] }],
         },
-      ],
-    };
-    const result = validateModulePlacement(circuit, subWithPorts, {
-      x: 0,
-      y: 0,
-    });
-    expect(result).toBe('他のモジュールと重複しています');
+        b: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+      }
+    );
+    for (const [host, target] of [
+      ['a', 'a'],
+      ['b', 'a'],
+    ]) {
+      const check = validateModulePlacement(
+        p,
+        { main: false, id: host },
+        target,
+        ports(1, 2)
+      );
+      assert(!check.ok);
+      expect(check.reason).toBe('循環参照になるため配置できません');
+    }
   });
 
-  it('出力ポートへの入力ワイヤを検出', () => {
-    const circuit: CircuitJson = {
+  it('#4 出力ポートのセルにワイヤが入っていれば拒否し、そのセルを返す', () => {
+    const p = project({
       wires: [{ src: [5, 5], dst: [1, 0], kind: 'positive' }],
-    };
-    const result = validateModulePlacement(circuit, subWithPorts, {
-      x: 0,
-      y: 0,
     });
-    expect(result).toBe('出力ポートに入力ワイヤが接続されています');
+    const check = validateModulePlacement(p, MAIN, 'inv', ports(0, 1));
+    expect(check).toEqual({
+      ok: false,
+      reason: '出力ポート 0 (1, 0) にワイヤが入っています',
+      cells: [{ x: 1, y: 0 }],
+    });
   });
 
-  it('有効な配置は null を返す', () => {
-    const result = validateModulePlacement(emptyCircuit, subWithPorts, {
-      x: 0,
-      y: 0,
+  it('#5 ほかのモジュールの出力と重なれば拒否する', () => {
+    const p = project({
+      modules: [{ name: 'inv0', def: 'inv', in: [[0, 0]], out: [[1, 0]] }],
     });
-    expect(result).toBeNull();
+    const check = validateModulePlacement(p, MAIN, 'inv', ports(-3, 1));
+    assert(!check.ok);
+    expect(check.reason).toBe(
+      '出力ポート 0 (1, 0) は inv0 の出力と重なっています'
+    );
+    expect(check.cells).toEqual([{ x: 1, y: 0 }]);
   });
 
-  it('ワイヤ端点が占有領域にある場合はエラー', () => {
-    const circuit: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [3, 3], kind: 'positive' }],
-    };
-    // subWithPorts: input=1, output=1 → occupiedCells includes (0,0),(1,0)
-    const result = validateModulePlacement(circuit, subWithPorts, {
-      x: 0,
-      y: 0,
+  it('#5 ignoreModuleIndex のモジュール（移動中の自分自身）は除外する', () => {
+    const p = project({
+      modules: [{ def: 'inv', in: [[0, 0]], out: [[1, 0]] }],
     });
-    expect(result).toBe('既存のワイヤと重複しています');
+    const check = validateModulePlacement(p, MAIN, 'inv', ports(0, 1), {
+      ignoreModuleIndex: 0,
+    });
+    expect(check).toEqual({ ok: true });
   });
 
-  it('重複しない位置への配置は有効', () => {
-    const circuit: CircuitJson = {
-      wires: [],
-      modules: [
-        {
-          def: 'other',
+  it('#6 出力ポートのセルが generator・ボタンの target なら拒否する', () => {
+    const components: ComponentJson[] = [
+      { type: 'generator', target: [1, 0], pattern: '1' },
+      { type: 'toggle_btn', target: [1, 0] },
+    ];
+    for (const component of components) {
+      const p = project({ components: [component] });
+      const check = validateModulePlacement(p, MAIN, 'inv', ports(0, 1));
+      assert(!check.ok);
+      expect(check.reason).toBe(
+        '出力ポート 0 (1, 0) は入力コンポーネントの出力先です'
+      );
+    }
+  });
+
+  it('#6 定義の中では、定義の components のボタンを見る', () => {
+    const p = project(
+      {},
+      {
+        host: {
+          wires: [],
           in: [[0, 0]],
-          out: [[1, 0]],
+          out: [[5, 0]],
+          components: [{ type: 'push_btn', target: [3, 1] }],
         },
-      ],
+      }
+    );
+    const check = validateModulePlacement(
+      p,
+      { main: false, id: 'host' },
+      'inv',
+      ports(2, 3, 1)
+    );
+    assert(!check.ok);
+    expect(check.cells).toEqual([{ x: 3, y: 1 }]);
+  });
+
+  describe('定義の中の帯（#7・#8）', () => {
+    // 入力列 x=0（y=0）、出力列 x=4（y=0〜1）
+    const host = {
+      wires: [],
+      in: [[0, 0]] as [number, number][],
+      out: [
+        [4, 0],
+        [4, 1],
+      ] as [number, number][],
     };
-    const result = validateModulePlacement(circuit, subWithPorts, {
-      x: 5,
-      y: 5,
+    const p = project({}, { host });
+    const HOST = { main: false, id: 'host' } as const;
+
+    it('帯の中なら置ける', () => {
+      expect(validateModulePlacement(p, HOST, 'inv', ports(1, 3))).toEqual({
+        ok: true,
+      });
     });
-    expect(result).toBeNull();
+
+    it('#7 入力ポートが帯の外なら拒否する', () => {
+      const check = validateModulePlacement(p, HOST, 'inv', ports(-1, 2));
+      expect(check).toEqual({
+        ok: false,
+        reason: '入力ポート 0 (-1, 0) が帯の外です',
+        cells: [{ x: -1, y: 0 }],
+      });
+    });
+
+    it('#8 出力ポートが帯の外なら拒否する', () => {
+      const check = validateModulePlacement(p, HOST, 'inv', ports(2, 5));
+      assert(!check.ok);
+      expect(check.reason).toBe('出力ポート 0 (5, 0) が帯の外です');
+    });
+
+    it('定義の入力を中のモジュールの入力にする重なり（同じ向き）は許可する', () => {
+      expect(validateModulePlacement(p, HOST, 'inv', ports(0, 2))).toEqual({
+        ok: true,
+      });
+    });
+
+    it('中のモジュールの出力を定義の出力にする重なりは許可する', () => {
+      expect(validateModulePlacement(p, HOST, 'inv', ports(2, 4, 1))).toEqual({
+        ok: true,
+      });
+    });
+
+    it('逆向きの重なり（出力ポートを定義の入力に置く）は帯の違反', () => {
+      const check = validateModulePlacement(p, HOST, 'inv', {
+        in: [[-2, 0]],
+        out: [[0, 0]],
+      });
+      assert(!check.ok);
+      expect(check.reason).toBe('入力ポート 0 (-2, 0) が帯の外です');
+    });
+  });
+
+  describe('許可される重なり', () => {
+    const existing = project({
+      wires: [
+        { src: [-3, 0], dst: [0, 0], kind: 'positive' },
+        { src: [1, 0], dst: [5, 0], kind: 'positive' },
+      ],
+      modules: [{ def: 'inv', in: [[0, 0]], out: [[1, 0]] }],
+    });
+
+    it('入力の共有（同じセルを入力にする）', () => {
+      expect(
+        validateModulePlacement(existing, MAIN, 'inv', ports(0, 3))
+      ).toEqual({ ok: true });
+    });
+
+    it('連鎖（既存モジュールの出力を入力にする）', () => {
+      expect(
+        validateModulePlacement(existing, MAIN, 'inv', ports(1, 2))
+      ).toEqual({ ok: true });
+    });
+
+    it('入力ポートに入るワイヤ・出力ポートから出るワイヤ', () => {
+      const p = project({
+        wires: [
+          { src: [-1, 0], dst: [10, 0], kind: 'positive' },
+          { src: [11, 0], dst: [12, 0], kind: 'positive' },
+        ],
+      });
+      expect(validateModulePlacement(p, MAIN, 'inv', ports(10, 11))).toEqual({
+        ok: true,
+      });
+    });
+
+    it('箱の重なり（ポートセルが重ならなければよい）', () => {
+      const p = project({
+        modules: [{ def: 'inv', in: [[0, 0]], out: [[3, 0]] }],
+      });
+      expect(validateModulePlacement(p, MAIN, 'inv', ports(1, 2))).toEqual({
+        ok: true,
+      });
+    });
   });
 });
 
 // --- addModule ---
 
 describe('addModule', () => {
-  it('正常な配置でモジュールが追加される', () => {
-    const subCircuit = {
-      wires: [],
-      in: [[0, 0]] as [number, number][],
-      out: [[1, 0]] as [number, number][],
-    };
-    const result = addModule(emptyCircuit, 'inverter', subCircuit, {
-      x: 3,
-      y: 2,
-    });
-    expect(result.modules).toHaveLength(1);
-    expect(result.modules![0]).toEqual({
-      def: 'inverter',
-      in: [[3, 2]],
-      out: [[4, 2]],
-    });
+  const ports = {
+    in: [[3, 2]] as [number, number][],
+    out: [[4, 2]] as [number, number][],
+  };
+
+  it('ポートと名前でモジュールが追加される（name が先頭）', () => {
+    const result = addModule(emptyCircuit, 'inverter', ports, 'inverter0');
+    expect(result.modules).toEqual([
+      { name: 'inverter0', def: 'inverter', in: [[3, 2]], out: [[4, 2]] },
+    ]);
+    expect(Object.keys(result.modules![0])[0]).toBe('name');
   });
 
-  it('既存モジュールがある回路に追加できる', () => {
+  it('名前を渡さなければ name のキーを作らない', () => {
+    const result = addModule(emptyCircuit, 'inverter', ports);
+    expect(Object.keys(result.modules![0])).toEqual(['def', 'in', 'out']);
+  });
+
+  it('既存モジュール・ワイヤを保つ', () => {
     const circuit: CircuitJson = {
-      wires: [],
-      modules: [
-        {
-          def: 'other',
-          in: [[0, 0]],
-          out: [[1, 0]],
-        },
-      ],
+      ...threeWireCircuit,
+      modules: [{ def: 'other', in: [[0, 0]], out: [[1, 0]] }],
     };
-    const subCircuit = {
-      wires: [],
-      in: [[0, 0]] as [number, number][],
-      out: [[1, 0]] as [number, number][],
-    };
-    const result = addModule(circuit, 'inverter', subCircuit, { x: 5, y: 5 });
+    const result = addModule(circuit, 'inverter', ports);
     expect(result.modules).toHaveLength(2);
-  });
-
-  it('元の回路のワイヤが保持される', () => {
-    const subCircuit = {
-      wires: [],
-      in: [[0, 0]] as [number, number][],
-      out: [[1, 0]] as [number, number][],
-    };
-    const result = addModule(threeWireCircuit, 'inverter', subCircuit, {
-      x: 10,
-      y: 10,
-    });
     expect(result.wires).toEqual(threeWireCircuit.wires);
   });
 });

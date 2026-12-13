@@ -50,11 +50,17 @@ export interface GridBounds {
   maxY: number;
 }
 
-/** モジュールの描画情報 */
-export interface ModuleRect {
-  subCircuit: string;
+/** 描画・当たり判定用のモジュール情報 */
+export interface ModuleView {
+  /** 本体の modules の添字（選択・削除の対象を指す） */
+  index: number;
+  def: string;
+  /** インスタンス名。なければ null */
+  name: string | null;
   inputPorts: Pos[];
   outputPorts: Pos[];
+  /** 箱（moduleBox）。ポートが 1 つもないモジュールは null（描画しない） */
+  box: GridBounds | null;
 }
 
 /** サブ回路のポート端子情報（描画用） */
@@ -68,7 +74,7 @@ export interface Circuit {
   cells: Pos[];
   wires: Wire[];
   bounds: GridBounds;
-  modules: ModuleRect[];
+  modules: ModuleView[];
   subPorts?: SubPorts;
 }
 
@@ -118,4 +124,15 @@ export interface PanelState {
   viewportOffset: Pos;
   /** 1 セルあたりの描画サイズ（px） */
   cellSize: number;
+}
+
+/** 回路の問題 1 件。どの回路の、どのセルか */
+export interface CircuitProblem {
+  circuit: CircuitRef;
+  /** core のコード。webui 独自のものは `webui-` で始める */
+  code: string;
+  /** 表示用の日本語メッセージ */
+  message: string;
+  /** circuit のローカル座標。セルを特定できなければ null */
+  pos: Pos | null;
 }

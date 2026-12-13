@@ -1,15 +1,15 @@
 import React from 'react';
-import type { ModuleRect } from '../types/circuit';
+import type { ModuleView } from '../types/circuit';
 import { MODULE_LABEL_OFFSET, gridToSvg } from '../utils/gridGeometry';
 import styles from './GridModules.module.scss';
 
 export interface GridModulesProps {
-  modules: ModuleRect[];
+  modules: ModuleView[];
   cellSize: number;
   showLabels: boolean;
 }
 
-/** GridModules — モジュール境界の矩形を描画するコンポーネント */
+/** GridModules — モジュールの箱を描画するコンポーネント */
 export function GridModules({
   modules,
   cellSize,
@@ -17,20 +17,14 @@ export function GridModules({
 }: GridModulesProps): React.ReactNode {
   return (
     <>
-      {modules.map((mod, i) => {
-        const allPorts = [...mod.inputPorts, ...mod.outputPorts];
-        if (allPorts.length === 0) return null;
-        const xs = allPorts.map((p) => p.x);
-        const ys = allPorts.map((p) => p.y);
-        const modMinX = Math.min(...xs);
-        const modMaxX = Math.max(...xs);
-        const modMinY = Math.min(...ys);
-        const modMaxY = Math.max(...ys);
-        const topLeft = gridToSvg(modMinX, modMinY, cellSize);
-        const rectW = (modMaxX - modMinX + 1) * cellSize;
-        const rectH = (modMaxY - modMinY + 1) * cellSize;
+      {modules.map((mod) => {
+        if (!mod.box) return null;
+        const { minX, maxX, minY, maxY } = mod.box;
+        const topLeft = gridToSvg(minX, minY, cellSize);
+        const rectW = (maxX - minX + 1) * cellSize;
+        const rectH = (maxY - minY + 1) * cellSize;
         return (
-          <g key={`module-${i}`}>
+          <g key={`module-${mod.index}`}>
             <rect
               x={topLeft.x}
               y={topLeft.y}
@@ -46,7 +40,7 @@ export function GridModules({
                 textAnchor="middle"
                 className={styles.label}
               >
-                {mod.subCircuit}
+                {mod.def}
               </text>
             )}
           </g>

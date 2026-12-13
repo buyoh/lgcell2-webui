@@ -4,15 +4,14 @@ import { Provider, createStore } from 'jotai';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useSimulation } from '../../../web/hooks/useSimulation';
 import type {
-  ISimulator,
+  CreateSimulatorResult,
   ISimulatorFactory,
 } from '../../../web/services/simulationService';
-import type {
-  CircuitJson,
-  DefJson,
-  WasmCellState,
-  WasmTickResult,
-} from 'lgcell2-core';
+import type { CircuitJson, DefJson, WasmCellState } from 'lgcell2-core';
+import {
+  SimulatorFactoryStub as StubSimulatorFactory,
+  SimulatorStub as StubSimulator,
+} from '../fixtures/simulator-stub';
 import { panelsAtom, activePanelIdAtom } from '../../../web/stores/panelAtom';
 import { projectAtom } from '../../../web/stores/projectAtom';
 import {
@@ -20,62 +19,6 @@ import {
   type CircuitRef,
   type PanelState,
 } from '../../../web/types/circuit';
-
-/** テスト用スタブシミュレータ */
-class StubSimulator implements ISimulator {
-  private _tick = 0n;
-  private _states: WasmCellState[];
-  freed = false;
-
-  constructor(states: WasmCellState[] = []) {
-    this._states = states;
-  }
-
-  run(ticks: bigint): WasmTickResult {
-    this._tick += ticks;
-    return { tick: this._tick, cells: this._states };
-  }
-
-  getState(): WasmCellState[] {
-    return this._states;
-  }
-
-  get currentTick(): bigint {
-    return this._tick;
-  }
-
-  free(): void {
-    this.freed = true;
-  }
-}
-
-/** テスト用スタブファクトリ */
-class StubSimulatorFactory implements ISimulatorFactory {
-  readonly createdSimulators: StubSimulator[] = [];
-  readonly createdInputs: CircuitJson[] = [];
-  private statesPerInput: Map<string, WasmCellState[]> = new Map();
-
-  private keyOf(input: CircuitJson): string {
-    return JSON.stringify({
-      wires: input.wires,
-      components: input.components,
-      modules: input.modules,
-    });
-  }
-
-  withStates(input: CircuitJson, states: WasmCellState[]): this {
-    this.statesPerInput.set(this.keyOf(input), states);
-    return this;
-  }
-
-  create(input: CircuitJson): ISimulator | null {
-    this.createdInputs.push(input);
-    const states = this.statesPerInput.get(this.keyOf(input)) ?? [];
-    const sim = new StubSimulator(states);
-    this.createdSimulators.push(sim);
-    return sim;
-  }
-}
 
 const sampleInput: CircuitJson = {
   wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
@@ -483,16 +426,26 @@ describe('useSimulation', () => {
   });
 
   describe('シミュレータ生成失敗', () => {
-    /** create() が null を返すファクトリ */
+    const failure: CreateSimulatorResult = {
+      ok: false,
+      error: {
+        code: 'unknown',
+        message: 'stub',
+        subCircuitPath: [],
+        pos: null,
+      },
+    };
+
+    /** create() が失敗を返すファクトリ */
     class FailingSimulatorFactory implements ISimulatorFactory {
       readonly createdInputs: CircuitJson[] = [];
-      create(input: CircuitJson): ISimulator | null {
+      create(input: CircuitJson): CreateSimulatorResult {
         this.createdInputs.push(input);
-        return null;
+        return failure;
       }
     }
 
-    it('create() が null を返すパネルはスキップし、他のパネルは正常に動作する', () => {
+    it('create() が失敗するパネルはスキップし、他のパネルは正常に動作する', () => {
       const input1: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
@@ -506,14 +459,14 @@ describe('useSimulation', () => {
       class PartialFailFactory implements ISimulatorFactory {
         readonly created: StubSimulator[] = [];
         private callCount = 0;
-        create(_input: CircuitJson): ISimulator | null {
+        create(_input: CircuitJson): CreateSimulatorResult {
           this.callCount++;
           if (this.callCount === 1) {
             const sim = new StubSimulator(states1);
             this.created.push(sim);
-            return sim;
+            return { ok: true, simulator: sim };
           }
-          return null;
+          return failure;
         }
       }
 
@@ -547,7 +500,7 @@ describe('useSimulation', () => {
       expect(result.current.status).toBe('running');
     });
 
-    it('全パネルで create() が null を返しても start は正常に完了する', () => {
+    it('全パネルで create() が失敗しても start は正常に完了する', () => {
       const factory = new FailingSimulatorFactory();
       const store = setupStore([makePanel('p1'), makePanel('p2')]);
       const { result } = renderHook(() => useSimulation(factory), {

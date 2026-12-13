@@ -19,10 +19,11 @@ import {
   relocateSubInput,
   relocateSubOutput,
   validatePortRelocation,
-  hasCircularDependency,
 } from '../stores/projectAtom';
 import type { ISimulatorFactory } from '../services/simulationService';
+import type { CircuitValidator } from '../services/circuit-validator';
 import { useSimulation } from '../hooks/useSimulation';
+import { useProjectValidation } from '../hooks/use-project-validation';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
 import { TabBar } from '../components/TabBar';
@@ -42,6 +43,7 @@ import {
 import type { CircuitRef, Pos, SubCircuitRef } from '../types/circuit';
 import { circuitRefEquals } from '../types/circuit';
 import { defNames, getDef } from '../utils/circuitDefs';
+import { placementLayout, portsFromLayout } from '../utils/module-geometry';
 import styles from './CircuitContainer.module.scss';
 
 export interface CircuitContainerProps {
@@ -50,11 +52,14 @@ export interface CircuitContainerProps {
    * テストではスタブを注入する
    */
   simulatorFactory: ISimulatorFactory;
+  /** 回路の検証（問題一覧）。シミュレータの生成とは別に注入する */
+  circuitValidator: CircuitValidator;
 }
 
 /** CircuitContainer — 回路エディタのメインコンテナ */
 export function CircuitContainer({
   simulatorFactory,
+  circuitValidator,
 }: CircuitContainerProps): React.ReactNode {
   const [circuitInput, setCircuitInput] = useAtom(circuitInputAtom);
   const [mode, setMode] = useAtom(editorModeAtom);
@@ -73,6 +78,7 @@ export function CircuitContainer({
 
   const { status, currentTick, getCellStates, start, pause, reset } =
     useSimulation(simulatorFactory);
+  useProjectValidation(circuitValidator);
 
   // サブ回路名一覧
   const subCircuitNames = useMemo(() => {
@@ -82,28 +88,23 @@ export function CircuitContainer({
   // 配置ハンドラ
   const handlePlaceModule = useCallback(
     (pos: Pos) => {
-      if (!placementTarget) return;
+      if (!placementTarget || activeCircuitRef === null) return;
       const subDef = getDef(project, placementTarget);
       if (!subDef) return;
 
-      // サブ回路編集中は、配置先(ホスト)が配置対象から到達可能なら循環参照になる
-      if (
-        activeCircuitRef !== null &&
-        !activeCircuitRef.main &&
-        hasCircularDependency(project, activeCircuitRef.id, placementTarget)
-      ) {
-        setErrorMessage('循環参照になるため配置できません');
+      const ports = portsFromLayout(subDef, placementLayout(pos, 1));
+      const check = validateModulePlacement(
+        project,
+        activeCircuitRef,
+        placementTarget,
+        ports
+      );
+      if (!check.ok) {
+        setErrorMessage(check.reason);
         return;
       }
 
-      const error = validateModulePlacement(circuitInput, subDef, pos);
-      if (error !== null) {
-        setErrorMessage(error);
-        return;
-      }
-
-      const updated = addModule(circuitInput, placementTarget, subDef, pos);
-      setCircuitInput(updated);
+      setCircuitInput(addModule(circuitInput, placementTarget, ports));
     },
     [placementTarget, project, activeCircuitRef, circuitInput, setCircuitInput]
   );

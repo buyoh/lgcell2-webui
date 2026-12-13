@@ -97,7 +97,7 @@ describe('parseCircuit', () => {
     );
   });
 
-  it('モジュールポートの座標が ModuleRect に正しく格納される', () => {
+  it('モジュールポートの座標・名前・箱が ModuleView に格納される', () => {
     const input: CircuitJson = {
       wires: [],
       modules: [
@@ -114,12 +114,15 @@ describe('parseCircuit', () => {
     const circuit = parseCircuit(input);
     expect(circuit.modules).toHaveLength(1);
     expect(circuit.modules[0]).toEqual({
-      subCircuit: 'nand',
+      index: 0,
+      def: 'nand',
+      name: null,
       inputPorts: [
         { x: 2, y: 3 },
         { x: 2, y: 4 },
       ],
       outputPorts: [{ x: 3, y: 3 }],
+      box: { minX: 2, maxX: 3, minY: 3, maxY: 4 },
     });
   });
 

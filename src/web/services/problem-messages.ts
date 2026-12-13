@@ -1,0 +1,40 @@
+/** core のエラーコード → 表示用の日本語メッセージ */
+const PROBLEM_MESSAGES: Readonly<Record<string, string>> = {
+  'self-loop': '自分自身へのワイヤがあります',
+  'duplicate-wire': '同じセルの間にワイヤが 2 本あります',
+  'input-target-has-incoming-wires':
+    '入力コンポーネントの出力先にワイヤが入っています',
+  'sub-circuit-not-found': '存在しない定義を参照しています',
+  'circular-dependency': '定義が循環して参照されています',
+  'sub-input-count-mismatch': 'モジュールのポート数が定義と一致しません',
+  'sub-output-count-mismatch': 'モジュールのポート数が定義と一致しません',
+  'invalid-module-name': 'インスタンス名が空か、/ を含みます',
+  'duplicate-module-name': '同じインスタンス名のモジュールがあります',
+  'port-column-invalid': 'ポートが縦 1 列に連続して並んでいません',
+  'module-output-before-input': '出力ポート列が入力ポート列より右にありません',
+  'sub-output-before-sub-input': '出力ポート列が入力ポート列より右にありません',
+  'sub-cell-outside-band':
+    'セルが入力ポート列と出力ポート列の間（帯）にありません',
+  'module-output-has-incoming-wires':
+    'モジュールの出力ポートにワイヤが入っています',
+  'module-output-is-input-target':
+    'モジュールの出力ポートが入力コンポーネントの出力先です',
+  'duplicate-module-output': '2 つのモジュールの出力ポートが重なっています',
+  'sub-input-has-incoming-wires': '入力ポートにワイヤが入っています',
+  'module-port-empty': '入力・出力ポートのどちらかがない定義を配置しています',
+  'expansion-limit-exceeded': '展開後の回路が大きすぎます',
+  'nesting-depth-limit-exceeded': '展開後の回路が大きすぎます',
+  'duplicate-input-target': '同じセルに入力コンポーネントが 2 つあります',
+  'duplicate-output-target':
+    '同じセルに同じ種類の出力コンポーネントが 2 つあります',
+  'button-on-def-port': '定義のポートにボタンは置けません',
+  'unnamed-instance-with-ui-component':
+    'UI パーツを持つ定義のモジュールには名前が必要です',
+};
+
+/** コードから表示用のメッセージを作る。表にないコードは core のメッセージをそのまま使う */
+export function problemMessage(code: string, coreMessage: string): string {
+  return Object.prototype.hasOwnProperty.call(PROBLEM_MESSAGES, code)
+    ? PROBLEM_MESSAGES[code]
+    : coreMessage;
+}

@@ -68,8 +68,11 @@ export function useSimulation(
         // サブ回路パネルはシミュレーション対象外
         if (!panel.circuitRef.main) continue;
 
-        const sim = factoryRef.current.create(resolveSimulationInput(project));
-        if (!sim) continue; // シミュレータ生成失敗時はスキップ
+        const result = factoryRef.current.create(
+          resolveSimulationInput(project)
+        );
+        if (!result.ok) continue; // シミュレータ生成失敗時はスキップ
+        const sim = result.simulator;
         newSimulators.set(panel.id, sim);
         newCellStatesMap.set(panel.id, toCellStateMap(sim.getState()));
       }

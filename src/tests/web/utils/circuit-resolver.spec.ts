@@ -147,6 +147,55 @@ describe('applyCircuitInput', () => {
     expect(project.defs?.sub1?.wires).toEqual([]);
   });
 
+  it('定義の components（UI パーツ）が resolveCircuitInput → applyCircuitInput の往復で残る', () => {
+    const withParts: CircuitJson = {
+      wires: [],
+      defs: {
+        sub1: {
+          wires: [],
+          in: [[0, 0]],
+          out: [[2, 0]],
+          components: [
+            { type: 'toggle_btn', target: [1, 0] },
+            { type: 'cell_light', target: [1, 1] },
+          ],
+        },
+      },
+    };
+    const ref: CircuitRef = { main: false, id: 'sub1' };
+    const body = resolveCircuitInput(withParts, ref);
+    expect(body.components).toEqual(withParts.defs!.sub1.components);
+
+    const result = applyCircuitInput(withParts, ref, {
+      ...body,
+      wires: newInput.wires,
+    });
+    expect(result.defs!.sub1.components).toEqual(
+      withParts.defs!.sub1.components
+    );
+  });
+
+  it('定義への書き戻しで generator / tester は写さず、値が undefined のキーを作らない', () => {
+    const result = applyCircuitInput(
+      project,
+      { main: false, id: 'sub1' },
+      {
+        wires: [],
+        components: [
+          { type: 'generator', target: [1, 0], pattern: '1' },
+          { type: 'cell_light', target: [1, 1] },
+        ],
+      }
+    );
+    expect(result.defs!.sub1.components).toEqual([
+      { type: 'cell_light', target: [1, 1] },
+    ]);
+    expect(Object.keys(result.defs!.sub1)).not.toContain('modules');
+    const main = applyCircuitInput(project, { main: true }, newInput);
+    expect(Object.keys(main)).not.toContain('modules');
+    expect(Object.keys(main)).not.toContain('components');
+  });
+
   it('存在しないサブ回路の場合 project をそのまま返す', () => {
     const result = applyCircuitInput(
       project,

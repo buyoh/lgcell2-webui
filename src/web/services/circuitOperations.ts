@@ -1,6 +1,20 @@
-import type { CircuitJson, DefJson, ModuleJson, WireJson } from 'lgcell2-core';
-import type { ClipboardData, Pos, WireKind } from '../types/circuit';
+import type { CircuitJson, ModuleJson, WireJson } from 'lgcell2-core';
+import type {
+  CircuitRef,
+  ClipboardData,
+  Pos,
+  WireKind,
+} from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
+import { getDef, hasCircularDependency } from '../utils/circuitDefs';
+import { resolveCircuitInput } from '../utils/circuitResolver';
+import {
+  bandOf,
+  isInsideBand,
+  toPos,
+  type ModulePorts,
+} from '../utils/module-geometry';
+import { inputTargetKeys } from './ui-part-operations';
 
 export type { ClipboardData };
 
@@ -181,93 +195,132 @@ export function deleteRelatedWires(
   return { ...circuitInput, wires: filtered };
 }
 
-/** サブ回路のポート定義から配置セル座標を算出する */
-export function computeModulePorts(
-  subCircuit: DefJson,
-  topLeft: Pos
-): {
-  in: [number, number][];
-  out: [number, number][];
-  occupiedCells: [number, number][];
-} {
-  const inputCount = subCircuit.in.length;
-  const outputCount = subCircuit.out.length;
-  const height = Math.max(inputCount, outputCount);
+/** 配置・移動・形の変更の可否。置けないときは理由と、強調するセル */
+export type PlacementCheck =
+  | { ok: true }
+  | { ok: false; reason: string; cells: Pos[] };
 
-  const inPorts: [number, number][] = subCircuit.in.map((_, i) => [
-    topLeft.x,
-    topLeft.y + i,
-  ]);
-  const outPorts: [number, number][] = subCircuit.out.map((_, i) => [
-    topLeft.x + 1,
-    topLeft.y + i,
-  ]);
-
-  // 2 × max(inputCount, outputCount) の全セル
-  const occupiedCells: [number, number][] = [];
-  for (let dy = 0; dy < height; dy++) {
-    occupiedCells.push([topLeft.x, topLeft.y + dy]);
-    occupiedCells.push([topLeft.x + 1, topLeft.y + dy]);
-  }
-
-  return { in: inPorts, out: outPorts, occupiedCells };
+function rejected(reason: string, cells: Pos[] = []): PlacementCheck {
+  return { ok: false, reason, cells };
 }
 
-/** 配置バリデーション。null なら有効、string ならエラーメッセージ */
+function formatPos([x, y]: [number, number]): string {
+  return `(${x}, ${y})`;
+}
+
+/**
+ * 配置・移動・形の変更の可否を、host の本体だけを見て判定する。
+ * core の検証とは別に持つのは、core が最初の 1 件しか返さず既存の問題に結果が左右されることと、
+ * ホバーのたびに WASM で構築すると重いため。最終的な正しさは CircuitValidator（core）が判定する。
+ *
+ * 仕様の「ポートセルの重なり」と「モジュールのポートセル」の表だけを検査する。
+ * 入力の共有・連鎖（出力 → 別モジュールの入力）・入力ポートへのワイヤ・出力ポートからのワイヤ・箱の重なりは許可する
+ */
 export function validateModulePlacement(
-  circuitInput: CircuitJson,
-  subCircuit: DefJson,
-  topLeft: Pos
-): string | null {
-  if (subCircuit.in.length + subCircuit.out.length === 0) {
-    return 'サブ回路にポートが定義されていません';
+  project: CircuitJson,
+  host: CircuitRef,
+  defName: string,
+  ports: ModulePorts,
+  options?: {
+    /** 移動・形の変更のとき、自分自身（host の modules の添字）を除外する */
+    ignoreModuleIndex?: number;
+  }
+): PlacementCheck {
+  const def = getDef(project, defName);
+  if (!def) return rejected(`定義 ${defName} がありません`);
+  if (def.in.length === 0 || def.out.length === 0) {
+    return rejected('入力・出力ポートが両方ある定義だけを配置できます');
+  }
+  if (!host.main && hasCircularDependency(project, host.id, defName)) {
+    return rejected('循環参照になるため配置できません');
   }
 
-  const ports = computeModulePorts(subCircuit, topLeft);
+  const body = resolveCircuitInput(project, host);
+  const outKeys = ports.out.map(([x, y]) => posKey(x, y));
 
-  // 占有領域全体で重複チェック
-  const allNewCells = new Set(
-    ports.occupiedCells.map(([x, y]) => posKey(x, y))
-  );
-
-  // 既存モジュールポートとの重複チェック
-  for (const m of circuitInput.modules ?? []) {
-    for (const p of [...m.in, ...m.out]) {
-      if (allNewCells.has(posKey(p[0], p[1]))) {
-        return '他のモジュールと重複しています';
-      }
+  // #4 出力ポートへの入力ワイヤ（module-output-has-incoming-wires）
+  const wireDsts = new Set(body.wires.map((w) => posKey(w.dst[0], w.dst[1])));
+  for (const [i, key] of outKeys.entries()) {
+    if (wireDsts.has(key)) {
+      return rejected(
+        `出力ポート ${i} ${formatPos(ports.out[i])} にワイヤが入っています`,
+        [toPos(ports.out[i])]
+      );
     }
   }
 
-  // 既存ワイヤの端点が占有領域内にないかチェック
-  for (const w of circuitInput.wires) {
-    // 出力ポートへの入力ワイヤは特にエラーメッセージを区別
-    const outputPortSet = new Set(ports.out.map(([x, y]) => posKey(x, y)));
-    if (outputPortSet.has(posKey(w.dst[0], w.dst[1]))) {
-      return '出力ポートに入力ワイヤが接続されています';
-    }
-    if (
-      allNewCells.has(posKey(w.src[0], w.src[1])) ||
-      allNewCells.has(posKey(w.dst[0], w.dst[1]))
-    ) {
-      return '既存のワイヤと重複しています';
+  // #5 ほかのモジュールの出力との重複（duplicate-module-output）
+  const otherOutputs = new Map<string, string>();
+  (body.modules ?? []).forEach((m, index) => {
+    if (index === options?.ignoreModuleIndex) return;
+    for (const [x, y] of m.out) otherOutputs.set(posKey(x, y), m.name ?? m.def);
+  });
+  for (const [i, key] of outKeys.entries()) {
+    const other = otherOutputs.get(key);
+    if (other !== undefined) {
+      return rejected(
+        `出力ポート ${i} ${formatPos(ports.out[i])} は ${other} の出力と重なっています`,
+        [toPos(ports.out[i])]
+      );
     }
   }
 
-  return null;
+  // #6 入力コンポーネント（generator・ボタン）の target（module-output-is-input-target）
+  const inputTargets = inputTargetKeys(body);
+  for (const [i, key] of outKeys.entries()) {
+    if (inputTargets.has(key)) {
+      return rejected(
+        `出力ポート ${i} ${formatPos(ports.out[i])} は入力コンポーネントの出力先です`,
+        [toPos(ports.out[i])]
+      );
+    }
+  }
+
+  // #7・#8 定義の中では帯の中に置く（sub-cell-outside-band）。
+  // 中のモジュールの入力を定義の入力に、出力を定義の出力にする重なり（同じ向き）だけは帯の外でも許可する
+  if (!host.main) {
+    const hostDef = getDef(project, host.id);
+    if (hostDef) {
+      const band = bandOf(hostDef);
+      const hostIn = new Set(hostDef.in.map(([x, y]) => posKey(x, y)));
+      const hostOut = new Set(hostDef.out.map(([x, y]) => posKey(x, y)));
+      const check = (
+        list: [number, number][],
+        sameSide: Set<string>,
+        label: string
+      ): PlacementCheck | null => {
+        for (const [i, p] of list.entries()) {
+          if (sameSide.has(posKey(p[0], p[1]))) continue;
+          if (isInsideBand(band, toPos(p))) continue;
+          return rejected(`${label} ${i} ${formatPos(p)} が帯の外です`, [
+            toPos(p),
+          ]);
+        }
+        return null;
+      };
+      const inError = check(ports.in, hostIn, '入力ポート');
+      if (inError) return inError;
+      const outError = check(ports.out, hostOut, '出力ポート');
+      if (outError) return outError;
+    }
+  }
+
+  return { ok: true };
 }
 
-/** モジュールを回路に追加する */
+/**
+ * モジュールを回路に追加する。旧スキーマ（v1）の type / sub_circuit / input / output は core に拒否される。
+ * name を先頭に置き、値が undefined のキーを作らない
+ */
 export function addModule(
   circuitInput: CircuitJson,
-  subCircuitName: string,
-  subCircuit: DefJson,
-  topLeft: Pos
+  defName: string,
+  ports: ModulePorts,
+  name?: string
 ): CircuitJson {
-  const ports = computeModulePorts(subCircuit, topLeft);
-  // 旧スキーマ（v1）の type / sub_circuit / input / output は core に拒否される
   const newModule: ModuleJson = {
-    def: subCircuitName,
+    ...(name !== undefined && { name }),
+    def: defName,
     in: ports.in,
     out: ports.out,
   };

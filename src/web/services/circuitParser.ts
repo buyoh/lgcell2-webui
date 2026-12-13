@@ -2,12 +2,13 @@ import type { CircuitJson } from 'lgcell2-core';
 import type {
   Circuit,
   GridBounds,
-  ModuleRect,
+  ModuleView,
   Pos,
   SubPorts,
   Wire,
 } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
+import { moduleBox, toPos } from '../utils/module-geometry';
 
 /**
  * CircuitJson（1 つの回路の本体）をパースし、描画用の Circuit に変換する。
@@ -27,19 +28,22 @@ export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
   }
 
   // モジュールポートからセルを抽出
-  const modules: ModuleRect[] = [];
-  for (const m of input.modules ?? []) {
-    const inputPorts: Pos[] = m.in.map(([x, y]) => ({ x, y }));
-    const outputPorts: Pos[] = m.out.map(([x, y]) => ({ x, y }));
+  const modules: ModuleView[] = [];
+  (input.modules ?? []).forEach((m, index) => {
+    const inputPorts: Pos[] = m.in.map(toPos);
+    const outputPorts: Pos[] = m.out.map(toPos);
     for (const p of [...inputPorts, ...outputPorts]) {
       cellSet.add(posKey(p.x, p.y));
     }
     modules.push({
-      subCircuit: m.def,
+      index,
+      def: m.def,
+      name: m.name ?? null,
       inputPorts,
       outputPorts,
+      box: moduleBox(m),
     });
-  }
+  });
 
   if (subPorts) {
     for (const p of [...subPorts.inputPorts, ...subPorts.outputPorts]) {

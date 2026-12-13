@@ -10,19 +10,13 @@ import {
 } from '../../../web/stores/panelAtom';
 import { projectAtom } from '../../../web/stores/projectAtom';
 import type { EditorMode, PanelState } from '../../../web/types/circuit';
-import type { ISimulatorFactory } from '../../../web/services/simulationService';
 import {
   editorModeAtom,
   placementTargetAtom,
 } from '../../../web/stores/editorAtom';
 import type { CircuitJson } from 'lgcell2-core';
-
-/** シミュレータを生成しないスタブファクトリ（本テストはシミュレーションを扱わない） */
-class NullSimulatorFactory implements ISimulatorFactory {
-  create(): null {
-    return null;
-  }
-}
+import { failingSimulatorFactory } from '../fixtures/simulator-stub';
+import { CircuitValidatorStub } from '../fixtures/circuit-validator-stub';
 
 /**
  * 観測開始時に固定サイズを通知する ResizeObserver スタブ。
@@ -73,9 +67,13 @@ function createWrapper(
 }
 
 function renderContainer(store: ReturnType<typeof createStore>): void {
-  render(<CircuitContainer simulatorFactory={new NullSimulatorFactory()} />, {
-    wrapper: createWrapper(store),
-  });
+  render(
+    <CircuitContainer
+      simulatorFactory={failingSimulatorFactory()}
+      circuitValidator={new CircuitValidatorStub()}
+    />,
+    { wrapper: createWrapper(store) }
+  );
 }
 
 /** グリッド座標 (gx, gy) のセルをクリックする（GridCells の当たり判定 rect を使う） */
@@ -239,11 +237,12 @@ describe('CircuitContainer', () => {
     const project: CircuitJson = {
       wires: [],
       defs: {
+        // 出力列を x=30 に置き、中のモジュールと配置先 (20,5) が帯の中に入るようにする
         A: {
           wires: [],
           modules: [{ def: 'B', in: [[10, 0]], out: [[12, 0]] }],
           in: [[0, 0]],
-          out: [[2, 0]],
+          out: [[30, 0]],
         },
         B: { wires: [], in: [[0, 0]], out: [[2, 0]] },
       },

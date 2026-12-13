@@ -1,24 +1,47 @@
-import type { CircuitJson, DefJson } from 'lgcell2-core';
+import type {
+  CircuitJson,
+  ComponentJson,
+  DefComponentJson,
+  DefJson,
+} from 'lgcell2-core';
 import type { CircuitRef, SubPorts } from '../types/circuit';
 import { getDef, reachableDefNames, setDef } from './circuitDefs';
 
 /**
+ * 値が undefined のフィールドを除いた本体を作る。
+ * core の型付きコンストラクタは、キーがあって値が undefined の配列フィールドを拒否するため、キー自体を作らない
+ */
+function body(
+  wires: CircuitJson['wires'],
+  modules: CircuitJson['modules'],
+  components: CircuitJson['components']
+): CircuitJson {
+  return {
+    wires,
+    ...(modules !== undefined && { modules }),
+    ...(components !== undefined && { components }),
+  };
+}
+
+/**
  * CircuitRef に対応する回路（1 つの回路の本体）を project から解決する。
- * 定義（defs）は含めない。編集・描画の対象はその回路の本体だけであるため
+ * 定義（defs）は含めない。編集・描画の対象はその回路の本体だけであるため。
+ * 定義の components（DefComponentJson: ボタン・cell_light）は ComponentJson の部分集合なので、本体の型のまま返す
  */
 export function resolveCircuitInput(
   project: CircuitJson,
   ref: CircuitRef
 ): CircuitJson {
   if (ref.main) {
-    return {
-      wires: project.wires,
-      modules: project.modules,
-      components: project.components,
-    };
+    return body(project.wires, project.modules, project.components);
   }
   const sub = getDef(project, ref.id);
-  return sub ? { wires: sub.wires, modules: sub.modules } : { wires: [] };
+  return sub ? body(sub.wires, sub.modules, sub.components) : { wires: [] };
+}
+
+/** 定義に置ける UI コンポーネント（generator / tester は置けない。core が json エラーで拒否する） */
+function isDefComponent(c: ComponentJson): c is DefComponentJson {
+  return c.type !== 'generator' && c.type !== 'tester';
 }
 
 /**
@@ -58,20 +81,28 @@ export function applyCircuitInput(
   input: CircuitJson
 ): CircuitJson {
   if (ref.main) {
-    return {
+    const next: CircuitJson = {
       ...project,
       wires: input.wires,
       modules: input.modules,
       components: input.components,
     };
+    if (next.modules === undefined) delete next.modules;
+    if (next.components === undefined) delete next.components;
+    return next;
   }
   const existing = getDef(project, ref.id);
   if (!existing) return project;
-  return setDef(project, ref.id, {
+  // 本体の components に generator / tester が混ざっていたら定義には写さない（通常の編集では起きない）
+  const next: DefJson = {
     ...existing,
     wires: input.wires,
     modules: input.modules,
-  });
+    components: input.components?.filter(isDefComponent),
+  };
+  if (next.modules === undefined) delete next.modules;
+  if (next.components === undefined) delete next.components;
+  return setDef(project, ref.id, next);
 }
 
 /** サブ回路参照ならポート端子座標を返す。Main 回路・存在しないサブ回路なら undefined */

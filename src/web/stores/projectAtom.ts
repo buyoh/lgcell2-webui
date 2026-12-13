@@ -191,27 +191,5 @@ export function validatePortRelocation(
   return null;
 }
 
-/**
- * サブ回路の依存関係グラフにおいて、from → to の経路が存在するか。
- * 存在する場合、to の中に from を配置すると循環参照になる。
- */
-export function hasCircularDependency(
-  project: CircuitJson,
-  from: string,
-  to: string
-): boolean {
-  const visited = new Set<string>();
-  const queue = [to];
-  while (queue.length > 0) {
-    const current = queue.pop()!;
-    if (current === from) return true;
-    if (visited.has(current)) continue;
-    visited.add(current);
-    const sub = getDef(project, current);
-    if (!sub || !sub.modules) continue;
-    for (const m of sub.modules) {
-      queue.push(m.def);
-    }
-  }
-  return false;
-}
+// 定義の依存関係は utils/circuitDefs.ts に置く（services からも使うため）。既存の import のために再エクスポートする
+export { hasCircularDependency } from '../utils/circuitDefs';

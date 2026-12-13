@@ -52,6 +52,31 @@ export function reachableDefNames(
   return reached;
 }
 
+/**
+ * サブ回路の依存関係グラフにおいて、from → to の経路が存在するか。
+ * 存在する場合、to の中に from を配置すると循環参照になる。
+ */
+export function hasCircularDependency(
+  project: CircuitJson,
+  from: string,
+  to: string
+): boolean {
+  const visited = new Set<string>();
+  const queue = [to];
+  while (queue.length > 0) {
+    const current = queue.pop()!;
+    if (current === from) return true;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const sub = getDef(project, current);
+    if (!sub || !sub.modules) continue;
+    for (const m of sub.modules) {
+      queue.push(m.def);
+    }
+  }
+  return false;
+}
+
 /** 定義 name を def で追加・置換した新しい project を返す */
 export function setDef(
   project: CircuitJson,
