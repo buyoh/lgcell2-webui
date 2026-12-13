@@ -22,7 +22,6 @@
   font-size: $svg-label-font-size;
 }
 
-// 座標ラベルなどの子要素のクリックを拾うための透明な当たり判定レイヤー
 .hit {
   fill: transparent;
   cursor: pointer;

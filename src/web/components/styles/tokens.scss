@@ -33,7 +33,7 @@ $radius-lg: 8px;   // ダイアログ
 
 // ===== 線 =====
 $border-width:        1px;   // 通常の枠線・区切り線
-$border-width-active: 2px;   // アクティブ表示（タブ下線・サイドバー左線）。D8
+$border-width-active: 2px;   // アクティブ表示（タブ下線・サイドバー左線）
 $button-border-width: 2px;   // ボタンの枠（押下中のトグルの枠を表示するため、全ボタンで透明の枠を確保する）
 
 // ===== 影 =====
@@ -74,7 +74,7 @@ $problems-circuit-min-width: 96px; // 問題パネルの回路名の列
 $problems-pos-min-width: 56px;     // 問題パネルの座標の列
 $breadcrumb-height:    28px;      // パンくずの高さ
 
-// ===== SVG 描画（05 で使用） =====
+// ===== SVG 描画 =====
 $svg-stroke-thin:     1;
 $svg-stroke-base:     2;
 $svg-stroke-emphasis: 3;

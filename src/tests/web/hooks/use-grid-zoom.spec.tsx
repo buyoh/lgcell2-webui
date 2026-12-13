@@ -8,23 +8,13 @@ import {
   viewportOffsetAtom,
 } from '../../../web/stores/viewportAtom';
 
-function createWrapper(
-  store = createStore()
-): React.ComponentType<React.PropsWithChildren> {
-  return function Wrapper({
-    children,
-  }: React.PropsWithChildren): React.ReactNode {
-    return <Provider store={store}>{children}</Provider>;
-  };
-}
-
 describe('useGridZoom', () => {
   let container: HTMLDivElement;
 
   beforeEach(() => {
     container = document.createElement('div');
     document.body.appendChild(container);
-    // JSDOM はレイアウト計算を行わないため getBoundingClientRect をモック
+    // jsdom はレイアウトを計算しないため、コンテナの矩形を固定する
     container.getBoundingClientRect = () =>
       ({
         left: 0,
@@ -43,165 +33,79 @@ describe('useGridZoom', () => {
     container.remove();
   });
 
-  it('ホイール下スクロール(deltaY > 0)でセルサイズが小さくなる', () => {
-    const store = createStore();
-    const containerRef = { current: container };
-
+  function renderZoom(
+    store: ReturnType<typeof createStore>,
+    current: HTMLDivElement | null = container
+  ): void {
+    const containerRef = { current };
     renderHook(() => useGridZoom(containerRef), {
-      wrapper: createWrapper(store),
+      wrapper: ({ children }: React.PropsWithChildren) => (
+        <Provider store={store}>{children}</Provider>
+      ),
     });
+  }
 
+  function wheel(deltaY: number, clientX = 0, clientY = 0): void {
     act(() => {
       container.dispatchEvent(
         new WheelEvent('wheel', {
-          deltaY: 100,
+          deltaY,
+          clientX,
+          clientY,
           bubbles: true,
           cancelable: true,
         })
       );
     });
+  }
 
-    // round(60 / 1.1) = round(54.54) = 55
-    expect(store.get(cellSizeAtom)).toBe(55);
-  });
-
-  it('ホイール上スクロール(deltaY < 0)でセルサイズが大きくなる', () => {
-    const store = createStore();
-    const containerRef = { current: container };
-
-    renderHook(() => useGridZoom(containerRef), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      container.dispatchEvent(
-        new WheelEvent('wheel', {
-          deltaY: -100,
-          bubbles: true,
-          cancelable: true,
-        })
-      );
-    });
-
+  it.each([
+    // round(60 / 1.1) = 55
+    { title: '下スクロールで縮小', initial: 60, deltaY: 100, expected: 55 },
     // round(60 * 1.1) = 66
-    expect(store.get(cellSizeAtom)).toBe(66);
-  });
-
-  it('カーソル位置を中心にズームするとき viewport offset が補正される（初期 offset = 0）', () => {
+    { title: '上スクロールで拡大', initial: 60, deltaY: -100, expected: 66 },
+    {
+      title: 'MIN_CELL_SIZE(16) からは縮小しない',
+      initial: 16,
+      deltaY: 100,
+      expected: 16,
+    },
+    {
+      title: 'MAX_CELL_SIZE(256) からは拡大しない',
+      initial: 256,
+      deltaY: -100,
+      expected: 256,
+    },
+  ])('ホイール: $title', ({ initial, deltaY, expected }) => {
     const store = createStore();
-    const containerRef = { current: container };
-
-    renderHook(() => useGridZoom(containerRef), {
-      wrapper: createWrapper(store),
-    });
-
-    // cursor at (50, 50), containerRect.left = 0, top = 0
-    // svgX = 0 + 50 = 50, svgY = 0 + 50 = 50
-    // zoom in: scale = 66/60 = 1.1
-    // newOffsetX = 50 * 1.1 - 50 = 5, newOffsetY = 50 * 1.1 - 50 = 5
-    act(() => {
-      container.dispatchEvent(
-        new WheelEvent('wheel', {
-          deltaY: -100,
-          clientX: 50,
-          clientY: 50,
-          bubbles: true,
-          cancelable: true,
-        })
-      );
-    });
-
-    const result = store.get(viewportOffsetAtom);
-    expect(result.x).toBeCloseTo(5, 5);
-    expect(result.y).toBeCloseTo(5, 5);
+    store.set(cellSizeAtom, initial);
+    renderZoom(store);
+    wheel(deltaY);
+    expect(store.get(cellSizeAtom)).toBe(expected);
   });
 
-  it('カーソル位置を中心にズームするとき viewport offset が補正される（非ゼロ offset）', () => {
-    const store = createStore();
-    store.set(viewportOffsetAtom, { x: 120, y: 60 });
-    const containerRef = { current: container };
-
-    renderHook(() => useGridZoom(containerRef), {
-      wrapper: createWrapper(store),
-    });
-
-    // cursor at (50, 50), containerRect.left = 0, top = 0
-    // svgX = 120 + 50 = 170, svgY = 60 + 50 = 110
-    // zoom in: scale = 66/60 = 1.1
-    // newOffsetX = 170 * 1.1 - 50 = 187 - 50 = 137
-    // newOffsetY = 110 * 1.1 - 50 = 121 - 50 = 71
-    act(() => {
-      container.dispatchEvent(
-        new WheelEvent('wheel', {
-          deltaY: -100,
-          clientX: 50,
-          clientY: 50,
-          bubbles: true,
-          cancelable: true,
-        })
-      );
-    });
-
-    const result = store.get(viewportOffsetAtom);
-    expect(result.x).toBeCloseTo(137, 5);
-    expect(result.y).toBeCloseTo(71, 5);
-  });
-
-  it('セルサイズが MIN_CELL_SIZE(16) に達しているとき、ズームアウトしても変化しない', () => {
-    const store = createStore();
-    store.set(cellSizeAtom, 16);
-    const containerRef = { current: container };
-
-    renderHook(() => useGridZoom(containerRef), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      container.dispatchEvent(
-        new WheelEvent('wheel', {
-          deltaY: 100,
-          bubbles: true,
-          cancelable: true,
-        })
-      );
-    });
-
-    // round(16 / 1.1) = round(14.54) = 15 → clamps to 16 → no change
-    expect(store.get(cellSizeAtom)).toBe(16);
-  });
-
-  it('セルサイズが MAX_CELL_SIZE(256) に達しているとき、ズームインしても変化しない', () => {
-    const store = createStore();
-    store.set(cellSizeAtom, 256);
-    const containerRef = { current: container };
-
-    renderHook(() => useGridZoom(containerRef), {
-      wrapper: createWrapper(store),
-    });
-
-    act(() => {
-      container.dispatchEvent(
-        new WheelEvent('wheel', {
-          deltaY: -100,
-          bubbles: true,
-          cancelable: true,
-        })
-      );
-    });
-
-    // round(256 * 1.1) = round(281.6) = 282 → clamps to 256 → no change
-    expect(store.get(cellSizeAtom)).toBe(256);
-  });
+  // カーソル (50, 50) を中心に 60 → 66（倍率 1.1）へ拡大する。
+  // newOffset = (offset + 50) * 1.1 - 50
+  it.each([
+    { offset: { x: 0, y: 0 }, expected: { x: 5, y: 5 } },
+    { offset: { x: 120, y: 60 }, expected: { x: 137, y: 71 } },
+  ])(
+    'カーソル位置を中心にズームし、viewport offset を補正する（初期 offset $offset.x,$offset.y）',
+    ({ offset, expected }) => {
+      const store = createStore();
+      store.set(viewportOffsetAtom, offset);
+      renderZoom(store);
+      wheel(-100, 50, 50);
+      const result = store.get(viewportOffsetAtom);
+      expect(result.x).toBeCloseTo(expected.x, 5);
+      expect(result.y).toBeCloseTo(expected.y, 5);
+    }
+  );
 
   it('containerRef.current が null の場合、wheel イベントを受け付けない', () => {
     const store = createStore();
-    const containerRef = { current: null };
-
-    renderHook(() => useGridZoom(containerRef), {
-      wrapper: createWrapper(store),
-    });
-
-    // null の場合はリスナーが登録されないため、セルサイズは変化しない
+    renderZoom(store, null);
+    wheel(-100);
     expect(store.get(cellSizeAtom)).toBe(60);
   });
 });

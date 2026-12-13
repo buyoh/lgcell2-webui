@@ -72,15 +72,6 @@ describe('useSimulation', () => {
     vi.useRealTimers();
   });
 
-  it('初期状態は stopped, tick=0', () => {
-    const { result } = renderSimulation(
-      new SimulatorFactoryStub(),
-      setupStore([makePanel('p1')])
-    );
-    expect(result.current.status).toBe('stopped');
-    expect(result.current.currentTick).toBe(0);
-  });
-
   it('タブの数によらず、Main 回路のシミュレータを 1 つ作る（Main タブがなくても動く）', () => {
     const factory = new SimulatorFactoryStub();
     const { result } = renderSimulation(factory, setupStore([], withModule));

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { useAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 import type React from 'react';
 import type { CircuitJson } from 'lgcell2-core';
 import type { Circuit, EditorMode, Pos, SelectionRect } from '../types/circuit';
@@ -132,7 +132,16 @@ export function cellFromEvent(
   return { x: gx, y: gy };
 }
 
-/** useGridInteraction — セル選択・ドラッグパン・矩形選択を統合管理するカスタムフック。 */
+function moduleDragDelta(
+  state: Extract<InteractionState, { kind: 'module-dragging' }>
+): Pos {
+  return {
+    x: state.current.x - state.origin.x,
+    y: state.current.y - state.origin.y,
+  };
+}
+
+/** セル選択・ドラッグパン・矩形選択・モジュールのドラッグを統合管理するフック */
 export function useGridInteraction(
   params: UseGridInteractionParams
 ): UseGridInteractionResult {
@@ -164,12 +173,12 @@ export function useGridInteraction(
     viewSelectedCellsAtom
   );
   const [selectionRect, setSelectionRect] = useAtom(selectionRectAtom);
-  const [, setSelectedModule] = useAtom(selectedModuleAtom);
+  const setSelectedModule = useSetAtom(selectedModuleAtom);
 
   // ドラッグ直後のクリック抑制用フラグ
   const dragEndedRef = useRef(false);
 
-  // ホバー中のセル（配置プレビュー用）
+  // 配置プレビュー用
   const [hover, setHover] = useState<Pos | null>(null);
   const updateHover = useCallback((cell: Pos | null) => {
     // GridView は描画のたびに可視セルの配列を作り直すため、セルが変わらない mousemove で再描画しない
@@ -184,7 +193,6 @@ export function useGridInteraction(
   // --- セルクリック ---
   const handleCellClick = useCallback(
     (pos: Pos, cellExists: boolean) => {
-      // ドラッグ直後のクリックを抑制
       if (dragEndedRef.current) {
         dragEndedRef.current = false;
         return;
@@ -236,9 +244,8 @@ export function useGridInteraction(
 
       dispatch({ type: 'CELL_CLICK', pos, cellExists });
     },
-    // BUG FIX: onPlaceInputPort / onPlaceOutputPort が deps に無く、
-    // 親が新しいコールバックを渡しても古いもの（古い project を捕捉）が呼ばれ得た。
-    // 呼び出す全コールバックを deps に含める。
+    // バグ修正: onPlaceInputPort / onPlaceOutputPort が deps に無く、古い project を捕捉したものが呼ばれ得た。
+    // 呼び出す全コールバックを deps に含める
     [
       state,
       mode,
@@ -397,7 +404,6 @@ export function useGridInteraction(
     return () => window.removeEventListener('mouseup', cancel);
   }, [state.kind]);
 
-  // --- SVG mouseleave（ホバーの解除） ---
   const onSvgMouseLeave = useCallback(() => updateHover(null), [updateHover]);
 
   // --- SVG mousemove（ホバー・矩形選択更新） ---
@@ -430,10 +436,7 @@ export function useGridInteraction(
   const onSvgMouseUp = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
       if (state.kind === 'module-dragging') {
-        const delta = {
-          x: state.current.x - state.origin.x,
-          y: state.current.y - state.origin.y,
-        };
+        const delta = moduleDragDelta(state);
         if (delta.x !== 0 || delta.y !== 0) {
           // 離した後の click（SVG のセル外クリック）を抑制する
           dragEndedRef.current = true;
@@ -445,24 +448,13 @@ export function useGridInteraction(
       if (state.kind !== 'rectangle-selecting') return;
 
       const pitch = cellSize + CELL_GAP;
-      const rect = state.rect;
-
-      const rx1 = Math.min(
-        rect.startX,
-        selectionRect?.currentX ?? rect.currentX
-      );
-      const ry1 = Math.min(
-        rect.startY,
-        selectionRect?.currentY ?? rect.currentY
-      );
-      const rx2 = Math.max(
-        rect.startX,
-        selectionRect?.currentX ?? rect.currentX
-      );
-      const ry2 = Math.max(
-        rect.startY,
-        selectionRect?.currentY ?? rect.currentY
-      );
+      const { startX, startY } = state.rect;
+      const currentX = selectionRect?.currentX ?? state.rect.currentX;
+      const currentY = selectionRect?.currentY ?? state.rect.currentY;
+      const rx1 = Math.min(startX, currentX);
+      const ry1 = Math.min(startY, currentY);
+      const rx2 = Math.max(startX, currentX);
+      const ry2 = Math.max(startY, currentY);
 
       const newCells: Pos[] = [];
       for (const cell of circuit.cells) {
@@ -503,7 +495,6 @@ export function useGridInteraction(
     ]
   );
 
-  // --- 選択中のセル ---
   const selectedCells: Pos[] =
     mode === 'view'
       ? viewSelectedCells
@@ -528,13 +519,7 @@ export function useGridInteraction(
       : null,
     moduleDrag:
       state.kind === 'module-dragging'
-        ? {
-            index: state.index,
-            delta: {
-              x: state.current.x - state.origin.x,
-              y: state.current.y - state.origin.y,
-            },
-          }
+        ? { index: state.index, delta: moduleDragDelta(state) }
         : null,
     containerHandlers: {
       onMouseDown: onContainerMouseDown,

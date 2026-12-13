@@ -48,6 +48,22 @@ function renderPane(
   );
 }
 
+/** サブ回路 Sub1（入力 (0,0)・出力 (2,0)）のパネル 'sub' をアクティブにした store */
+function setupSubStore(): ReturnType<typeof createStore> {
+  const store = createStore();
+  store.set(projectAtom, {
+    wires: [],
+    defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
+  });
+  const subPanel: PanelState = {
+    ...createDefaultPanel(() => 'sub'),
+    circuitRef: { main: false, id: 'Sub1' },
+  };
+  store.set(panelsAtom, [subPanel]);
+  store.set(activePanelIdAtom, 'sub');
+  return store;
+}
+
 describe('PaneContainer', () => {
   it('activePanelId に対応するパネルが無い場合は何も描画しない', () => {
     const store = createStore();
@@ -79,41 +95,13 @@ describe('PaneContainer', () => {
   });
 
   it('サブ回路パネルではポート端子マーカーが描画される', () => {
-    const store = createStore();
-    store.set(projectAtom, {
-      wires: [],
-      defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
-    });
-    const subPanel: PanelState = {
-      ...createDefaultPanel(() => 'sub'),
-      circuitRef: { main: false, id: 'Sub1' },
-    };
-    store.set(panelsAtom, [subPanel]);
-    store.set(activePanelIdAtom, 'sub');
-
-    const { container } = renderPane(store, 'sub');
-    // GridSubPorts の入力ポートマーカー
+    const { container } = renderPane(setupSubStore(), 'sub');
     expect(container.querySelectorAll('[data-sub-port="input"]')).toHaveLength(
       1
     );
   });
 
   describe('ポート配置モードのセルクリック', () => {
-    function setupSubStore(): ReturnType<typeof createStore> {
-      const store = createStore();
-      store.set(projectAtom, {
-        wires: [],
-        defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
-      });
-      const subPanel: PanelState = {
-        ...createDefaultPanel(() => 'sub'),
-        circuitRef: { main: false, id: 'Sub1' },
-      };
-      store.set(panelsAtom, [subPanel]);
-      store.set(activePanelIdAtom, 'sub');
-      return store;
-    }
-
     /** グリッド座標 (gx, gy) のセルの当たり判定 rect をクリックする */
     function clickCell(container: HTMLElement, gx: number, gy: number): void {
       const hit = container.querySelector(`[data-cell="${gx},${gy}"]`);

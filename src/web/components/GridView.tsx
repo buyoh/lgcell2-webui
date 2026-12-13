@@ -49,9 +49,7 @@ export interface GridViewProps {
   panelId?: PanelId;
   /** 表示中の回路の問題（pos のあるものをセルの枠で示す） */
   problems?: CircuitProblem[];
-  /** 選択中のモジュールの添字 */
   selectedModuleIndex?: number | null;
-  /** ドラッグ中のモジュールの添字 */
   draggingModuleIndex?: number | null;
   /** モジュールの当たり判定のイベント（null なら当たり判定なし） */
   moduleHandlers?: ModuleHandlers | null;
@@ -106,8 +104,7 @@ export function GridView({
   const [focusRequest, setFocusRequest] = useAtom(focusRequestAtom);
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
+    const el = containerRef.current!;
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0].contentRect;
       setContainerSize({ width: rect.width, height: rect.height });
@@ -159,7 +156,6 @@ export function GridView({
     }
   }
 
-  // 座標ラベル表示制御の閾値
   const showLabels = cellSize > 24;
 
   return (
@@ -169,7 +165,7 @@ export function GridView({
       // キー入力（Escape・矢印・Delete）を受けるため、フォーカスできるようにし、グリッドの mousedown でフォーカスする
       tabIndex={0}
       onMouseDown={(e) => {
-        containerRef.current?.focus({ preventScroll: true });
+        containerRef.current!.focus({ preventScroll: true });
         containerHandlers.onMouseDown(e);
       }}
       onKeyDown={containerHandlers.onKeyDown}
@@ -188,7 +184,6 @@ export function GridView({
         onMouseUp={svgHandlers.onMouseUp}
         onMouseLeave={svgHandlers.onMouseLeave}
       >
-        {/* セル */}
         <GridCells
           allCoords={allCoords}
           cellSet={cellSet}
@@ -199,7 +194,6 @@ export function GridView({
           handleCellClick={handleCellClick}
         />
 
-        {/* 帯の外の網掛け（定義の編集タブ） */}
         {circuit.subPorts && !readOnly && (
           <GridBand
             subPorts={circuit.subPorts}
@@ -213,7 +207,6 @@ export function GridView({
           />
         )}
 
-        {/* サブ回路ポート端子 */}
         {circuit.subPorts && (
           <GridSubPorts
             subPorts={circuit.subPorts}
@@ -222,7 +215,6 @@ export function GridView({
           />
         )}
 
-        {/* モジュール境界 */}
         <GridModules
           modules={modules}
           cellSize={cellSize}
@@ -232,7 +224,7 @@ export function GridView({
           handlers={moduleHandlers}
         />
 
-        {/* UI パーツ（モジュールの枠より前面、ワイヤより背面） */}
+        {/* モジュールの枠より前面、ワイヤより背面 */}
         <GridParts
           parts={circuit.parts}
           cellStates={cellStates}
@@ -243,10 +235,8 @@ export function GridView({
           onButtonRelease={onButtonRelease}
         />
 
-        {/* ワイヤ（矢印） */}
         <GridWires wires={wires} cellSize={cellSize} />
 
-        {/* 配置・移動のプレビュー */}
         {ghost && (
           <GridModuleGhost
             {...ghost}
@@ -255,10 +245,8 @@ export function GridView({
           />
         )}
 
-        {/* 問題のセル */}
         {!readOnly && <GridProblems problems={problems} cellSize={cellSize} />}
 
-        {/* 矩形選択オーバーレイ */}
         {selectionRect && (
           <rect
             x={Math.min(selectionRect.startX, selectionRect.currentX)}

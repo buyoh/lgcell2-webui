@@ -47,10 +47,8 @@ describe('Toolbar', () => {
       'place-output-port': 'Output Port',
     };
     for (const [mode, label] of Object.entries(labels)) {
-      const className = MODE_CLASS[mode as keyof typeof MODE_CLASS];
-      expect(className, mode).toEqual(expect.any(String));
       expect(screen.getByRole('button', { name: label })).toHaveClass(
-        className!
+        MODE_CLASS[mode as keyof typeof MODE_CLASS]!
       );
     }
   });

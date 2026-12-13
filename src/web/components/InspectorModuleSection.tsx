@@ -63,8 +63,8 @@ export function InspectorModuleSection({
 
   useEffect(() => {
     if (!focusNameRequested) return;
-    nameRef.current?.focus();
-    nameRef.current?.select();
+    nameRef.current!.focus();
+    nameRef.current!.select();
     onFocusRequestConsumed?.();
   }, [focusNameRequested, onFocusRequestConsumed]);
 

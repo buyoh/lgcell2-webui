@@ -12,18 +12,9 @@ import {
 } from '../../../web/utils/gridGeometry';
 
 describe('gridGeometry', () => {
-  describe('posKey', () => {
-    it('座標を "x,y" 形式の文字列に変換する', () => {
-      expect(posKey(3, 5)).toBe('3,5');
-    });
-
-    it('負の座標も正しく変換する', () => {
-      expect(posKey(-1, -2)).toBe('-1,-2');
-    });
-
-    it('0,0 を正しく変換する', () => {
-      expect(posKey(0, 0)).toBe('0,0');
-    });
+  it('posKey は座標を "x,y" 形式の文字列に変換する', () => {
+    expect(posKey(3, 5)).toBe('3,5');
+    expect(posKey(-1, -2)).toBe('-1,-2');
   });
 
   it('gridToSvg はグリッド座標を絶対 SVG 座標へ変換する', () => {
@@ -31,9 +22,6 @@ describe('gridGeometry', () => {
       x: 3 * DEFAULT_CELL_SIZE,
       y: 5 * DEFAULT_CELL_SIZE,
     });
-  });
-
-  it('gridToSvg は負のグリッド座標も正しく変換する', () => {
     expect(gridToSvg(-2, -3)).toEqual({
       x: -2 * DEFAULT_CELL_SIZE,
       y: -3 * DEFAULT_CELL_SIZE,
@@ -58,28 +46,27 @@ describe('gridGeometry', () => {
     });
   });
 
-  describe('svgToGrid', () => {
-    it('SVG 座標をグリッド座標に変換する', () => {
-      // gridToSvg(3, 5) => { x: 3 * 60, y: 5 * 60 } = { x: 180, y: 300 }
-      // svgToGrid(180, 300) => { gx: 3, gy: 5 }
-      expect(svgToGrid(180, 300)).toEqual({ gx: 3, gy: 5 });
-    });
-
-    it('セル内の任意の位置を正しく変換する', () => {
-      // セル(3,5)のSVG左上: 180, 300 → セル内中心: 210, 330
-      expect(svgToGrid(210, 330)).toEqual({ gx: 3, gy: 5 });
-    });
-
-    it('カスタム cellSize で変換する', () => {
-      const cs = 40;
-      // gridToSvg(2, 3, 40) => { x: 80, y: 120 }
-      expect(svgToGrid(80, 120, cs)).toEqual({ gx: 2, gy: 3 });
-    });
-
-    it('負の SVG 座標を負のグリッド座標に変換する', () => {
-      // gridToSvg(-2, -3) => { x: -120, y: -180 }
-      expect(svgToGrid(-120, -180)).toEqual({ gx: -2, gy: -3 });
-    });
+  it.each([
+    { name: 'セルの左上', sx: 180, sy: 300, cs: undefined, gx: 3, gy: 5 },
+    {
+      name: 'セル内の任意の位置',
+      sx: 210,
+      sy: 330,
+      cs: undefined,
+      gx: 3,
+      gy: 5,
+    },
+    { name: 'カスタム cellSize', sx: 80, sy: 120, cs: 40, gx: 2, gy: 3 },
+    {
+      name: '負の SVG 座標',
+      sx: -120,
+      sy: -180,
+      cs: undefined,
+      gx: -2,
+      gy: -3,
+    },
+  ])('svgToGrid: $name', ({ sx, sy, cs, gx, gy }) => {
+    expect(svgToGrid(sx, sy, cs)).toEqual({ gx, gy });
   });
 
   describe('clampCellSize', () => {

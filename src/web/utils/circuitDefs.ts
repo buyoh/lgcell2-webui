@@ -70,11 +70,7 @@ export function hasCircularDependency(
     if (current === from) return true;
     if (visited.has(current)) continue;
     visited.add(current);
-    const sub = getDef(project, current);
-    if (!sub || !sub.modules) continue;
-    for (const m of sub.modules) {
-      queue.push(m.def);
-    }
+    for (const m of getDef(project, current)?.modules ?? []) queue.push(m.def);
   }
   return false;
 }

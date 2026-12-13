@@ -17,7 +17,6 @@ export interface GridModulesProps {
   modules: ModuleView[];
   cellSize: number;
   showLabels: boolean;
-  /** 選択中のモジュールの添字 */
   selectedIndex?: number | null;
   /** ドラッグ中のモジュールの添字（元の箱を薄く描く） */
   draggingIndex?: number | null;

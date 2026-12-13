@@ -162,10 +162,9 @@ export function useModuleOperations({
   /**
    * 編集の対象を確かめる。target のパネルの本体の modules[index] が target.module と同じ参照なら、その回路を返す。
    *
-   * バグ修正: 以前は Inspector の欄の確定（blur）で、そのときの選択（selectedModuleViewAtom）を読んでいた。
-   * 名前を編集中に別のモジュールの枠線を押すと、選択が先に切り替わってから blur が起き、
-   * 前のモジュールの下書きが新しく選んだモジュールに書き込まれていた。
-   * 欄が表示していたモジュール（編集を始めた時点の選択）を引数で受け取り、参照で確かめてから書く。
+   * バグ修正: Inspector の欄の確定（blur）でその時点の選択を読んでいたため、編集中に別のモジュールを押すと
+   * 選択が先に切り替わり、前のモジュールの下書きが新しく選んだモジュールに書き込まれていた。
+   * 編集を始めた時点の選択を引数で受け取り、参照で確かめてから書く
    */
   const resolveTarget = useCallback(
     (target: ModuleSelection): SelectedModuleView | null => {
@@ -211,7 +210,6 @@ export function useModuleOperations({
       const body = resolveCircuitInput(project, sel.host);
       const error = validateInstanceName(project, body, sel.index, name);
       if (error) return error;
-      // 開いているインスタンスタブのパスも新しい名前に追従させる（改名前の project でたどる）
       // project を確定してから、開いているインスタンスタブのパスを追従させる（改名前の project でたどる）。
       // 逆の順にすると、パスだけが新しくなった瞬間に古い project で解決され、値の再計算が空になる
       commit(

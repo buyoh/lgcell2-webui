@@ -1,10 +1,7 @@
 import type { DefJson, ModuleJson } from 'lgcell2-core';
 import type { GridBounds, Pos } from '../types/circuit';
 
-/*
- * モジュール・定義の座標計算（画面に依存しない純粋関数）。
- * モジュールの箱・ポート座標・定義の帯を、ここに 1 か所にまとめる。
- */
+/* モジュール・定義の座標計算（モジュールの箱・ポート座標・定義の帯） */
 
 /**
  * モジュールの形。入力列と出力列の先頭セル（親回路の座標）で表す。

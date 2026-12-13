@@ -6,8 +6,6 @@ import { resolveSimulationInput } from '../utils/circuitResolver';
 import { problemMessage } from './problem-messages';
 import type { ISimulatorFactory } from './simulationService';
 
-export type { CircuitProblem };
-
 /** 依存先の定義の問題のために、構築した対象を検証できなかったことを表す webui 独自のコード */
 export const DEPENDENCY_HAS_PROBLEM = 'webui-dependency-has-problem';
 

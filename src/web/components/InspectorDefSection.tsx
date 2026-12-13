@@ -7,7 +7,7 @@ import { NavList } from './ui/NavList';
 import { InspectorHint, InspectorRow } from './InspectorPanel';
 import styles from './InspectorDefSection.module.scss';
 
-/** 定義のポート数の上限（作成ダイアログと同じ） */
+/** 定義のポート数の上限（作成ダイアログと共通） */
 export const MAX_DEF_PORT_COUNT = 16;
 
 /** 定義の使用箇所 1 回路分 */

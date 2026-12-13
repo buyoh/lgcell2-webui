@@ -1,6 +1,6 @@
 import React from 'react';
 import type { EditorMode, UiPartKind } from '../types/circuit';
-import { UI_PART_KINDS, isUiPartKind } from '../services/ui-part-operations';
+import { UI_PART_KINDS } from '../services/ui-part-operations';
 import { UI_PART_LABEL } from './ui-part-labels';
 import type { PlacementCandidate } from '../utils/circuitDefs';
 import { MAX_CELL_SIZE, MIN_CELL_SIZE } from '../utils/gridGeometry';
@@ -102,36 +102,36 @@ export function Toolbar({
         onChange={onModeChange}
       />
       {effectiveMode === 'place-sub' && (
-        <Field inline tone="dark" label="Sub:">
-          {({ id }) => (
-            <Select
-              id={id}
-              tone="dark"
-              value={placementTarget ?? ''}
-              options={placementCandidates.map((c) => ({
-                value: c.name,
-                label: c.reason ? `${c.name}（${c.reason}）` : c.name,
-                disabled: !c.placeable,
-              }))}
-              onChange={(name) => onPlacementTargetChange(name || null)}
-            />
-          )}
-        </Field>
-      )}
-      {effectiveMode === 'place-sub' && (
-        <Field inline tone="dark" label="幅:">
-          {({ id }) => (
-            <InputNumber
-              id={id}
-              tone="dark"
-              min={1}
-              max={MAX_PLACEMENT_WIDTH}
-              value={placementWidth}
-              onChange={onPlacementWidthChange}
-              className={styles.sizeInput}
-            />
-          )}
-        </Field>
+        <>
+          <Field inline tone="dark" label="Sub:">
+            {({ id }) => (
+              <Select
+                id={id}
+                tone="dark"
+                value={placementTarget ?? ''}
+                options={placementCandidates.map((c) => ({
+                  value: c.name,
+                  label: c.reason ? `${c.name}（${c.reason}）` : c.name,
+                  disabled: !c.placeable,
+                }))}
+                onChange={(name) => onPlacementTargetChange(name || null)}
+              />
+            )}
+          </Field>
+          <Field inline tone="dark" label="幅:">
+            {({ id }) => (
+              <InputNumber
+                id={id}
+                tone="dark"
+                min={1}
+                max={MAX_PLACEMENT_WIDTH}
+                value={placementWidth}
+                onChange={onPlacementWidthChange}
+                className={styles.sizeInput}
+              />
+            )}
+          </Field>
+        </>
       )}
       {effectiveMode === 'place-part' && (
         <Field inline tone="dark" label="Part:">
@@ -144,9 +144,7 @@ export function Toolbar({
                 value: kind,
                 label: UI_PART_LABEL[kind],
               }))}
-              onChange={(value: string) => {
-                if (isUiPartKind(value)) onPartKindChange(value);
-              }}
+              onChange={onPartKindChange}
             />
           )}
         </Field>

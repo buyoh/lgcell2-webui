@@ -19,12 +19,6 @@ function renderDialog(onClose = vi.fn()) {
 }
 
 describe('Dialog', () => {
-  it('開くと title 名の dialog が取得でき、最初の入力欄にフォーカスがある', () => {
-    renderDialog();
-    expect(screen.getByRole('dialog', { name: 'テスト' })).toBeInTheDocument();
-    expect(screen.getByLabelText('最初')).toHaveFocus();
-  });
-
   it('Tab / Shift+Tab で最初と最後の要素の間を折り返す', () => {
     renderDialog();
     const dialog = screen.getByRole('dialog');

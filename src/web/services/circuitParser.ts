@@ -28,7 +28,6 @@ export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
     wires.push({ src, dst, kind: w.kind });
   }
 
-  // モジュールポートからセルを抽出
   const modules: ModuleView[] = [];
   (input.modules ?? []).forEach((m, index) => {
     const inputPorts: Pos[] = m.in.map(toPos);

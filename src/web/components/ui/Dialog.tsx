@@ -39,12 +39,10 @@ export function Dialog({
   useEffect(() => {
     if (!isOpen) return;
     const previous = document.activeElement;
-    const dialog = dialogRef.current;
-    if (dialog) {
-      const target =
-        initialFocusRef?.current ?? getFocusableElements(dialog)[0] ?? dialog;
-      target.focus();
-    }
+    const dialog = dialogRef.current!;
+    const target =
+      initialFocusRef?.current ?? getFocusableElements(dialog)[0] ?? dialog;
+    target.focus();
     return () => {
       if (isRestorableFocusTarget(previous)) previous.focus();
     };
@@ -58,10 +56,10 @@ export function Dialog({
       onCloseRef.current();
       return;
     }
-    if (e.key !== 'Tab' || !dialogRef.current) return;
+    if (e.key !== 'Tab') return;
 
     // focus trap: Tab / Shift+Tab でダイアログの外へフォーカスを出さない
-    const focusable = getFocusableElements(dialogRef.current);
+    const focusable = getFocusableElements(dialogRef.current!);
     if (focusable.length === 0) {
       e.preventDefault();
       return;

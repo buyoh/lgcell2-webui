@@ -31,10 +31,10 @@ export interface Pos {
 
 /** 矩形選択中のドラッグ状態（SVG ピクセル座標） */
 export interface SelectionRect {
-  /** SVG 座標系でのドラッグ開始点（px） */
+  /** ドラッグ開始点 */
   startX: number;
   startY: number;
-  /** SVG 座標系での現在のマウス位置（px） */
+  /** 現在のマウス位置 */
   currentX: number;
   currentY: number;
 }
@@ -146,9 +146,7 @@ export function circuitRefDisplayName(ref: CircuitRef): string {
 
 /** 2 つの CircuitRef が同じ回路を指すか */
 export function circuitRefEquals(a: CircuitRef, b: CircuitRef): boolean {
-  if (a.main && b.main) return true;
-  if (!a.main && !b.main) return a.id === b.id;
-  return false;
+  return a.main ? b.main : !b.main && a.id === b.id;
 }
 
 /** パネルの全状態（回路参照 + ビュー状態） */

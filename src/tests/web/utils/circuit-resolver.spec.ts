@@ -41,26 +41,12 @@ describe('resolveCircuitInput', () => {
     ]);
   });
 
-  it('存在しないサブ回路 ID の場合、空 wires を返す', () => {
-    const ref: CircuitRef = { main: false, id: 'nonexistent' };
-    const result = resolveCircuitInput(baseProject, ref);
-
-    expect(result.wires).toEqual([]);
-  });
-
-  it('Object.prototype のプロパティ名を ID に指定しても空 wires を返す', () => {
-    const ref: CircuitRef = { main: false, id: 'constructor' };
-    const result = resolveCircuitInput(baseProject, ref);
-
-    expect(result.wires).toEqual([]);
-  });
-
-  it('defs が undefined の場合、空 wires を返す', () => {
-    const projectNoSubs: CircuitJson = { wires: [] };
-    const ref: CircuitRef = { main: false, id: 'any' };
-    const result = resolveCircuitInput(projectNoSubs, ref);
-
-    expect(result.wires).toEqual([]);
+  it.each([
+    ['存在しない ID', baseProject, 'nonexistent'],
+    ['Object.prototype のプロパティ名の ID', baseProject, 'constructor'],
+    ['defs のない project', { wires: [] }, 'any'],
+  ])('%s のサブ回路は空 wires を返す', (_, project, id) => {
+    expect(resolveCircuitInput(project, { main: false, id }).wires).toEqual([]);
   });
 });
 

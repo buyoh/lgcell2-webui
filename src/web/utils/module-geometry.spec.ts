@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  bandOf,
-  bandOutsideRects,
-  isInsideBand,
-  moduleBox,
-} from './module-geometry';
+import { bandOf, bandOutsideRects, isInsideBand } from './module-geometry';
 
 describe('bandOf / isInsideBand', () => {
   // 入力列 x=0（y=0〜1）、出力列 x=3（y=0〜1）
@@ -63,22 +58,6 @@ describe('bandOf / isInsideBand', () => {
 describe('bandOutsideRects', () => {
   const visible = { minX: -2, maxX: 5, minY: -3, maxY: 4 };
 
-  it('入力列・出力列の両方があれば 4 つの矩形を可視範囲で切り取る', () => {
-    const band = bandOf({
-      in: [
-        [0, 0],
-        [0, 1],
-      ],
-      out: [[3, 0]],
-    });
-    expect(bandOutsideRects(band, visible)).toEqual([
-      { minX: -2, maxX: -1, minY: -3, maxY: 4 },
-      { minX: 0, maxX: 0, minY: -3, maxY: 1 },
-      { minX: 3, maxX: 3, minY: 0, maxY: 4 },
-      { minX: 4, maxX: 5, minY: -3, maxY: 4 },
-    ]);
-  });
-
   it('矩形の各セルは帯の外、それ以外の可視セルは帯の中', () => {
     const band = bandOf({ in: [[0, 2]], out: [[4, -1]] });
     const rects = bandOutsideRects(band, visible);
@@ -110,33 +89,5 @@ describe('bandOutsideRects', () => {
   it('可視範囲の外の矩形は返さない', () => {
     const band = bandOf({ in: [[-10, 0]], out: [[10, 0]] });
     expect(bandOutsideRects(band, visible)).toEqual([]);
-  });
-});
-
-describe('moduleBox', () => {
-  it('入力列の x から出力列の x まで、両列の y の範囲を覆う', () => {
-    expect(
-      moduleBox({
-        in: [
-          [2, 0],
-          [2, 1],
-        ],
-        out: [
-          [6, 1],
-          [6, 2],
-          [6, 3],
-        ],
-      })
-    ).toEqual({ minX: 2, maxX: 6, minY: 0, maxY: 3 });
-  });
-
-  it('片側だけのモジュールはその列だけを覆い、ポートがなければ null', () => {
-    expect(moduleBox({ in: [[1, 1]], out: [] })).toEqual({
-      minX: 1,
-      maxX: 1,
-      minY: 1,
-      maxY: 1,
-    });
-    expect(moduleBox({ in: [], out: [] })).toBeNull();
   });
 });

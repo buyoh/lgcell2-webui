@@ -13,8 +13,7 @@ export const cellSizeAtom = atom(
   (get, set, update: number) => {
     const panelAtom = get(activePanelAtom);
     if (!panelAtom) return;
-    // バグ修正: Toolbar の Size 入力を空にすると NaN がそのまま渡され、cellSize が NaN になっていた。
-    // 入力部品側（InputNumber）で防いだうえで、store 側でも有限値だけを受け付け、範囲内に収める。
+    // バグ修正: Size 入力を空にすると NaN が渡り、cellSize が NaN になっていた。有限値だけを受け付け、範囲内に収める
     const size = clampCellSize(update);
     if (size === null) return;
     set(panelAtom, (prev) => ({ ...prev, cellSize: size }));
@@ -25,23 +24,18 @@ export const cellSizeAtom = atom(
 export const viewportOffsetAtom = atom(
   (get) => {
     const panelAtom = get(activePanelAtom);
-    // BUG FIX: activePanelAtom はタブ 0 件時に undefined を返すが、
-    // ガードが無く get(undefined) でクラッシュしていた。
-    // cellSizeAtom と同様にデフォルト値を返すようガードを追加。
+    // バグ修正: タブ 0 件で activePanelAtom が undefined になり、get(undefined) でクラッシュしていた
     if (!panelAtom) return { x: 0, y: 0 };
     return get(panelAtom).viewportOffset;
   },
   (get, set, update: Pos | ((prev: Pos) => Pos)) => {
     const panelAtom = get(activePanelAtom);
     if (!panelAtom) return;
-    if (typeof update === 'function') {
-      set(panelAtom, (prev) => ({
-        ...prev,
-        viewportOffset: update(prev.viewportOffset),
-      }));
-    } else {
-      set(panelAtom, (prev) => ({ ...prev, viewportOffset: update }));
-    }
+    set(panelAtom, (prev) => ({
+      ...prev,
+      viewportOffset:
+        typeof update === 'function' ? update(prev.viewportOffset) : update,
+    }));
   }
 );
 

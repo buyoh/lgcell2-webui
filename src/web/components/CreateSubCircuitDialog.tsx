@@ -4,9 +4,7 @@ import { Dialog } from './ui/Dialog';
 import { Field } from './ui/Field';
 import { InputNumber } from './ui/InputNumber';
 import { InputText } from './ui/InputText';
-
-/** ポート数の上限 */
-const MAX_PORT_COUNT = 16;
+import { MAX_DEF_PORT_COUNT } from './InspectorDefSection';
 
 /** CreateSubCircuitDialog — サブ回路の識別子とポート数を指定するポップアップダイアログ */
 export interface CreateSubCircuitDialogProps {
@@ -23,10 +21,9 @@ export function CreateSubCircuitDialog({
   validateName,
 }: CreateSubCircuitDialogProps): React.ReactNode {
   const [name, setName] = useState('');
+  // 入力・出力ポート数の下限は 1（どちらかが 0 の定義はインスタンス化できない。core の module-port-empty）
   const [inputCount, setInputCount] = useState(1);
   const [outputCount, setOutputCount] = useState(1);
-  // 入力・出力ポート数の下限は 1（どちらかが 0 の定義はインスタンス化できない。core の module-port-empty）。
-  // 以前の「少なくとも1つのポートが必要です」の検査は、下限で満たすため不要になった
   const [nameError, setNameError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -92,7 +89,7 @@ export function CreateSubCircuitDialog({
           <InputNumber
             id={id}
             min={1}
-            max={MAX_PORT_COUNT}
+            max={MAX_DEF_PORT_COUNT}
             value={inputCount}
             onChange={setInputCount}
           />
@@ -103,7 +100,7 @@ export function CreateSubCircuitDialog({
           <InputNumber
             id={id}
             min={1}
-            max={MAX_PORT_COUNT}
+            max={MAX_DEF_PORT_COUNT}
             value={outputCount}
             onChange={setOutputCount}
           />

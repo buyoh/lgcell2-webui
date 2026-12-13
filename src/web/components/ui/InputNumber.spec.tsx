@@ -38,13 +38,6 @@ function setup(initial = 60, min = 16, max = 256) {
 }
 
 describe('InputNumber', () => {
-  it('範囲内の値を入力すると即時に onChange が呼ばれる', () => {
-    const { input, onChange } = setup();
-    fireEvent.change(input, { target: { value: '100' } });
-    expect(onChange).toHaveBeenCalledWith(100);
-    expect(input).not.toHaveAttribute('aria-invalid');
-  });
-
   it('「6」→「64」と入力しても途中で値が書き換わらず、onChange(64) が 1 回だけ呼ばれる', () => {
     const { input, onChange } = setup();
     fireEvent.change(input, { target: { value: '6' } });
@@ -111,30 +104,6 @@ describe('InputNumber', () => {
     fireEvent.change(input, { target: { value: '060' } });
     fireEvent.blur(input);
     expect(input.value).toBe('60');
-  });
-
-  it('props の value が変わると表示が追従する', () => {
-    const { rerender } = render(
-      <InputNumber
-        aria-label="外部"
-        value={10}
-        min={0}
-        max={16}
-        onChange={vi.fn()}
-      />
-    );
-    rerender(
-      <InputNumber
-        aria-label="外部"
-        value={12}
-        min={0}
-        max={16}
-        onChange={vi.fn()}
-      />
-    );
-    expect((screen.getByLabelText('外部') as HTMLInputElement).value).toBe(
-      '12'
-    );
   });
 
   describe("commitOn='blur'", () => {

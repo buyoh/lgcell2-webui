@@ -47,24 +47,16 @@ export class SimulatorStub implements ISimulator {
   private tick = 0n;
   freed = false;
   readonly interactiveInputCalls: InteractiveInputCall[] = [];
-  /** run の呼び出し回数 */
-  runCount = 0;
 
   constructor(
-    private states: WasmCellState[] = [],
+    private readonly states: WasmCellState[] = [],
     private buttons: WasmInteractiveInput[] = [],
     /** インスタンスパス → ("x,y" → 値)。ここにないパスは unknown-instance を throw する */
     private instanceCells: Map<string, Map<string, boolean>> = new Map()
   ) {}
 
-  /** 返すセル状態を差し替える */
-  setStates(states: WasmCellState[]): void {
-    this.states = states;
-  }
-
   run(ticks: bigint): WasmTickResult {
     this.tick += ticks;
-    this.runCount++;
     this.buttons = this.buttons.map((b) =>
       b.kind === 'pulse_btn' ? { ...b, value: false } : b
     );

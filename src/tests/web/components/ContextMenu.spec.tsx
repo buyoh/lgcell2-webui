@@ -13,7 +13,7 @@ type CellMenuProps = Parameters<typeof cellMenuGroups>[0] & {
   onClose: () => void;
 };
 
-/** セル用の項目の組で ContextMenu を描く（ContextMenu が項目の組を受け取る形になったため） */
+/** セル用の項目の組で ContextMenu を描く */
 function CellContextMenu({ x, y, onClose, ...rest }: CellMenuProps) {
   return (
     <ContextMenu
@@ -43,14 +43,6 @@ describe('ContextMenu', () => {
     vi.clearAllMocks();
   });
 
-  it('正しいメニュー項目が表示される', () => {
-    const { getByText } = render(<CellContextMenu {...defaultProps} />);
-    expect(getByText('Copy')).toBeInTheDocument();
-    expect(getByText('Paste')).toBeInTheDocument();
-    expect(getByText('Delete')).toBeInTheDocument();
-    expect(getByText('Delete with Related Wires')).toBeInTheDocument();
-  });
-
   it('hasSelection=false の場合、Copy/Delete/Delete with Related Wires が disabled', () => {
     const { getByText } = render(
       <CellContextMenu {...defaultProps} hasSelection={false} />
@@ -67,31 +59,15 @@ describe('ContextMenu', () => {
     expect(getByText('Paste')).toBeDisabled();
   });
 
-  it('Copy クリック時に onCopy と onClose が呼ばれる', () => {
+  it.each([
+    ['Copy', 'onCopy'],
+    ['Paste', 'onPaste'],
+    ['Delete', 'onDelete'],
+    ['Delete with Related Wires', 'onDeleteWithRelated'],
+  ] as const)('%s クリック時に %s と onClose が呼ばれる', (label, callback) => {
     const { getByText } = render(<CellContextMenu {...defaultProps} />);
-    fireEvent.click(getByText('Copy'));
-    expect(defaultProps.onCopy).toHaveBeenCalledTimes(1);
-    expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('Paste クリック時に onPaste と onClose が呼ばれる', () => {
-    const { getByText } = render(<CellContextMenu {...defaultProps} />);
-    fireEvent.click(getByText('Paste'));
-    expect(defaultProps.onPaste).toHaveBeenCalledTimes(1);
-    expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('Delete クリック時に onDelete と onClose が呼ばれる', () => {
-    const { getByText } = render(<CellContextMenu {...defaultProps} />);
-    fireEvent.click(getByText('Delete'));
-    expect(defaultProps.onDelete).toHaveBeenCalledTimes(1);
-    expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('Delete with Related Wires クリック時に onDeleteWithRelated と onClose が呼ばれる', () => {
-    const { getByText } = render(<CellContextMenu {...defaultProps} />);
-    fireEvent.click(getByText('Delete with Related Wires'));
-    expect(defaultProps.onDeleteWithRelated).toHaveBeenCalledTimes(1);
+    fireEvent.click(getByText(label));
+    expect(defaultProps[callback]).toHaveBeenCalledTimes(1);
     expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
   });
 

@@ -15,9 +15,8 @@ import { clampCellSize } from '../utils/gridGeometry';
 
 /**
  * パネル状態Atomから、ペイン内で使う派生Atom群を生成する。
- * ビューポート同期・回路入力の読み書きをコンポーネントから分離するためのフック。
  * 回路入力は panel.circuitRef を起点に projectAtom から読み書きするため、
- * アクティブかどうかに関わらずペイン自身の回路を扱う。
+ * アクティブかどうかに関わらずペイン自身の回路を扱う
  */
 export function usePaneScopedAtoms(
   panelAtom: PrimitiveAtom<PanelState>
@@ -26,15 +25,14 @@ export function usePaneScopedAtoms(
     () =>
       atom(
         (get) => get(panelAtom).viewportOffset,
-        (get, set, update: Pos | ((prev: Pos) => Pos)) => {
-          if (typeof update === 'function') {
-            set(panelAtom, (prev) => ({
-              ...prev,
-              viewportOffset: update(prev.viewportOffset),
-            }));
-          } else {
-            set(panelAtom, (prev) => ({ ...prev, viewportOffset: update }));
-          }
+        (_get, set, update: Pos | ((prev: Pos) => Pos)) => {
+          set(panelAtom, (prev) => ({
+            ...prev,
+            viewportOffset:
+              typeof update === 'function'
+                ? update(prev.viewportOffset)
+                : update,
+          }));
         }
       ),
     [panelAtom]
@@ -45,8 +43,7 @@ export function usePaneScopedAtoms(
       atom(
         (get) => get(panelAtom).cellSize,
         (_get, set, update: number) => {
-          // バグ修正: ガードがなく、NaN や範囲外の値がそのまま cellSize に入りえた。
-          // stores/viewportAtom.ts の cellSizeAtom と同じく、有限値だけを受け付けて範囲内に収める。
+          // バグ修正: NaN や範囲外の値がそのまま cellSize に入りえた。有限値だけを受け付け、範囲内に収める
           const size = clampCellSize(update);
           if (size === null) return;
           set(panelAtom, (prev) => ({ ...prev, cellSize: size }));
@@ -61,11 +58,13 @@ export function usePaneScopedAtoms(
         (get) =>
           resolveCircuitInput(get(projectAtom), get(panelAtom).circuitRef),
         (get, set, update: CircuitJson) => {
-          // 最後の砦: インスタンスタブの circuitRef は定義を指すので、そのままでは定義に書けてしまう。
-          // 読み取り専用のパネルへの書き込みは何もしない
-          if (isReadOnlyPanel(get(panelAtom))) return;
-          const ref = get(panelAtom).circuitRef;
-          set(projectAtom, applyCircuitInput(get(projectAtom), ref, update));
+          // 最後の砦: インスタンスタブの circuitRef は定義を指すので、そのままでは定義に書けてしまう
+          const panel = get(panelAtom);
+          if (isReadOnlyPanel(panel)) return;
+          set(
+            projectAtom,
+            applyCircuitInput(get(projectAtom), panel.circuitRef, update)
+          );
         }
       ),
     [panelAtom]
@@ -73,14 +72,12 @@ export function usePaneScopedAtoms(
 
   const circuitAtom = useMemo(
     () =>
-      atom((get) => {
-        const project = get(projectAtom);
-        const ref = get(panelAtom).circuitRef;
-        return parseCircuit(
+      atom((get) =>
+        parseCircuit(
           get(circuitInputAtom),
-          resolveSubPorts(project, ref)
-        );
-      }),
+          resolveSubPorts(get(projectAtom), get(panelAtom).circuitRef)
+        )
+      ),
     [panelAtom, circuitInputAtom]
   );
 

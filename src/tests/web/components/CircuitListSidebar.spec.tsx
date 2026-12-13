@@ -9,23 +9,6 @@ const sub1: CircuitRef = { main: false, id: 'sub1' };
 const sub2: CircuitRef = { main: false, id: 'sub2' };
 
 describe('CircuitListSidebar', () => {
-  it('回路一覧が表示される', () => {
-    render(
-      <CircuitListSidebar
-        circuitRefs={[mainRef, sub1, sub2]}
-        activeCircuitRef={mainRef}
-        openCircuitRefs={[mainRef]}
-        onCircuitSelect={vi.fn()}
-        onAddSubCircuit={vi.fn()}
-        onDeleteSubCircuit={vi.fn()}
-      />
-    );
-
-    expect(screen.getByText('Main')).toBeDefined();
-    expect(screen.getByText('sub1')).toBeDefined();
-    expect(screen.getByText('sub2')).toBeDefined();
-  });
-
   it('アクティブな回路の選択ボタンに aria-current がつく', () => {
     render(
       <CircuitListSidebar
@@ -80,7 +63,7 @@ describe('CircuitListSidebar', () => {
     expect(onCircuitSelect).toHaveBeenCalledWith(sub1);
   });
 
-  it('サブ回路の × クリックで onDeleteSubCircuit が呼ばれる', () => {
+  it('サブ回路の × クリックで onDeleteSubCircuit が呼ばれる（Main には × がない）', () => {
     const onDeleteSubCircuit = vi.fn();
     render(
       <CircuitListSidebar
@@ -97,24 +80,6 @@ describe('CircuitListSidebar', () => {
     expect(deleteButtons).toHaveLength(1);
     fireEvent.click(deleteButtons[0]);
     expect(onDeleteSubCircuit).toHaveBeenCalledWith(sub1);
-  });
-
-  it('Main 回路には削除ボタンが表示されない', () => {
-    render(
-      <CircuitListSidebar
-        circuitRefs={[mainRef]}
-        activeCircuitRef={mainRef}
-        openCircuitRefs={[mainRef]}
-        onCircuitSelect={vi.fn()}
-        onAddSubCircuit={vi.fn()}
-        onDeleteSubCircuit={vi.fn()}
-      />
-    );
-
-    const deleteButtons = screen.queryAllByRole('button', {
-      name: /を削除$/,
-    });
-    expect(deleteButtons).toHaveLength(0);
   });
 
   it('「+ 追加」ボタンクリックで onAddSubCircuit が呼ばれる', () => {

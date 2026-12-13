@@ -293,14 +293,17 @@ export function CircuitContainer({
     viewSelectedCellsAtom
   );
   const [clipboard, setClipboard] = useAtom(clipboardAtom);
-  const [contextMenu, setContextMenu] = useState<{
-    x: number;
-    y: number;
-    /** セル用のメニューか、モジュール用のメニューか */
-    kind: 'cells' | 'module';
-    /** モジュール用のメニューの対象（パネルと添字） */
-    module?: { panelId: string; index: number };
-  } | null>(null);
+  const [contextMenu, setContextMenu] = useState<
+    | { x: number; y: number; kind: 'cells' }
+    | {
+        x: number;
+        y: number;
+        kind: 'module';
+        /** メニューの対象（パネルと添字） */
+        module: { panelId: string; index: number };
+      }
+    | null
+  >(null);
 
   // モードの変更・タブの切り替えで、モジュールの選択をクリアする
   const clearModuleSelection = moduleOps.clear;
@@ -318,17 +321,15 @@ export function CircuitContainer({
     }
   }, [mode, setViewSelectedCells, setPlacementTarget]);
 
-  // コピー
   const handleCopy = useCallback(() => {
     if (viewSelectedCells.length === 0) return;
     const data = copySelection(circuitInput, viewSelectedCells);
     setClipboard(data);
   }, [viewSelectedCells, circuitInput, setClipboard]);
 
-  // ペースト
   const handlePaste = useCallback(() => {
     if (!clipboard || !contextMenu || readOnly) return;
-    // コンテキストメニューの位置をペースト先とする（グリッド座標=0,0 を基準にペースト）
+    // グリッド座標 (0,0) を左上として貼り付ける（コンテキストメニューの位置は使わない）
     const result = pasteSelection(circuitInput, clipboard, { x: 0, y: 0 });
     if (result.success) {
       setCircuitInput(result.circuitInput);
@@ -364,7 +365,6 @@ export function CircuitContainer({
     [deleteWithParts]
   );
 
-  // 開いているタブの CircuitRef 一覧
   // サイドバーの「開いている」印は編集タブだけを数える（インスタンスタブは定義を編集しない）
   const openCircuitRefs = useMemo(
     () => panels.filter((p) => !isInstancePanel(p)).map((p) => p.circuitRef),
@@ -384,7 +384,6 @@ export function CircuitContainer({
     (name: string, inputCount: number, outputCount: number) => {
       setProject(addSubCircuit(project, name, inputCount, outputCount));
       setIsDialogOpen(false);
-      // 新しいサブ回路をタブで開く
       const newRef: CircuitRef = { main: false, id: name };
       const { panels: newPanels, panelId } = openCircuitTab(panels, newRef);
       setPanels(newPanels);
@@ -416,13 +415,6 @@ export function CircuitContainer({
       // タブを閉じても実行は続ける（シミュレータはタブと無関係に Main 回路を動かす）
     },
     [panels, activePanelId, setPanels, setActivePanelId]
-  );
-
-  const handleTabSelect = useCallback(
-    (id: string) => {
-      setActivePanelId(id);
-    },
-    [setActivePanelId]
   );
 
   const handleModeChange = useCallback(
@@ -472,7 +464,7 @@ export function CircuitContainer({
           <TabBar
             panels={panels}
             activePanelId={activePanelId}
-            onTabSelect={handleTabSelect}
+            onTabSelect={setActivePanelId}
             onTabClose={handleTabClose}
             hasProblem={hasProblem}
           />
@@ -575,21 +567,17 @@ export function CircuitContainer({
             contextMenu.kind === 'module'
               ? moduleMenuGroups({
                   readOnly,
-                  openInstanceDisabledReason: contextMenu.module
-                    ? moduleOps.openInstanceDisabledReason(
-                        contextMenu.module.panelId,
-                        contextMenu.module.index
-                      )
-                    : 'モジュールがありません',
+                  openInstanceDisabledReason:
+                    moduleOps.openInstanceDisabledReason(
+                      contextMenu.module.panelId,
+                      contextMenu.module.index
+                    ),
                   onOpenDef: moduleOps.openDef,
-                  onOpenInstance: () => {
-                    if (contextMenu.module) {
-                      moduleOps.openInstanceAt(
-                        contextMenu.module.panelId,
-                        contextMenu.module.index
-                      );
-                    }
-                  },
+                  onOpenInstance: () =>
+                    moduleOps.openInstanceAt(
+                      contextMenu.module.panelId,
+                      contextMenu.module.index
+                    ),
                   onRename: moduleOps.focusName,
                   onRemove: () => moduleOps.remove(),
                   onRemoveWithWires: () =>

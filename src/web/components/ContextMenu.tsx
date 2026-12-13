@@ -59,9 +59,7 @@ export function cellMenuGroups({
   onDelete,
   onDeleteWithRelated,
 }: {
-  /** 選択セルが存在するか */
   hasSelection: boolean;
-  /** クリップボードにデータがあるか */
   hasClipboard: boolean;
   /** 読み取り専用のパネル（インスタンスタブ）なら編集の項目を無効にする */
   readOnly?: boolean;

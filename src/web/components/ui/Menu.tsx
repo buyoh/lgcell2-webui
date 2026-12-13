@@ -72,9 +72,7 @@ export function Menu({
 
   // 描画後にメニューの大きさを測り、画面内に収める
   useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!menu) return;
-    const rect = menu.getBoundingClientRect();
+    const rect = menuRef.current!.getBoundingClientRect();
     setPosition(
       clampMenuPosition(
         { x, y },
@@ -88,7 +86,7 @@ export function Menu({
   // 表示時に最初の有効な項目へフォーカスし、閉じたら元の要素へ戻す（マウント時に 1 回）
   useEffect(() => {
     const previous = document.activeElement;
-    menuRef.current?.querySelector<HTMLElement>(ENABLED_ITEM_SELECTOR)?.focus();
+    menuRef.current!.querySelector<HTMLElement>(ENABLED_ITEM_SELECTOR)?.focus();
     return () => {
       if (isRestorableFocusTarget(previous)) previous.focus();
     };
@@ -117,10 +115,8 @@ export function Menu({
       onCloseRef.current();
       return;
     }
-    const menu = menuRef.current;
-    if (!menu) return;
     const items = Array.from(
-      menu.querySelectorAll<HTMLElement>(ENABLED_ITEM_SELECTOR)
+      menuRef.current!.querySelectorAll<HTMLElement>(ENABLED_ITEM_SELECTOR)
     );
     if (items.length === 0) return;
     const index = items.indexOf(document.activeElement as HTMLElement);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from './ui/Button';
 import { InspectorHint, InspectorRow } from './InspectorPanel';
+import { moduleLabel } from './GridModules';
 import styles from './InspectorPortlessModules.module.scss';
 
 export interface PortlessModule {
@@ -31,7 +32,7 @@ export function InspectorPortlessModules({
       </InspectorHint>
       <ul className={styles.list}>
         {modules.map((m) => {
-          const label = `${m.name ?? '（名前なし）'} : ${m.def}`;
+          const label = moduleLabel(m);
           return (
             <li key={m.index} className={styles.item}>
               <span className={styles.label}>{label}</span>

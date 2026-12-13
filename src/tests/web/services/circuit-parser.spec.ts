@@ -52,12 +52,13 @@ describe('parseCircuit', () => {
     expect(circuit.bounds).toEqual({ minX: 0, maxX: 3, minY: 0, maxY: 2 });
   });
 
-  it('ワイヤが空の場合はセルも空でboundsはデフォルト値', () => {
-    const input: CircuitJson = { wires: [] };
-    const circuit = parseCircuit(input);
+  it('空の回路はセル・ワイヤ・モジュールが空で、bounds はデフォルト値、subPorts なし', () => {
+    const circuit = parseCircuit({ wires: [] });
     expect(circuit.cells).toHaveLength(0);
     expect(circuit.wires).toHaveLength(0);
+    expect(circuit.modules).toEqual([]);
     expect(circuit.bounds).toEqual({ minX: 0, maxX: 0, minY: 0, maxY: 0 });
+    expect(circuit.subPorts).toBeUndefined();
   });
 
   it('負の座標も正しく扱われる', () => {
@@ -141,12 +142,6 @@ describe('parseCircuit', () => {
     expect(circuit.bounds).toEqual({ minX: 0, maxX: 6, minY: 0, maxY: 6 });
   });
 
-  it('ワイヤもモジュールもない場合 modules は空配列', () => {
-    const input: CircuitJson = { wires: [] };
-    const circuit = parseCircuit(input);
-    expect(circuit.modules).toEqual([]);
-  });
-
   it('subPorts を渡すとポート端子セルが cells/bounds にマージされ subPorts が付与される', () => {
     const subPorts = {
       inputPorts: [{ x: 0, y: 0 }],
@@ -159,11 +154,6 @@ describe('parseCircuit', () => {
     expect(circuit.cells).toHaveLength(4);
     expect(circuit.bounds).toEqual({ minX: 0, maxX: 4, minY: 0, maxY: 2 });
     expect(circuit.subPorts).toEqual(subPorts);
-  });
-
-  it('subPorts を渡さない場合 subPorts は付与されない', () => {
-    const circuit = parseCircuit({ wires: [] });
-    expect(circuit.subPorts).toBeUndefined();
   });
 
   it('ワイヤのない UI パーツ・generator のセルを cells に入れ、UI パーツを parts に集める', () => {

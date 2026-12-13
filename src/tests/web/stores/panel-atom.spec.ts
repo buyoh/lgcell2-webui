@@ -6,7 +6,6 @@ import {
   createDefaultPanel,
   openCircuitTab,
   closeTab,
-  panelAtomsAtom,
   panelsAtom,
   renameCircuitRefInPanels,
   openInstanceTab,
@@ -16,166 +15,80 @@ import {
 import { MAIN_CIRCUIT_REF } from '../../../web/types/circuit';
 import type { PanelState, CircuitRef } from '../../../web/types/circuit';
 
-/** テスト用の固定 ID ジェネレータ */
-function fixedIdGenerator(id: string): () => string {
-  return () => id;
-}
-
 describe('panelAtom', () => {
-  describe('createDefaultPanel', () => {
-    it('デフォルトパネルが正しい初期値を持つ', () => {
-      const panel = createDefaultPanel(fixedIdGenerator('test-id'));
-      expect(panel.id).toBe('test-id');
-      expect(panel.circuitRef).toEqual({ main: true });
-      expect(panel.viewportOffset).toEqual({ x: 0, y: 0 });
-      expect(panel.cellSize).toBe(60);
-    });
-  });
-
   describe('openCircuitTab', () => {
     it('新しいタブを開ける', () => {
-      const initial: PanelState[] = [
-        createDefaultPanel(fixedIdGenerator('p1')),
-      ];
+      const initial: PanelState[] = [createDefaultPanel(() => 'p1')];
       const subRef: CircuitRef = { main: false, id: 'inv' };
-      const { panels, panelId } = openCircuitTab(
-        initial,
-        subRef,
-        fixedIdGenerator('p2')
-      );
+      const { panels, panelId } = openCircuitTab(initial, subRef, () => 'p2');
       expect(panels).toHaveLength(2);
       expect(panelId).toBe('p2');
       expect(panels[1].circuitRef).toEqual({ main: false, id: 'inv' });
     });
 
     it('既に同じ回路が開いている場合はそのIDを返す', () => {
-      const initial: PanelState[] = [
-        createDefaultPanel(fixedIdGenerator('p1')),
-      ];
+      const initial: PanelState[] = [createDefaultPanel(() => 'p1')];
       const { panels, panelId } = openCircuitTab(initial, MAIN_CIRCUIT_REF);
       expect(panels).toHaveLength(1);
       expect(panelId).toBe('p1');
     });
 
     it('Main と同名のサブ回路は別のタブとして開ける', () => {
-      const initial: PanelState[] = [
-        createDefaultPanel(fixedIdGenerator('p1')),
-      ];
+      const initial: PanelState[] = [createDefaultPanel(() => 'p1')];
       const subRef: CircuitRef = { main: false, id: 'Main' };
-      const { panels, panelId } = openCircuitTab(
-        initial,
-        subRef,
-        fixedIdGenerator('p2')
-      );
+      const { panels, panelId } = openCircuitTab(initial, subRef, () => 'p2');
       expect(panels).toHaveLength(2);
       expect(panelId).toBe('p2');
-    });
-
-    it('空のパネル一覧にタブを追加できる', () => {
-      const { panels, panelId } = openCircuitTab(
-        [],
-        MAIN_CIRCUIT_REF,
-        fixedIdGenerator('p1')
-      );
-      expect(panels).toHaveLength(1);
-      expect(panelId).toBe('p1');
     });
   });
 
   describe('closeTab', () => {
     it('タブを閉じられる', () => {
       const panels: PanelState[] = [
-        createDefaultPanel(fixedIdGenerator('p1')),
+        createDefaultPanel(() => 'p1'),
         {
-          ...createDefaultPanel(fixedIdGenerator('p2')),
+          ...createDefaultPanel(() => 'p2'),
           circuitRef: { main: false, id: 'inv' },
         },
       ];
-      const result = closeTab(panels, 'p1');
-      expect(result).not.toBeNull();
-      expect(result).toHaveLength(1);
-      expect(result![0].id).toBe('p2');
+      expect(closeTab(panels, 'p1')!.map((p) => p.id)).toEqual(['p2']);
     });
 
     it('最後の1つも閉じられる（タブ0個を許容）', () => {
-      const panels: PanelState[] = [createDefaultPanel(fixedIdGenerator('p1'))];
-      const result = closeTab(panels, 'p1');
-      expect(result).not.toBeNull();
-      expect(result).toHaveLength(0);
+      const panels: PanelState[] = [createDefaultPanel(() => 'p1')];
+      expect(closeTab(panels, 'p1')).toEqual([]);
     });
 
     it('存在しないIDの場合はnullを返す', () => {
-      const panels: PanelState[] = [createDefaultPanel(fixedIdGenerator('p1'))];
-      const result = closeTab(panels, 'nonexistent');
-      expect(result).toBeNull();
+      const panels: PanelState[] = [createDefaultPanel(() => 'p1')];
+      expect(closeTab(panels, 'nonexistent')).toBeNull();
     });
   });
 
-  describe('panelsAtom / activePanelIdAtom', () => {
-    it('初期状態で1つのパネルが存在する', () => {
+  describe('panelsAtom / activePanelAtom', () => {
+    it('初期状態は 1 つのパネルがあり、それがアクティブ', () => {
       const store = createStore();
       const panels = store.get(panelsAtom);
       expect(panels).toHaveLength(1);
-    });
-
-    it('activePanelIdAtom の初期値は最初のパネルの ID', () => {
-      const store = createStore();
-      const panels = store.get(panelsAtom);
-      const activeId = store.get(activePanelIdAtom);
-      expect(activeId).toBe(panels[0].id);
-    });
-
-    it('panelAtomsAtom は panelsAtom と同じ数の要素を持つ', () => {
-      const store = createStore();
-      const panelAtoms = store.get(panelAtomsAtom);
-      const panels = store.get(panelsAtom);
-      expect(panelAtoms).toHaveLength(panels.length);
-    });
-  });
-
-  describe('activePanelAtom', () => {
-    it('アクティブパネルの Atom を返す', () => {
-      const store = createStore();
-      const panelAtom = store.get(activePanelAtom);
-      expect(panelAtom).toBeDefined();
-      const panel = store.get(panelAtom!);
-      const activeId = store.get(activePanelIdAtom);
-      expect(panel.id).toBe(activeId);
+      expect(store.get(activePanelIdAtom)).toBe(panels[0].id);
     });
 
     it('activePanelIdAtom が null の場合 undefined を返す', () => {
       const store = createStore();
       store.set(activePanelIdAtom, null);
-      const panelAtom = store.get(activePanelAtom);
-      expect(panelAtom).toBeUndefined();
+      expect(store.get(activePanelAtom)).toBeUndefined();
     });
 
     it('activePanelIdAtom を変更すると別のパネルが返る', () => {
       const store = createStore();
-      const panels = store.get(panelsAtom);
-      const subRef: CircuitRef = { main: false, id: 'inv' };
-      const { panels: newPanels, panelId } = openCircuitTab(
-        panels,
-        subRef,
-        fixedIdGenerator('new-panel')
+      const { panels, panelId } = openCircuitTab(
+        store.get(panelsAtom),
+        { main: false, id: 'inv' },
+        () => 'new-panel'
       );
-      store.set(panelsAtom, newPanels);
+      store.set(panelsAtom, panels);
       store.set(activePanelIdAtom, panelId);
-
-      const panelAtom = store.get(activePanelAtom);
-      expect(panelAtom).toBeDefined();
-      const panel = store.get(panelAtom!);
-      expect(panel.id).toBe('new-panel');
-    });
-
-    it('splitAtom 経由でパネル状態を書き換えられる', () => {
-      const store = createStore();
-      const panelAtom = store.get(activePanelAtom);
-      expect(panelAtom).toBeDefined();
-      store.set(panelAtom!, (prev) => ({ ...prev, cellSize: 120 }));
-
-      const updated = store.get(panelAtom!);
-      expect(updated.cellSize).toBe(120);
+      expect(store.get(store.get(activePanelAtom)!).id).toBe('new-panel');
     });
   });
 

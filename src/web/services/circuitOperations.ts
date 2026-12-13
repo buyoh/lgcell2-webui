@@ -33,7 +33,7 @@ export function addWire(
   circuitInput: CircuitJson,
   src: Pos,
   dst: Pos,
-  kind: 'positive' | 'negative'
+  kind: WireKind
 ): CircuitJson | null {
   const exists = circuitInput.wires.some(
     (w) =>
@@ -143,14 +143,13 @@ export function pasteSelection(
   clipboard: ClipboardData,
   targetPos: Pos
 ): PasteResult {
-  // 既存セルの集合を構築。貼り付けたワイヤが UI パーツ・入出力コンポーネントのセルに入らないよう、target も含める
+  // 貼り付けたワイヤが UI パーツ・入出力コンポーネントのセルに入らないよう、target も既存セルに含める
   const existingCells = componentTargetKeys(circuitInput);
   for (const w of circuitInput.wires) {
     existingCells.add(posKey(w.src[0], w.src[1]));
     existingCells.add(posKey(w.dst[0], w.dst[1]));
   }
 
-  // ペースト先のセル座標と重複チェック
   const conflictingCells: Pos[] = [];
   for (const c of clipboard.cells) {
     const px = c.x + targetPos.x;
@@ -164,7 +163,6 @@ export function pasteSelection(
     return { success: false, conflictingCells };
   }
 
-  // ワイヤを追加
   const newWires: WireJson[] = clipboard.wires.map((w) => ({
     src: [w.src[0] + targetPos.x, w.src[1] + targetPos.y] as [number, number],
     dst: [w.dst[0] + targetPos.x, w.dst[1] + targetPos.y] as [number, number],
@@ -327,10 +325,7 @@ export function validateModulePlacement(
   return { ok: true };
 }
 
-/**
- * モジュールを回路に追加する。旧スキーマ（v1）の type / sub_circuit / input / output は core に拒否される。
- * name を先頭に置き、値が undefined のキーを作らない
- */
+/** モジュールを回路に追加する。name を先頭に置き、値が undefined のキーを作らない */
 export function addModule(
   circuitInput: CircuitJson,
   defName: string,
@@ -487,7 +482,7 @@ function shiftColumn(
   return column.map(([x, y]): [number, number] => [x + delta.x, y + delta.y]);
 }
 
-/** index のモジュールを delta だけ動かしたポート */
+/** モジュール m を delta だけ動かしたポート */
 export function movedPorts(m: ModuleJson, delta: Pos): ModulePorts {
   return { in: shiftColumn(m.in, delta), out: shiftColumn(m.out, delta) };
 }

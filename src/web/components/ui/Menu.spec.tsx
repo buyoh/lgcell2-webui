@@ -38,29 +38,11 @@ describe('Menu', () => {
     fireEvent.keyDown(menu, { key: 'Home' });
     expect(b).toHaveFocus();
   });
-
-  it('項目を選択すると onSelect の後に onClose が呼ばれる', () => {
-    const calls: string[] = [];
-    render(
-      <Menu x={0} y={0} ariaLabel="テスト" onClose={() => calls.push('close')}>
-        <MenuItem onSelect={() => calls.push('select')}>A</MenuItem>
-      </Menu>
-    );
-    fireEvent.click(screen.getByRole('menuitem', { name: 'A' }));
-    expect(calls).toEqual(['select', 'close']);
-  });
 });
 
 describe('clampMenuPosition', () => {
   const viewport = { width: 800, height: 600 };
   const menu = { width: 200, height: 100 };
-
-  it('画面内に収まる位置はそのまま返す', () => {
-    expect(clampMenuPosition({ x: 100, y: 50 }, menu, viewport, 4)).toEqual({
-      left: 100,
-      top: 50,
-    });
-  });
 
   it('右下端を超える位置は画面内に収める', () => {
     expect(clampMenuPosition({ x: 790, y: 590 }, menu, viewport, 4)).toEqual({

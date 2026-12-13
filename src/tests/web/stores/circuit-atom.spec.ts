@@ -17,34 +17,18 @@ describe('circuitAtom', () => {
       expect(store.get(circuitInputAtom)).toEqual(defaultCircuitJson);
     });
 
-    it('set で値が更新される', () => {
+    it('set でアクティブパネルの回路（Main）が更新される', () => {
       const store = createStore();
       const newInput: CircuitJson = {
         wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
       };
       store.set(circuitInputAtom, newInput);
       expect(store.get(circuitInputAtom)).toEqual(newInput);
-    });
-
-    it('アクティブパネルの circuitInput が更新される', () => {
-      const store = createStore();
-      const newInput: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
-      };
-      store.set(circuitInputAtom, newInput);
-      expect(store.get(circuitInputAtom)).toEqual(newInput);
+      expect(store.get(projectAtom).wires).toEqual(newInput.wires);
     });
   });
 
   describe('circuitAtom', () => {
-    it('初期値は defaultCircuitJson をパースした結果である', () => {
-      const store = createStore();
-      const circuit = store.get(circuitAtom);
-      expect(circuit).toHaveProperty('cells');
-      expect(circuit).toHaveProperty('wires');
-      expect(circuit).toHaveProperty('bounds');
-    });
-
     it('circuitInputAtom が更新されると circuitAtom も更新される', () => {
       const store = createStore();
       const newInput: CircuitJson = {

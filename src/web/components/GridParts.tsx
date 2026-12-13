@@ -83,11 +83,8 @@ function PartButton({
         onPointerDown: (e) => {
           if (e.button !== 0) return;
           e.stopPropagation();
-          const target = e.currentTarget;
-          // jsdom には setPointerCapture がないので、存在を確かめて呼ぶ
-          if (typeof target.setPointerCapture === 'function') {
-            target.setPointerCapture(e.pointerId);
-          }
+          // jsdom には setPointerCapture がない
+          e.currentTarget.setPointerCapture?.(e.pointerId);
           onPress(pos);
         },
         onPointerUp: release,

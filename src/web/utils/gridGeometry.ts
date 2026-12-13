@@ -3,7 +3,6 @@ export const DEFAULT_CELL_SIZE = 60;
 export const MIN_CELL_SIZE = 16;
 export const MAX_CELL_SIZE = 256;
 export const CELL_GAP = 0;
-export const PADDING = 0;
 
 /** セル座標を "x,y" 形式の文字列キーに変換する。 */
 export function posKey(x: number, y: number): string {
@@ -17,8 +16,8 @@ export function gridToSvg(
   cellSize: number = DEFAULT_CELL_SIZE
 ): { x: number; y: number } {
   return {
-    x: PADDING + gx * (cellSize + CELL_GAP),
-    y: PADDING + gy * (cellSize + CELL_GAP),
+    x: gx * (cellSize + CELL_GAP),
+    y: gy * (cellSize + CELL_GAP),
   };
 }
 
@@ -40,8 +39,8 @@ export function svgToGrid(
 ): { gx: number; gy: number } {
   const pitch = cellSize + CELL_GAP;
   return {
-    gx: Math.floor((svgX - PADDING) / pitch),
-    gy: Math.floor((svgY - PADDING) / pitch),
+    gx: Math.floor(svgX / pitch),
+    gy: Math.floor(svgY / pitch),
   };
 }
 

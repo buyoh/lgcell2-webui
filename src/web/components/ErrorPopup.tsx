@@ -5,9 +5,7 @@ import { Toast } from './ui/Toast';
 const ERROR_POPUP_DURATION_MS = 3000;
 
 export interface ErrorPopupProps {
-  /** エラーメッセージ */
   message: string;
-  /** 閉じるコールバック */
   onClose: () => void;
 }
 

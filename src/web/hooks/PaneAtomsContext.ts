@@ -16,7 +16,7 @@ export interface PaneAtoms {
 /** ペイン内で使用するAtomを提供するコンテキスト。null の場合はグローバルAtomを使用 */
 export const PaneAtomsContext = createContext<PaneAtoms | null>(null);
 
-/** PaneAtomsContext から値を取得する。null の場合はフォールバック値を返す */
+/** PaneAtomsContext の値。ペインの外では null */
 export function usePaneAtoms(): PaneAtoms | null {
   return useContext(PaneAtomsContext);
 }

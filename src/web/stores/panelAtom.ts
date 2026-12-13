@@ -32,18 +32,15 @@ export function openCircuitTab(
   if (existing) return { panels, panelId: existing.id };
 
   const newPanel: PanelState = {
-    id: idGenerator(),
+    ...createDefaultPanel(idGenerator),
     circuitRef,
-    instancePath: null,
-    viewportOffset: { x: 0, y: 0 },
-    cellSize: DEFAULT_CELL_SIZE,
   };
   return { panels: [...panels, newPanel], panelId: newPanel.id };
 }
 
 /** インスタンスタブか（instancePath が null でない） */
 export function isInstancePanel(panel: PanelState): boolean {
-  return panel.instancePath !== undefined && panel.instancePath !== null;
+  return panel.instancePath != null;
 }
 
 /** 読み取り専用のパネルか。インスタンスタブは読み取り専用（中の値を観測するためのタブ） */
@@ -72,11 +69,9 @@ export function openInstanceTab(
   );
   if (existing) return { panels, panelId: existing.id };
   const newPanel: PanelState = {
-    id: idGenerator(),
+    ...createDefaultPanel(idGenerator),
     circuitRef: { main: false, id: defName },
     instancePath: [...instancePath],
-    viewportOffset: { x: 0, y: 0 },
-    cellSize: DEFAULT_CELL_SIZE,
   };
   return { panels: [...panels, newPanel], panelId: newPanel.id };
 }
@@ -123,8 +118,7 @@ export function closeTab(
   panels: PanelState[],
   id: PanelId
 ): PanelState[] | null {
-  const panel = panels.find((p) => p.id === id);
-  if (!panel) return null;
+  if (!panels.some((p) => p.id === id)) return null;
   return panels.filter((p) => p.id !== id);
 }
 
@@ -155,12 +149,7 @@ export const panelAtomsAtom = splitAtom(panelsAtom, (panel) => panel.id);
 /** アクティブパネルの ID（タブが0個の場合は null） */
 export const activePanelIdAtom = atom<PanelId | null>(initialPanel.id);
 
-/**
- * アクティブパネルの PrimitiveAtom（読み取り専用で返す）。
- *
- * splitAtom が生成した個別 Atom の中からアクティブパネルに対応するものを返す。
- * タブが0個（activePanelIdAtom が null）の場合は undefined を返す。
- */
+/** アクティブパネルの PrimitiveAtom（splitAtom が生成したもの）。タブが0個なら undefined */
 export const activePanelAtom = atom((get) => {
   const panelAtoms = get(panelAtomsAtom);
   const panels = get(panelsAtom);

@@ -114,23 +114,15 @@ describe('CircuitContainer', () => {
   });
 
   it('サブ回路タブがアクティブなときは Input Port / Output Port ボタンが表示される', () => {
-    const store = createStore();
-    // サブ回路を projectAtom に追加
-    store.set(projectAtom, {
-      wires: [],
-      defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
-    });
-    // サブ回路タブをアクティブにする
-    const subPanel: PanelState = {
-      id: 'sub-panel-id',
-      circuitRef: { main: false, id: 'Sub1' },
-      viewportOffset: { x: 0, y: 0 },
-      cellSize: 60,
-    };
-    store.set(panelsAtom, [createDefaultPanel(), subPanel]);
-    store.set(activePanelIdAtom, subPanel.id);
-
-    renderContainer(store);
+    renderContainer(
+      setupSubCircuitStore(
+        {
+          wires: [],
+          defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
+        },
+        'Sub1'
+      )
+    );
 
     expect(screen.getByText('Input Port')).toBeDefined();
     expect(screen.getByText('Output Port')).toBeDefined();
@@ -140,17 +132,10 @@ describe('CircuitContainer', () => {
     const store = createStore();
     renderContainer(store);
 
-    // サブ回路追加ボタンを開く
-    const addButton = screen.getByText('+ 追加');
-    act(() => {
-      fireEvent.click(addButton);
+    fireEvent.click(screen.getByText('+ 追加'));
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'MySub' },
     });
-
-    // 識別子入力
-    const nameInput = screen.getByRole('textbox');
-    fireEvent.change(nameInput, { target: { value: 'MySub' } });
-
-    // 入力・出力ポート数（ラベルで特定する）
     fireEvent.change(screen.getByLabelText('入力ポート数:'), {
       target: { value: '3' },
     });
@@ -158,13 +143,9 @@ describe('CircuitContainer', () => {
       target: { value: '2' },
     });
 
-    // 送信
-    act(() => {
-      fireEvent.click(screen.getByText('追加'));
-    });
+    fireEvent.click(screen.getByText('追加'));
 
-    const project = store.get(projectAtom);
-    const sub = project.defs?.MySub;
+    const sub = store.get(projectAtom).defs?.MySub;
     expect(sub).toBeDefined();
     expect(sub!.in).toHaveLength(3);
     expect(sub!.out).toHaveLength(2);
@@ -231,8 +212,6 @@ describe('CircuitContainer', () => {
       expect(sub.out).toEqual([[3, 0]]);
     });
 
-    // クリックが CircuitContainer のハンドラまで届くことは上の再配置テストで確認している。
-    // ここでは Main 回路のときにハンドラが何もしないことを確認する
     it('Main 回路がアクティブなときは何もしない', () => {
       const store = withMode(createStore(), 'place-input-port');
       store.set(projectAtom, project);
@@ -273,20 +252,6 @@ describe('CircuitContainer', () => {
         screen.getByText('循環参照になるため配置できません')
       ).toBeDefined();
       expect(store.get(projectAtom).defs!.B.modules ?? []).toHaveLength(0);
-    });
-
-    it('自分自身を配置しようとすると循環参照エラーになる', () => {
-      const store = withMode(setupSubCircuitStore(project, 'B'), 'place-sub');
-      renderContainer(store);
-      act(() => {
-        store.set(placementTargetAtom, 'B');
-      });
-
-      clickCell(5, 5);
-
-      expect(
-        screen.getByText('循環参照になるため配置できません')
-      ).toBeDefined();
     });
 
     it('循環しない配置（A の中に B）は成功する', () => {

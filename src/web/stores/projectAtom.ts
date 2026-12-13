@@ -1,5 +1,5 @@
 import { atom } from 'jotai';
-import type { CircuitJson, DefJson } from 'lgcell2-core';
+import type { CircuitJson, DefJson, ModuleJson } from 'lgcell2-core';
 import type { CircuitRef, Pos } from '../types/circuit';
 import { MAIN_CIRCUIT_REF, circuitRefDisplayName } from '../types/circuit';
 import defaultCircuitJson from '../resources/default-circuit.json';
@@ -90,12 +90,11 @@ export function renameDef(
   if (from === to || !hasDef(project, from) || hasDef(project, to)) {
     return project;
   }
-  if (!project.defs) return project;
   // キーの順序を保ち、`__proto__` を安全に扱うため fromEntries で作り直す
   const renamed: CircuitJson = {
     ...project,
     defs: Object.fromEntries(
-      Object.entries(project.defs).map(([key, def]) => [
+      Object.entries(project.defs!).map(([key, def]) => [
         key === from ? to : key,
         def,
       ])
@@ -266,6 +265,32 @@ function sideOf(portType: PortType): 'in' | 'out' {
   return portType === 'input' ? 'in' : 'out';
 }
 
+/** 旧ポート列の先頭から topLeft への移動量 */
+function portDelta(oldPorts: [number, number][], topLeft: Pos): Pos {
+  return { x: topLeft.x - oldPorts[0][0], y: topLeft.y - oldPorts[0][1] };
+}
+
+/** followers（添字）のモジュールの side の列を delta だけ動かす */
+function shiftFollowers(
+  modules: ModuleJson[],
+  followers: number[],
+  side: 'in' | 'out',
+  delta: Pos
+): ModuleJson[] {
+  const followerSet = new Set(followers);
+  return modules.map((m, i) =>
+    followerSet.has(i)
+      ? {
+          ...m,
+          [side]: m[side].map(([x, y]): [number, number] => [
+            x + delta.x,
+            y + delta.y,
+          ]),
+        }
+      : m
+  );
+}
+
 /**
  * 定義ポートと同じ向きに重ねた中のモジュール（定義の入力 = 中のモジュールの入力など）の分類。
  * - followers: 同じ側の列がすべて旧定義ポートと重なるモジュールの添字（ポート列と一緒に動かす）
@@ -294,9 +319,8 @@ function classifyInnerModules(
  * 指定された topLeft を先頭として、現在のポート数分の連続座標を生成する。
  * 旧ポート座標に接続されていたワイヤの端点は、同じインデックスの新ポート座標へ追従させる。
  *
- * バグ修正: 以前はワイヤだけを追従させていた。定義ポートと同じ向きに重ねた中のモジュールのポート
- * （定義の入力 = 中のモジュールの入力）が旧位置に残り、つながりが黙って切れていた。
- * 同じ側の列がすべて旧定義ポートと重なる中のモジュールは、その列もポート列と同じ量だけ動かす。
+ * バグ修正: ワイヤだけを追従させると、定義ポートと同じ向きに重ねた中のモジュールのポートが旧位置に残り、
+ * つながりが黙って切れていた。同じ側の列がすべて旧定義ポートと重なる中のモジュールは、その列も同じ量だけ動かす
  */
 function relocateSubPorts(
   project: CircuitJson,
@@ -311,10 +335,6 @@ function relocateSubPorts(
   const oldPorts = sub[side];
   if (oldPorts.length === 0) return project;
   const newPorts = portColumn(topLeft, oldPorts.length);
-  const delta = {
-    x: topLeft.x - oldPorts[0][0],
-    y: topLeft.y - oldPorts[0][1],
-  };
 
   // 旧ポート座標 → 新ポート座標（全端点に同時適用するため、旧座標で引く）
   const moveMap = new Map<string, [number, number]>();
@@ -328,18 +348,9 @@ function relocateSubPorts(
   }));
 
   const { followers } = classifyInnerModules(sub, portType);
-  const followerSet = new Set(followers);
-  const modules = sub.modules?.map((m, i) =>
-    followerSet.has(i)
-      ? {
-          ...m,
-          [side]: m[side].map(([x, y]): [number, number] => [
-            x + delta.x,
-            y + delta.y,
-          ]),
-        }
-      : m
-  );
+  const modules =
+    sub.modules &&
+    shiftFollowers(sub.modules, followers, side, portDelta(oldPorts, topLeft));
 
   return setDef(project, subCircuitId, {
     ...sub,
@@ -377,8 +388,7 @@ export function relocateSubOutput(
  * - 追従させた中のモジュールが、追従後も出力列の x > 入力列の x を満たし、ほかのモジュールの出力と重ならない
  * - 列の一部だけが定義ポートと重なる中のモジュールがあれば拒否する（動かすと列が途切れる）
  *
- * 移動の結果、帯の外にセルが出ることは止めない（問題として表示する）。
- * 以前の「中のモジュールの占有矩形と重ならない」は仕様にない規則なので削除した。
+ * 移動の結果、帯の外にセルが出ることは止めない（問題として表示する）
  */
 export function validatePortRelocation(
   sub: DefJson,
@@ -422,22 +432,11 @@ export function validatePortRelocation(
     return 'ポートが既存のワイヤと重複しています';
   }
 
-  // 追従後の中のモジュール
-  const delta = {
-    x: topLeft.x - oldPorts[0][0],
-    y: topLeft.y - oldPorts[0][1],
-  };
-  const followerSet = new Set(followers);
-  const moved = modules.map((m, i) =>
-    followerSet.has(i)
-      ? {
-          ...m,
-          [side]: m[side].map(([x, y]): [number, number] => [
-            x + delta.x,
-            y + delta.y,
-          ]),
-        }
-      : m
+  const moved = shiftFollowers(
+    modules,
+    followers,
+    side,
+    portDelta(oldPorts, topLeft)
   );
 
   // 逆向きの重なり（定義の入力に中のモジュールの出力など）は拒否する

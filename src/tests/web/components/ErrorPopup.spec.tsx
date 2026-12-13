@@ -12,14 +12,6 @@ describe('ErrorPopup', () => {
     vi.useRealTimers();
   });
 
-  it('message が表示される', () => {
-    const onClose = vi.fn();
-    const { getByText } = render(
-      <ErrorPopup message="Test error message" onClose={onClose} />
-    );
-    expect(getByText('Test error message')).toBeInTheDocument();
-  });
-
   it('× ボタンで onClose が呼ばれる', () => {
     const onClose = vi.fn();
     const { getByText } = render(
@@ -43,8 +35,7 @@ describe('ErrorPopup', () => {
   });
 
   it('別の onClose で再描画されてもタイマーはリセットされず、3 秒後に最新の onClose が 1 回呼ばれる', () => {
-    // 親（CircuitContainer）はインライン関数を渡し、シミュレーション実行中は tick ごとに再描画される。
-    // 旧実装は再描画のたびにタイマーがリセットされ、エラー表示が自動で閉じなかった
+    // 回帰: 親はインライン関数を渡し、実行中は tick ごとに再描画する。再描画でタイマーがリセットされ、自動で閉じなかった
     const first = vi.fn();
     const { rerender } = render(<ErrorPopup message="Error" onClose={first} />);
     const latest = vi.fn();

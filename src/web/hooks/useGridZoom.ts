@@ -1,15 +1,16 @@
 import { useAtom } from 'jotai';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import type React from 'react';
 import { cellSizeAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from './PaneAtomsContext';
+import { useLatest } from './useLatest';
 import { clampCellSize } from '../utils/gridGeometry';
 
 const ZOOM_FACTOR = 1.1;
 
-/** useGridZoom - ホイールスクロールによるズーム操作を管理する。
- * カーソル位置を中心としてセルサイズを変更し、カーソル下のグリッド座標が
- * 固定されるよう viewport offset を補正する。
+/**
+ * ホイールによるズーム。カーソル位置を中心にセルサイズを変え、
+ * カーソル下のグリッド座標が固定されるよう viewport offset を補正する
  */
 export function useGridZoom(
   containerRef: React.RefObject<HTMLElement | null>
@@ -20,19 +21,7 @@ export function useGridZoom(
   const [cellSize, setCellSize] = useAtom(csAtom);
   const [offset, setOffset] = useAtom(vpAtom);
 
-  // ref に保持してイベントハンドラー内で最新値を参照
-  const cellSizeRef = useRef(cellSize);
-  const offsetRef = useRef(offset);
-  const setCellSizeRef = useRef(setCellSize);
-  const setOffsetRef = useRef(setOffset);
-
-  // ref の値を常に最新に保つ
-  useEffect(() => {
-    cellSizeRef.current = cellSize;
-    offsetRef.current = offset;
-    setCellSizeRef.current = setCellSize;
-    setOffsetRef.current = setOffset;
-  }, [cellSize, offset, setCellSize, setOffset]);
+  const latest = useLatest({ cellSize, offset, setCellSize, setOffset });
 
   useEffect(() => {
     const el = containerRef.current;
@@ -46,29 +35,29 @@ export function useGridZoom(
       const cursorLocalX = event.clientX - containerRect.left;
       const cursorLocalY = event.clientY - containerRect.top;
 
+      const { cellSize, offset, setCellSize, setOffset } = latest.current;
+
       // カーソル下の SVG 座標（viewBox と 1:1 対応）
-      const svgX = offsetRef.current.x + cursorLocalX;
-      const svgY = offsetRef.current.y + cursorLocalY;
+      const svgX = offset.x + cursorLocalX;
+      const svgY = offset.y + cursorLocalY;
 
       // deltaY の符号のみ使用し、1ステップ分のズーム倍率を適用
       const factor = event.deltaY > 0 ? 1 / ZOOM_FACTOR : ZOOM_FACTOR;
-      const clamped = clampCellSize(cellSizeRef.current * factor);
+      const clamped = clampCellSize(cellSize * factor);
       if (clamped === null) return;
       const newCellSize = Math.round(clamped);
-
-      // クランプにより変化なしの場合は何もしない
-      if (newCellSize === cellSizeRef.current) return;
+      if (newCellSize === cellSize) return;
 
       // カーソル下のグリッド座標が移動しないよう offset を補正
-      const scale = newCellSize / cellSizeRef.current;
-      const newOffsetX = svgX * scale - cursorLocalX;
-      const newOffsetY = svgY * scale - cursorLocalY;
-
-      setCellSizeRef.current(newCellSize);
-      setOffsetRef.current({ x: newOffsetX, y: newOffsetY });
+      const scale = newCellSize / cellSize;
+      setCellSize(newCellSize);
+      setOffset({
+        x: svgX * scale - cursorLocalX,
+        y: svgY * scale - cursorLocalY,
+      });
     };
 
     el.addEventListener('wheel', handler, { passive: false });
     return () => el.removeEventListener('wheel', handler);
-  }, [containerRef]);
+  }, [containerRef, latest]);
 }

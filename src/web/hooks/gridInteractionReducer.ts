@@ -31,46 +31,32 @@ export type InteractionAction =
   | { type: 'MOUSE_UP' }
   | { type: 'CLEAR' };
 
-/** グリッド操作の状態遷移 reducer。副作用を含まない純粋関数。 */
+/** ドラッグ系の状態か（この間はクリック・Shift+mousedown を無視する） */
+function isAnyDrag(state: InteractionState): boolean {
+  return (
+    state.kind === 'dragging' ||
+    state.kind === 'rectangle-selecting' ||
+    state.kind === 'module-dragging'
+  );
+}
+
+/** グリッド操作の状態遷移 reducer。副作用を含まない純粋関数 */
 export function interactionReducer(
   state: InteractionState,
   action: InteractionAction
 ): InteractionState {
   switch (action.type) {
     case 'CELL_CLICK':
-      // dragging / rectangle-selecting / module-dragging 中はクリックを無視
-      if (
-        state.kind === 'dragging' ||
-        state.kind === 'rectangle-selecting' ||
-        state.kind === 'module-dragging'
-      ) {
-        return state;
-      }
-      if (!action.cellExists) {
-        return { kind: 'idle' };
-      }
+      if (isAnyDrag(state)) return state;
+      if (!action.cellExists) return { kind: 'idle' };
       if (state.kind === 'idle') {
         return { kind: 'cell-selected', cell: action.pos };
       }
-      if (state.kind === 'cell-selected') {
-        // 同じセル → 選択解除
-        if (state.cell.x === action.pos.x && state.cell.y === action.pos.y) {
-          return { kind: 'idle' };
-        }
-        // 2つ目のセル → idle に戻す（副作用は呼び出し元で処理）
-        return { kind: 'idle' };
-      }
-      return state;
+      // cell-selected: 同じセルなら選択解除、2つ目のセルなら（副作用は呼び出し元で処理して）idle に戻す
+      return { kind: 'idle' };
 
     case 'SHIFT_MOUSE_DOWN':
-      // dragging / rectangle-selecting / module-dragging 中は無視
-      if (
-        state.kind === 'dragging' ||
-        state.kind === 'rectangle-selecting' ||
-        state.kind === 'module-dragging'
-      ) {
-        return state;
-      }
+      if (isAnyDrag(state)) return state;
       // cell-selected 中でも dragging に遷移（始点選択を破棄）
       return {
         kind: 'dragging',
@@ -114,21 +100,9 @@ export function interactionReducer(
       return { ...state, current: action.current };
 
     case 'MOUSE_UP':
-      if (state.kind === 'module-dragging') {
-        return { kind: 'idle' };
-      }
-      if (state.kind === 'dragging') {
-        return { kind: 'idle' };
-      }
-      if (state.kind === 'rectangle-selecting') {
-        return { kind: 'idle' };
-      }
-      return state;
+      return isAnyDrag(state) ? { kind: 'idle' } : state;
 
     case 'CLEAR':
       return { kind: 'idle' };
-
-    default:
-      return state;
   }
 }

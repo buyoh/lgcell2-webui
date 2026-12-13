@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useStore } from 'jotai';
+import { atom, useStore } from 'jotai';
 import type { CircuitJson, WasmCellState } from 'lgcell2-core';
 import {
   toCellStateMap,
@@ -16,7 +16,6 @@ import type {
   Pos,
   SimulationStatus,
 } from '../types/circuit';
-import { atom } from 'jotai';
 import { panelsAtom } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { getDef } from '../utils/circuitDefs';
@@ -70,7 +69,7 @@ const NO_BUTTONS: ButtonStateMap = new Map();
 
 /**
  * シミュレータが持つルートのボタン（instance が空）。値の正本は core なので、ここから作り直す表示用のキャッシュ。
- * インスタンスの中のボタンは、本タスク（Main 回路への配置）では扱わない
+ * インスタンスの中のボタンは扱わない
  */
 function rootButtons(simulator: ISimulator): ButtonStateMap {
   const map: ButtonStateMap = new Map();
@@ -98,10 +97,6 @@ function defBodyCells(
   for (const m of def.modules ?? []) [...m.in, ...m.out].forEach(add);
   for (const c of def.components ?? []) add(c.target);
   return [...cells.values()];
-}
-
-function isUnknownInstance(e: unknown): boolean {
-  return toSimulatorError(e).code === 'unknown-instance';
 }
 
 /**
@@ -142,7 +137,8 @@ function panelValues(
     }
   } catch (e) {
     // 開始後に追加・改名したインスタンス。ほかのエラーは不具合として表に出す
-    if (isUnknownInstance(e)) return { cells: EMPTY, instanceError: 'stale' };
+    if (toSimulatorError(e).code === 'unknown-instance')
+      return { cells: EMPTY, instanceError: 'stale' };
     throw e;
   }
   return { cells, instanceError: null };
@@ -182,11 +178,16 @@ export function useSimulation(
     simulatorRef.current = null;
   }, []);
 
+  const stopInterval = useCallback(() => {
+    if (intervalRef.current !== null) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  }, []);
+
   /** 開いているタブ全部の値をまとめて求める */
   const refreshValues = useCallback(
-    (rootCells: WasmCellState[]) => {
-      const simulator = simulatorRef.current;
-      if (!simulator) return;
+    (simulator: ISimulator, rootCells: WasmCellState[]) => {
       const project = store.get(projectAtom);
       const next = new Map<PanelId, PanelValues>();
       for (const panel of store.get(panelsAtom)) {
@@ -197,14 +198,14 @@ export function useSimulation(
     [store]
   );
 
-  // タブを開いた・閉じた・パスが変わったとき、プロジェクトを編集したときも、今の tick の値を出す（tick を待たない）。
-  // バグ修正: 以前は panelsAtom だけを購読していた。一時停止中にモジュールを改名・削除すると、
+  // タブの構成やプロジェクトが変わったら、tick を待たずに今の tick の値を出す。
+  // バグ修正: panelsAtom だけを購読していたため、一時停止中にモジュールを改名・削除すると
   // インスタンスタブの値と stale の判定が古いまま残っていた。プロジェクトも購読する。
   // panelsAtom はパン・ズームでも変わるので、タブの構成（panelStructureAtom）だけを購読する
   useEffect(() => {
     const refresh = () => {
       const simulator = simulatorRef.current;
-      if (simulator) refreshValues(simulator.getState());
+      if (simulator) refreshValues(simulator, simulator.getState());
     };
     const unsubPanels = store.sub(panelStructureAtom, refresh);
     const unsubProject = store.sub(projectAtom, refresh);
@@ -216,13 +217,10 @@ export function useSimulation(
 
   useEffect(() => {
     return () => {
-      if (intervalRef.current !== null) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      stopInterval();
       freeSimulator();
     };
-  }, [freeSimulator]);
+  }, [stopInterval, freeSimulator]);
 
   const start = useCallback((): SimulatorError | null => {
     if (intervalRef.current !== null) return null; // 既に running
@@ -235,7 +233,7 @@ export function useSimulation(
       if (!result.ok) return result.error;
       simulatorRef.current = result.simulator;
       clearButtonRefs();
-      refreshValues(result.simulator.getState());
+      refreshValues(result.simulator, result.simulator.getState());
       setButtonStates(rootButtons(result.simulator));
       setCurrentTick(0);
     }
@@ -243,8 +241,7 @@ export function useSimulation(
     statusRef.current = 'running';
     setStatus('running');
     intervalRef.current = setInterval(() => {
-      const simulator = simulatorRef.current;
-      if (!simulator) return;
+      const simulator = simulatorRef.current!;
       const result = simulator.run(1n);
       // 押下はちょうど 1 tick 反映された。離す予約を処理する
       for (const key of pendingReleaseRef.current) {
@@ -255,26 +252,20 @@ export function useSimulation(
       pendingReleaseRef.current = new Set();
       // 表示用に number にする（2^53 tick に達することは想定しない）
       setCurrentTick(Number(result.tick));
-      refreshValues(result.cells);
+      refreshValues(simulator, result.cells);
       setButtonStates(rootButtons(simulator));
     }, TICK_INTERVAL_MS);
     return null;
   }, [store, freeSimulator, refreshValues, clearButtonRefs]);
 
   const pause = useCallback(() => {
-    if (intervalRef.current !== null) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    stopInterval();
     statusRef.current = 'paused';
     setStatus('paused');
-  }, []);
+  }, [stopInterval]);
 
   const reset = useCallback(() => {
-    if (intervalRef.current !== null) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    stopInterval();
     freeSimulator();
     clearButtonRefs();
     setValuesMap(new Map());
@@ -282,7 +273,7 @@ export function useSimulation(
     statusRef.current = 'stopped';
     setStatus('stopped');
     setCurrentTick(0);
-  }, [freeSimulator, clearButtonRefs]);
+  }, [stopInterval, freeSimulator, clearButtonRefs]);
 
   /**
    * シミュレータが持つ pos のボタン。現在の値・種類は React の状態（buttonStates）ではなくシミュレータから読む
