@@ -1,5 +1,5 @@
 import { atom } from 'jotai';
-import type { Pos } from '../types/circuit';
+import type { PanelId, Pos } from '../types/circuit';
 import { activePanelAtom } from './panelAtom';
 import { DEFAULT_CELL_SIZE, clampCellSize } from '../utils/gridGeometry';
 
@@ -43,4 +43,13 @@ export const viewportOffsetAtom = atom(
       set(panelAtom, (prev) => ({ ...prev, viewportOffset: update }));
     }
   }
+);
+
+/**
+ * ビューポートを動かして pos を画面の中央に寄せる要求（問題パネルの行のクリックなど）。
+ * 中央に寄せるには表示領域の大きさが要るが、それは GridView の中にしかない。
+ * そこで要求をここに書き、宛先のパネルの GridView が自分の大きさからオフセットを求めて設定し、要求を消す
+ */
+export const focusRequestAtom = atom<{ panelId: PanelId; pos: Pos } | null>(
+  null
 );

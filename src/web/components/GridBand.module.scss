@@ -1,0 +1,11 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.hatchFill {
+  fill: $grid-band-outside-fill;
+}
+
+.hatchLine {
+  stroke: $grid-band-outside;
+  stroke-width: $svg-stroke-base;
+}

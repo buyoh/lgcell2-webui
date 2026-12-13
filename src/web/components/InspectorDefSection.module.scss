@@ -1,0 +1,30 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.pair {
+  display: flex;
+  gap: $space-2;
+  margin-bottom: $space-3;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.number {
+  width: 100%;
+}
+
+.usages {
+  background-color: transparent;
+}
+
+.usageHost {
+  flex: 1;
+  color: $link;
+}
+
+.usageCount {
+  color: $text-on-dark-muted;
+}

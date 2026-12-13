@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useAtomValue } from 'jotai';
+import { useAtom } from 'jotai';
 import type {
   Circuit,
   CellStateMap,
+  CircuitProblem,
+  PanelId,
   Pos,
   SelectionRect,
 } from '../types/circuit';
 import { useGridZoom } from '../hooks/useGridZoom';
-import { viewportOffsetAtom } from '../stores/viewportAtom';
+import { focusRequestAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
-import { getVisibleGridRange } from '../utils/gridGeometry';
+import { cellCenter, getVisibleGridRange } from '../utils/gridGeometry';
 import { cx } from '../../lib/class-names';
 import styles from './GridView.module.scss';
 import { GridCells } from './GridCells';
@@ -17,6 +19,8 @@ import { GridWires } from './GridWires';
 import { GridModules } from './GridModules';
 import { GridSubPorts } from './GridSubPorts';
 import { GridParts } from './GridParts';
+import { GridBand } from './GridBand';
+import { GridProblems } from './GridProblems';
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -36,6 +40,10 @@ export interface GridViewProps {
   };
   svgRef?: React.RefObject<SVGSVGElement>;
   onContextMenu?: (event: React.MouseEvent) => void;
+  /** 表示しているパネル。ビューポートを動かす要求（focusRequestAtom）の宛先の判定に使う */
+  panelId?: PanelId;
+  /** 表示中の回路の問題（pos のあるものをセルの枠で示す） */
+  problems?: CircuitProblem[];
 }
 
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
@@ -51,6 +59,8 @@ export function GridView({
   svgHandlers,
   svgRef: externalSvgRef,
   onContextMenu,
+  panelId,
+  problems = [],
 }: GridViewProps): React.ReactNode {
   const { cells, wires, modules } = circuit;
 
@@ -61,7 +71,8 @@ export function GridView({
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   useGridZoom(containerRef);
   const offsetAtom = paneAtoms?.viewportOffsetAtom ?? viewportOffsetAtom;
-  const offset = useAtomValue(offsetAtom);
+  const [offset, setOffset] = useAtom(offsetAtom);
+  const [focusRequest, setFocusRequest] = useAtom(focusRequestAtom);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -76,6 +87,29 @@ export function GridView({
 
   const viewWidth = Math.max(containerSize.width, 1);
   const viewHeight = Math.max(containerSize.height, 1);
+
+  // 自分のパネル宛ての要求があれば、pos が画面の中央に来るようにオフセットを設定し、要求を消す
+  useEffect(() => {
+    if (!focusRequest || focusRequest.panelId !== panelId) return;
+    if (containerSize.width === 0 || containerSize.height === 0) return;
+    const { cx: centerX, cy: centerY } = cellCenter(
+      focusRequest.pos.x,
+      focusRequest.pos.y,
+      cellSize
+    );
+    setOffset({
+      x: centerX - containerSize.width / 2,
+      y: centerY - containerSize.height / 2,
+    });
+    setFocusRequest(null);
+  }, [
+    focusRequest,
+    panelId,
+    containerSize,
+    cellSize,
+    setOffset,
+    setFocusRequest,
+  ]);
 
   const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
   const selectedSet = new Set(selectedCells.map((c) => `${c.x},${c.y}`));
@@ -127,6 +161,20 @@ export function GridView({
           handleCellClick={handleCellClick}
         />
 
+        {/* 帯の外の網掛け（定義の編集タブ） */}
+        {circuit.subPorts && (
+          <GridBand
+            subPorts={circuit.subPorts}
+            visible={{
+              minX: startGx,
+              maxX: startGx + visibleCols - 1,
+              minY: startGy,
+              maxY: startGy + visibleRows - 1,
+            }}
+            cellSize={cellSize}
+          />
+        )}
+
         {/* サブ回路ポート端子 */}
         {circuit.subPorts && (
           <GridSubPorts
@@ -153,6 +201,9 @@ export function GridView({
 
         {/* ワイヤ（矢印） */}
         <GridWires wires={wires} cellSize={cellSize} />
+
+        {/* 問題のセル */}
+        <GridProblems problems={problems} cellSize={cellSize} />
 
         {/* 矩形選択オーバーレイ */}
         {selectionRect && (

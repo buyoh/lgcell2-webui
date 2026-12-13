@@ -31,6 +31,13 @@
   text-overflow: ellipsis;
 }
 
+.summary {
+  margin-left: $space-1;
+  color: $text-on-dark-muted;
+  font-size: $font-size-xs;
+  font-variant-numeric: tabular-nums;
+}
+
 .openIndicator {
   margin-left: $space-1;
   color: $open-indicator;

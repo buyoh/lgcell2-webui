@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
+import type { CircuitJson } from 'lgcell2-core';
 import { circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
 import { cellSizeAtom } from '../stores/viewportAtom';
 import {
@@ -18,7 +19,6 @@ import {
   projectAtom,
   circuitRefsAtom,
   addSubCircuit,
-  removeSubCircuit,
   validateSubCircuitName,
   relocateSubInput,
   relocateSubOutput,
@@ -28,6 +28,8 @@ import type { ISimulatorFactory } from '../services/simulationService';
 import type { CircuitValidator } from '../services/circuit-validator';
 import { useSimulation } from '../hooks/useSimulation';
 import { useProjectValidation } from '../hooks/use-project-validation';
+import { useDefManagement } from '../hooks/use-def-management';
+import { problemsAtom } from '../stores/problem-atom';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
 import { TabBar } from '../components/TabBar';
@@ -35,7 +37,12 @@ import { CircuitListSidebar } from '../components/CircuitListSidebar';
 import { CreateSubCircuitDialog } from '../components/CreateSubCircuitDialog';
 import { ContextMenu } from '../components/ContextMenu';
 import { ErrorPopup } from '../components/ErrorPopup';
+import { ProblemsPanel } from '../components/ProblemsPanel';
+import { RenameDefDialog } from '../components/RenameDefDialog';
+import { DeleteDefDialog } from '../components/DeleteDefDialog';
+import type { DefSummary } from '../components/CircuitListSidebar';
 import { PaneContainer } from './PaneContainer';
+import { InspectorContainer } from './InspectorContainer';
 import {
   copySelection,
   pasteSelection,
@@ -45,9 +52,8 @@ import {
   addModule,
 } from '../services/circuitOperations';
 import { placeUiPart, removeUiPartsAt } from '../services/ui-part-operations';
-import type { CircuitRef, Pos, SubCircuitRef } from '../types/circuit';
-import { circuitRefEquals } from '../types/circuit';
-import { defNames, getDef } from '../utils/circuitDefs';
+import type { CircuitRef, Pos } from '../types/circuit';
+import { defNames, findDefUsages, getDef } from '../utils/circuitDefs';
 import { placementLayout, portsFromLayout } from '../utils/module-geometry';
 import styles from './CircuitContainer.module.scss';
 
@@ -85,6 +91,39 @@ export function CircuitContainer({
   const { status, currentTick, getCellStates, start, pause, reset } =
     useSimulation(simulatorFactory);
   useProjectValidation(circuitValidator);
+  const defManagement = useDefManagement({
+    isSimulationStopped: status === 'stopped',
+    resetSimulation: reset,
+  });
+  const problems = useAtomValue(problemsAtom);
+  const [problemsExpanded, setProblemsExpanded] = useState(false);
+
+  // 問題のある回路（サイドバー・タブの ⚠）
+  const problemCircuits = useMemo(
+    () => new Set(problems.map((p) => (p.circuit.main ? '' : p.circuit.id))),
+    [problems]
+  );
+  const hasProblem = useCallback(
+    (ref: CircuitRef) => problemCircuits.has(ref.main ? '' : ref.id),
+    [problemCircuits]
+  );
+
+  // サイドバーに出す定義ごとのポート数・使用数
+  const defSummaries = useMemo(() => {
+    const map = new Map<string, DefSummary>();
+    for (const name of defNames(project)) {
+      const def = getDef(project, name)!;
+      map.set(name, {
+        inCount: def.in.length,
+        outCount: def.out.length,
+        usageCount: findDefUsages(project, name).reduce(
+          (sum, u) => sum + u.count,
+          0
+        ),
+      });
+    }
+    return map;
+  }, [project]);
 
   // サブ回路名一覧
   const subCircuitNames = useMemo(() => {
@@ -204,12 +243,7 @@ export function CircuitContainer({
 
   // ワイヤの削除に続けて、選択したセルの UI パーツを取り除く。どちらかが変われば書き戻す
   const deleteWithParts = useCallback(
-    (
-      deleteWires: (
-        input: typeof circuitInput,
-        cells: Pos[]
-      ) => typeof circuitInput | null
-    ) => {
+    (deleteWires: (input: CircuitJson, cells: Pos[]) => CircuitJson | null) => {
       if (viewSelectedCells.length === 0) return;
       const afterWires = deleteWires(circuitInput, viewSelectedCells);
       const base = afterWires ?? circuitInput;
@@ -261,42 +295,6 @@ export function CircuitContainer({
       }
     },
     [project, panels, setProject, setPanels, setActivePanelId, status, reset]
-  );
-
-  const handleDeleteSubCircuit = useCallback(
-    (ref: SubCircuitRef) => {
-      setProject(removeSubCircuit(project, ref.id));
-      // 該当サブ回路のタブが開いていれば閉じる
-      const panelToClose = panels.find((p) =>
-        circuitRefEquals(p.circuitRef, ref)
-      );
-      if (panelToClose) {
-        const result = closeTab(panels, panelToClose.id);
-        if (result !== null) {
-          setPanels(result);
-          if (panelToClose.id === activePanelId) {
-            if (result.length > 0) {
-              setActivePanelId(result[0].id);
-            } else {
-              setActivePanelId(null);
-            }
-          }
-        }
-      }
-      if (status !== 'stopped') {
-        reset();
-      }
-    },
-    [
-      project,
-      panels,
-      activePanelId,
-      setProject,
-      setPanels,
-      setActivePanelId,
-      status,
-      reset,
-    ]
   );
 
   const handleValidateName = useCallback(
@@ -367,7 +365,9 @@ export function CircuitContainer({
           openCircuitRefs={openCircuitRefs}
           onCircuitSelect={handleCircuitSelect}
           onAddSubCircuit={() => setIsDialogOpen(true)}
-          onDeleteSubCircuit={handleDeleteSubCircuit}
+          onDeleteSubCircuit={defManagement.requestDelete}
+          defSummaries={defSummaries}
+          hasProblem={hasProblem}
         />
         <div className={styles.editor}>
           <TabBar
@@ -375,6 +375,7 @@ export function CircuitContainer({
             activePanelId={activePanelId}
             onTabSelect={handleTabSelect}
             onTabClose={handleTabClose}
+            hasProblem={hasProblem}
           />
           <div className={styles.gridArea}>
             {activePanelId !== null && (
@@ -397,7 +398,14 @@ export function CircuitContainer({
             )}
           </div>
         </div>
+        <InspectorContainer defManagement={defManagement} />
       </div>
+      <ProblemsPanel
+        problems={problems}
+        expanded={problemsExpanded}
+        onExpandedChange={setProblemsExpanded}
+        onSelect={defManagement.openProblem}
+      />
       <ExecutionPanel
         status={status}
         tick={currentTick}
@@ -411,6 +419,17 @@ export function CircuitContainer({
         onClose={() => setIsDialogOpen(false)}
         onSubmit={handleAddSubCircuit}
         validateName={handleValidateName}
+      />
+      <RenameDefDialog
+        target={defManagement.renameTarget}
+        onClose={defManagement.closeRename}
+        onSubmit={defManagement.submitRename}
+        validateName={defManagement.validateRename}
+      />
+      <DeleteDefDialog
+        target={defManagement.deleteTarget}
+        onClose={defManagement.closeDelete}
+        onConfirm={defManagement.confirmDelete}
       />
       {contextMenu && (
         <ContextMenu

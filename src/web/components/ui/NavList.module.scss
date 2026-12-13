@@ -6,8 +6,23 @@
 // 選択中の線は inset box-shadow で描くため、子の .select に背景を付けると覆われて見えなくなる。
 
 .nav {
+  display: block;
+}
+
+// 暗色面（サイドバー・タブ）
+.dark {
   background-color: $surface-dark-sunken;
   color: $text-on-dark;
+}
+
+// 明色面（問題パネル）
+.light {
+  background-color: transparent;
+  color: $text-primary;
+
+  .item:not(.current):hover {
+    background-color: $surface-light-hover;
+  }
 }
 
 .items {
@@ -22,11 +37,11 @@
   align-items: center;
   gap: $space-1;
   padding-right: $space-3;
+}
 
-  // 選択中の項目は hover しても選択色のままにする
-  &:not(.current):hover {
-    background-color: $surface-dark-hover;
-  }
+// 選択中の項目は hover しても選択色のままにする
+.dark .item:not(.current):hover {
+  background-color: $surface-dark-hover;
 }
 
 .current {

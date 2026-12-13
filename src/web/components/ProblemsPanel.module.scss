@@ -1,0 +1,64 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.panel {
+  background-color: $surface-problems;
+  border-top: $border-width solid $border-light;
+}
+
+.head {
+  width: 100%;
+  justify-content: flex-start;
+  gap: $space-2;
+  border-radius: 0;
+}
+
+.ok {
+  margin: 0;
+  padding: $space-1 $space-4;
+  color: $text-ok;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
+}
+
+.count {
+  color: $text-problem;
+  font-weight: $font-weight-bold;
+}
+
+.hint {
+  color: $text-secondary;
+  font-size: $font-size-xs;
+}
+
+.list {
+  max-height: $problems-panel-max-height;
+  overflow-y: auto;
+  border-top: $border-width solid $border-light;
+}
+
+.circuit {
+  min-width: $problems-circuit-min-width;
+  font-weight: $font-weight-bold;
+}
+
+.pos {
+  min-width: $problems-pos-min-width;
+  margin-left: $space-3;
+  color: $text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.message {
+  flex: 1;
+  margin-left: $space-3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: $text-problem;
+}
+
+.code {
+  margin-left: $space-3;
+  color: $text-secondary;
+  font-size: $font-size-xs;
+}

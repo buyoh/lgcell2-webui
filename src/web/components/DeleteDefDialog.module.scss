@@ -1,0 +1,15 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.text {
+  margin: 0;
+  color: $text-primary;
+  font-size: $font-size-md;
+}
+
+.usages {
+  margin: $space-2 0 0;
+  padding-left: $space-6;
+  color: $text-primary;
+  font-size: $font-size-md;
+}

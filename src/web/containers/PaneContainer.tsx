@@ -1,10 +1,12 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useAtom, useAtomValue, type PrimitiveAtom } from 'jotai';
 import { panelsAtom, panelAtomsAtom } from '../stores/panelAtom';
 import { useGridInteraction } from '../hooks/useGridInteraction';
 import { PaneAtomsContext } from '../hooks/PaneAtomsContext';
 import { usePaneScopedAtoms } from '../hooks/usePaneScopedAtoms';
 import { GridView } from '../components/GridView';
+import { problemsAtom } from '../stores/problem-atom';
+import { circuitRefEquals } from '../types/circuit';
 import type { PanelId, PanelState, Pos, EditorMode } from '../types/circuit';
 
 export interface PaneContainerProps {
@@ -63,6 +65,12 @@ function PaneInner({
   const [circuitInput, setCircuitInput] = useAtom(paneAtoms.circuitInputAtom);
   const circuit = useAtomValue(paneAtoms.circuitAtom);
   const cellStates = getCellStates(activePanelId);
+  const allProblems = useAtomValue(problemsAtom);
+  const problems = useMemo(
+    () =>
+      allProblems.filter((p) => circuitRefEquals(p.circuit, panel.circuitRef)),
+    [allProblems, panel.circuitRef]
+  );
   const svgRef = useRef<SVGSVGElement>(null);
 
   const interaction = useGridInteraction({
@@ -95,6 +103,8 @@ function PaneInner({
         svgHandlers={interaction.svgHandlers}
         svgRef={svgRef}
         onContextMenu={onContextMenu}
+        panelId={panel.id}
+        problems={problems}
       />
     </PaneAtomsContext.Provider>
   );

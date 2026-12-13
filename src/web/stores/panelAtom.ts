@@ -46,6 +46,22 @@ export function closeTab(
   return panels.filter((p) => p.id !== id);
 }
 
+/** from の定義を指すタブ（インスタンスタブを含む）の circuitRef を to に書き換える */
+export function renameCircuitRefInPanels(
+  panels: PanelState[],
+  from: string,
+  to: string
+): PanelState[] {
+  if (from === to) return panels;
+  let changed = false;
+  const next = panels.map((p) => {
+    if (p.circuitRef.main || p.circuitRef.id !== from) return p;
+    changed = true;
+    return { ...p, circuitRef: { main: false as const, id: to } };
+  });
+  return changed ? next : panels;
+}
+
 const initialPanel = createDefaultPanel();
 
 /** すべてのパネル状態を保持 */

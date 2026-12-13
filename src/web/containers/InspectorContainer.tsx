@@ -1,0 +1,123 @@
+import React, { useMemo } from 'react';
+import { useAtomValue } from 'jotai';
+import type { DefJson } from 'lgcell2-core';
+import type { CircuitRef } from '../types/circuit';
+import { activeCircuitRefAtom, circuitAtom } from '../stores/circuitAtom';
+import { projectAtom } from '../stores/projectAtom';
+import { problemsAtom } from '../stores/problem-atom';
+import { findDefUsages, getDef } from '../utils/circuitDefs';
+import { resolveCircuitInput } from '../utils/circuitResolver';
+import { InspectorPanel } from '../components/InspectorPanel';
+import { InspectorCircuitSection } from '../components/InspectorCircuitSection';
+import {
+  InspectorDefSection,
+  type DefUsageView,
+} from '../components/InspectorDefSection';
+import { Button } from '../components/ui/Button';
+import type { UseDefManagementResult } from '../hooks/use-def-management';
+
+export interface InspectorContainerProps {
+  /** 定義の管理のハンドラ（CircuitContainer の useDefManagement の戻り値） */
+  defManagement: Pick<
+    UseDefManagementResult,
+    'portErrors' | 'setPortCount' | 'openRename' | 'openCircuit'
+  >;
+}
+
+/** 列の説明。「x=0（y=0〜1）」、空なら「なし」 */
+function describeColumn(column: [number, number][]): string {
+  if (column.length === 0) return 'なし';
+  const [x, top] = column[0];
+  const bottom = column[column.length - 1][1];
+  return top === bottom
+    ? `x=${x}（y=${top}）`
+    : `x=${x}（y=${top}〜${bottom}）`;
+}
+
+function describeBand(def: DefJson): string {
+  return `入力列 ${describeColumn(def.in)} 〜 出力列 ${describeColumn(def.out)}`;
+}
+
+/**
+ * InspectorContainer — アクティブなパネル・プロジェクト・問題を読み、Inspector に出すセクションを決める。
+ * 操作のハンドラは props で受け取る（状態を二重に持たないため）
+ */
+export function InspectorContainer({
+  defManagement,
+}: InspectorContainerProps): React.ReactNode {
+  const ref = useAtomValue(activeCircuitRefAtom);
+  const project = useAtomValue(projectAtom);
+  const problems = useAtomValue(problemsAtom);
+  const circuit = useAtomValue(circuitAtom);
+
+  const defName = ref && !ref.main ? ref.id : null;
+  const usages = useMemo((): DefUsageView[] => {
+    if (defName === null) return [];
+    return findDefUsages(project, defName).map((u) => ({
+      ...u,
+      names: (resolveCircuitInput(project, u.host).modules ?? []).flatMap(
+        (m) => (m.def === defName && m.name ? [m.name] : [])
+      ),
+    }));
+  }, [project, defName]);
+
+  if (ref === null) {
+    return <InspectorPanel heading="Inspector" title="タブがありません" />;
+  }
+
+  if (ref.main) {
+    const body = resolveCircuitInput(project, ref);
+    return (
+      <InspectorPanel heading="回路" title="Main">
+        <InspectorCircuitSection
+          cellCount={circuit.cells.length}
+          wireCount={body.wires.length}
+          moduleCount={(body.modules ?? []).length}
+        />
+      </InspectorPanel>
+    );
+  }
+
+  const def = getDef(project, ref.id);
+  if (!def) return <InspectorPanel heading="定義" title={ref.id} />;
+  const errors = defManagement.portErrors;
+  const sameDef = (r: CircuitRef) => !r.main && r.id === ref.id;
+  const bandProblems = problems
+    .filter(
+      (p) => sameDef(p.circuit) && p.code === 'sub-cell-outside-band' && p.pos
+    )
+    .map((p) => `(${p.pos!.x}, ${p.pos!.y}) が帯の外です`);
+
+  return (
+    <InspectorPanel
+      heading="定義"
+      title={ref.id}
+      titleAction={
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => defManagement.openRename(ref.id)}
+        >
+          名前を変更
+        </Button>
+      }
+    >
+      <InspectorDefSection
+        inCount={def.in.length}
+        outCount={def.out.length}
+        onPortCountChange={(side, count) =>
+          defManagement.setPortCount(ref.id, side, count)
+        }
+        portErrors={
+          errors && errors.name === ref.id
+            ? { in: errors.in, out: errors.out }
+            : { in: [], out: [] }
+        }
+        band={describeBand(def)}
+        bandProblems={bandProblems}
+        usages={usages}
+        onOpenUsage={defManagement.openCircuit}
+      />
+    </InspectorPanel>
+  );
+}

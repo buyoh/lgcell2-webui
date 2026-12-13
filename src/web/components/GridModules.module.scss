@@ -11,3 +11,10 @@
   fill: $grid-sub-circuit;
   font-size: $svg-label-font-size;
 }
+
+.portIndex {
+  fill: $grid-module-port-index;
+  font-size: $svg-port-index-font-size;
+  font-weight: $font-weight-bold;
+  pointer-events: none;
+}

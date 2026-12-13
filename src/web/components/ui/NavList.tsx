@@ -1,5 +1,6 @@
 import React from 'react';
 import { cx } from '../../../lib/class-names';
+import type { ControlTone } from './control-tone';
 import { IconButton } from './IconButton';
 import styles from './NavList.module.scss';
 
@@ -12,6 +13,12 @@ export const NAV_LIST_VARIANT_CLASS: Record<
 > = {
   tabs: styles.tabs,
   list: styles.list,
+};
+
+/** tone → 配色クラス（暗色面のサイドバー・タブか、明色面のパネルか） */
+export const NAV_LIST_TONE_CLASS: Record<ControlTone, string | undefined> = {
+  dark: styles.dark,
+  light: styles.light,
 };
 
 export interface NavListItem {
@@ -35,6 +42,8 @@ export interface NavListProps {
   removeLabel: string;
   /** 削除ボタンを hover / focus 時だけ表示する */
   revealRemoveOnHover?: boolean;
+  /** 配色。既定は暗色面（サイドバー・タブ） */
+  tone?: ControlTone;
   className?: string;
 }
 
@@ -49,12 +58,18 @@ export function NavList({
   variant,
   removeLabel,
   revealRemoveOnHover = false,
+  tone = 'dark',
   className,
 }: NavListProps): React.ReactNode {
   return (
     <nav
       aria-label={ariaLabel}
-      className={cx(styles.nav, NAV_LIST_VARIANT_CLASS[variant], className)}
+      className={cx(
+        styles.nav,
+        NAV_LIST_VARIANT_CLASS[variant],
+        NAV_LIST_TONE_CLASS[tone],
+        className
+      )}
     >
       <ul className={styles.items}>
         {items.map((item) => (

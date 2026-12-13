@@ -22,7 +22,7 @@
     background-color $duration-base;
 
   // hover の透明度は、トグル（下記 .toggle）と ghost（背景色で表す）を除外する
-  &:not(.toggle):not(.ghost):hover:not(:disabled) {
+  &:not(.toggle):not(.ghost):not(.subtle):hover:not(:disabled) {
     opacity: $opacity-hover;
   }
 
@@ -74,6 +74,16 @@
 
   &:hover:not(:disabled) {
     --button-bg: #{$surface-dark-hover};
+  }
+}
+
+.subtle {
+  --button-bg: transparent;
+  --button-fg: #{$text-primary};
+  font-weight: $font-weight-regular;
+
+  &:hover:not(:disabled) {
+    --button-bg: #{$surface-light-hover};
   }
 }
 

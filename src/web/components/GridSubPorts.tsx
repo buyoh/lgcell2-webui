@@ -14,7 +14,7 @@ export interface GridSubPortsProps {
   showLabels: boolean;
 }
 
-/** GridSubPorts — サブ回路のポート端子マーカーを描画するコンポーネント */
+/** GridSubPorts — サブ回路のポート端子マーカーを描画するコンポーネント。ポートの対応は配列の添字で決まるので、in0 / out1 のように添字を出す */
 export function GridSubPorts({
   subPorts,
   cellSize,
@@ -47,7 +47,7 @@ export function GridSubPorts({
                 textAnchor="middle"
                 className={cx(styles.label, styles.input)}
               >
-                IN
+                {`in${i}`}
               </text>
             )}
           </g>
@@ -78,7 +78,7 @@ export function GridSubPorts({
                 textAnchor="middle"
                 className={cx(styles.label, styles.output)}
               >
-                OUT
+                {`out${i}`}
               </text>
             )}
           </g>

@@ -1,0 +1,9 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.mark {
+  fill: none;
+  stroke: $grid-problem;
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $svg-problem-dash;
+}

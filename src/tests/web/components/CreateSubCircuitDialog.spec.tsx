@@ -156,7 +156,7 @@ describe('CreateSubCircuitDialog', () => {
     expect(submit.closest('form')).toBe(input.closest('form'));
   });
 
-  it('ポート数のエラーは、ポート数を直すと解除されて送信できる', () => {
+  it('ポート数の下限は 1 で、0 を入力しても 0 ポートの定義は送信されない', () => {
     const onSubmit = vi.fn();
     render(
       <CreateSubCircuitDialog
@@ -170,23 +170,14 @@ describe('CreateSubCircuitDialog', () => {
     fireEvent.change(screen.getByLabelText('識別子:'), {
       target: { value: 'test' },
     });
-    fireEvent.change(screen.getByLabelText('入力ポート数:'), {
-      target: { value: '0' },
-    });
-    fireEvent.change(screen.getByLabelText('出力ポート数:'), {
-      target: { value: '0' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: '追加' }));
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByText('少なくとも1つのポートが必要です')).toBeDefined();
+    const inputCount = screen.getByLabelText('入力ポート数:');
+    expect(inputCount).toHaveAttribute('min', '1');
+    expect(screen.getByLabelText('出力ポート数:')).toHaveAttribute('min', '1');
+    fireEvent.change(inputCount, { target: { value: '0' } });
+    fireEvent.blur(inputCount);
+    expect(inputCount).toHaveValue(1);
 
-    fireEvent.change(screen.getByLabelText('入力ポート数:'), {
-      target: { value: '1' },
-    });
-    expect(screen.queryByText('少なくとも1つのポートが必要です')).toBeNull();
-    const submit = screen.getByRole('button', { name: '追加' });
-    expect(submit).toBeEnabled();
-    fireEvent.click(submit);
-    expect(onSubmit).toHaveBeenCalledWith('test', 1, 0);
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+    expect(onSubmit).toHaveBeenCalledWith('test', 1, 1);
   });
 });

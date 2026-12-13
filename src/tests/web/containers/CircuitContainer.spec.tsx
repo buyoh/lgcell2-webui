@@ -16,6 +16,8 @@ import {
   placementTargetAtom,
 } from '../../../web/stores/editorAtom';
 import { viewSelectedCellsAtom } from '../../../web/stores/selectionAtom';
+import { problemsAtom } from '../../../web/stores/problem-atom';
+import type { CircuitProblem } from '../../../web/types/circuit';
 import type { CircuitJson } from 'lgcell2-core';
 import { failingSimulatorFactory } from '../fixtures/simulator-stub';
 import { CircuitValidatorStub } from '../fixtures/circuit-validator-stub';
@@ -68,11 +70,14 @@ function createWrapper(
   };
 }
 
-function renderContainer(store: ReturnType<typeof createStore>): void {
+function renderContainer(
+  store: ReturnType<typeof createStore>,
+  validator: CircuitValidatorStub = new CircuitValidatorStub()
+): void {
   render(
     <CircuitContainer
       simulatorFactory={failingSimulatorFactory()}
-      circuitValidator={new CircuitValidatorStub()}
+      circuitValidator={validator}
     />,
     { wrapper: createWrapper(store) }
   );
@@ -380,6 +385,134 @@ describe('CircuitContainer', () => {
         { type: 'generator', target: [1, 1], pattern: '1' },
         { type: 'push_btn', target: [4, 4] },
       ]);
+    });
+  });
+
+  describe('定義の管理', () => {
+    const project: CircuitJson = {
+      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      modules: [{ name: 'inv0', def: 'inv', in: [[1, 0]], out: [[2, 0]] }],
+      defs: {
+        inv: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+        unused: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+      },
+    };
+
+    it('サイドバーに定義のポート数と使用数を出す', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      renderContainer(store);
+      const sidebar = screen.getByRole('navigation', { name: '回路一覧' });
+      expect(sidebar).toHaveTextContent('inv1→1 ×1');
+      expect(sidebar).toHaveTextContent('unused1→1');
+    });
+
+    it('使われていない定義はすぐに削除する', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      renderContainer(store);
+      fireEvent.click(screen.getByRole('button', { name: 'unused を削除' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(Object.keys(store.get(projectAtom).defs!)).toEqual(['inv']);
+    });
+
+    it('使われている定義の削除でダイアログが開き、確定するとモジュールも消える（ワイヤは残る）', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      renderContainer(store);
+
+      fireEvent.click(screen.getByRole('button', { name: 'inv を削除' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('Main（1 個）');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'モジュールごと削除' })
+      );
+
+      const result = store.get(projectAtom);
+      expect(Object.keys(result.defs!)).toEqual(['unused']);
+      expect(result.modules).toEqual([]);
+      expect(result.wires).toEqual(project.wires);
+    });
+
+    it('Inspector で定義を改名すると、参照とタブが追従する', () => {
+      const store = setupSubCircuitStore(project, 'inv');
+      renderContainer(store);
+
+      fireEvent.click(screen.getByRole('button', { name: '名前を変更' }));
+      fireEvent.change(screen.getByLabelText('新しい名前:'), {
+        target: { value: 'not' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '変更' }));
+
+      const result = store.get(projectAtom);
+      expect(Object.keys(result.defs!)).toEqual(['not', 'unused']);
+      expect(result.modules![0].def).toBe('not');
+      expect(store.get(panelsAtom)[1].circuitRef).toEqual({
+        main: false,
+        id: 'not',
+      });
+    });
+
+    it('Inspector でポート数を変えると、使っているモジュールにも反映される', () => {
+      const store = setupSubCircuitStore(project, 'inv');
+      renderContainer(store);
+
+      expect(
+        screen.getByText('使用中の 1 個のモジュールにも反映されます')
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('入力ポート'), {
+        target: { value: '2' },
+      });
+
+      const result = store.get(projectAtom);
+      expect(result.defs!.inv.in).toEqual([
+        [0, 0],
+        [0, 1],
+      ]);
+      expect(result.modules![0].in).toEqual([
+        [1, 0],
+        [1, 1],
+      ]);
+    });
+  });
+
+  describe('問題の表示', () => {
+    const problems: CircuitProblem[] = [
+      {
+        circuit: { main: false, id: 'Sub1' },
+        code: 'sub-cell-outside-band',
+        message: 'セルが入力ポート列と出力ポート列の間（帯）にありません',
+        pos: { x: 5, y: 1 },
+      },
+    ];
+    const project: CircuitJson = {
+      wires: [],
+      defs: {
+        Sub1: {
+          wires: [{ src: [1, 1], dst: [5, 1], kind: 'positive' }],
+          in: [[0, 0]],
+          out: [[3, 0]],
+        },
+      },
+    };
+
+    it('問題パネルの行のクリックで、その回路のタブを開く。グリッドに問題の印とサイドバーの ⚠ が出る', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      store.set(problemsAtom, problems);
+      renderContainer(store, new CircuitValidatorStub(problems));
+
+      expect(
+        screen.getAllByRole('img', { name: '問題があります' })
+      ).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: /問題 \(1\)/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Sub1\s*\(5, 1\)/ }));
+
+      const panels = store.get(panelsAtom);
+      const active = panels.find((p) => p.id === store.get(activePanelIdAtom));
+      expect(active!.circuitRef).toEqual({ main: false, id: 'Sub1' });
+      expect(document.querySelector('[data-problem-pos="5,1"]')).not.toBeNull();
+      // 定義のタブでは帯の外を網掛けする
+      expect(document.querySelector('[data-band-outside]')).not.toBeNull();
     });
   });
 });

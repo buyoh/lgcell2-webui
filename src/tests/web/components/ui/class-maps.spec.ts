@@ -12,7 +12,10 @@ import { INPUT_NUMBER_TONE_CLASS } from '../../../../web/components/ui/InputNumb
 import { SELECT_TONE_CLASS } from '../../../../web/components/ui/Select';
 import { FIELD_TONE_CLASS } from '../../../../web/components/ui/Field';
 import { TOAST_TONE_CLASS } from '../../../../web/components/ui/Toast';
-import { NAV_LIST_VARIANT_CLASS } from '../../../../web/components/ui/NavList';
+import {
+  NAV_LIST_TONE_CLASS,
+  NAV_LIST_VARIANT_CLASS,
+} from '../../../../web/components/ui/NavList';
 
 /**
  * 基本部品の props → クラスの対応表が、すべて SCSS に定義されたクラスを指していることを確認する。
@@ -29,6 +32,7 @@ const CLASS_MAPS: Record<string, Record<string, string | undefined>> = {
   FIELD_TONE_CLASS,
   TOAST_TONE_CLASS,
   NAV_LIST_VARIANT_CLASS,
+  NAV_LIST_TONE_CLASS,
 };
 
 describe('基本部品のクラス対応表', () => {

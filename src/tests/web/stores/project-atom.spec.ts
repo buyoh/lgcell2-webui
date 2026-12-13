@@ -1,5 +1,5 @@
 import { createStore } from 'jotai';
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import type { CircuitJson } from 'lgcell2-core';
 import {
   projectAtom,
@@ -11,8 +11,14 @@ import {
   relocateSubInput,
   relocateSubOutput,
   validatePortRelocation,
-  hasCircularDependency,
+  setDefPortCount,
+  renameDef,
+  removeDefWithModules,
 } from '../../../web/stores/projectAtom';
+import {
+  findDefUsages,
+  hasCircularDependency,
+} from '../../../web/utils/circuitDefs';
 
 /** テスト用の最小プロジェクト */
 function minimalProject(): CircuitJson {
@@ -52,7 +58,8 @@ describe('projectAtom', () => {
       const sub = project.defs!.inverter;
       expect(sub.wires).toEqual([]);
       expect(sub.in).toEqual([[0, 0]]);
-      expect(sub.out).toEqual([[2, 0]]);
+      // 入力列 x=0 と出力列 x=3 の間に 2 列の帯ができる
+      expect(sub.out).toEqual([[3, 0]]);
     });
 
     it('既存のワイヤやサブ回路は保持される', () => {
@@ -194,8 +201,8 @@ describe('projectAtom', () => {
       const sub = project.defs!.out_only;
       expect(sub.in).toEqual([]);
       expect(sub.out).toEqual([
-        [1, 0],
-        [1, 1],
+        [3, 0],
+        [3, 1],
       ]);
     });
   });
@@ -353,21 +360,24 @@ describe('projectAtom', () => {
       out: [[10, 0]] as [number, number][],
     };
 
-    it('ポート列がモジュールのポートセルに重なるとエラー', () => {
-      // 入力 2 個: (4,2),(4,3) → (4,3) がモジュール入力と重複
-      expect(validatePortRelocation(sub, 'input', { x: 4, y: 2 })).toBe(
-        'ポートがモジュールと重複しています'
+    it('同じ向きの重なり（定義の入力 ↔ 中のモジュールの入力、出力 ↔ 出力）は許可する', () => {
+      // 入力 2 個: (4,2),(4,3) → (4,3) がモジュール入力と同じ向きで重なる
+      expect(validatePortRelocation(sub, 'input', { x: 4, y: 2 })).toBeNull();
+      expect(validatePortRelocation(sub, 'output', { x: 5, y: 3 })).toBeNull();
+    });
+
+    it('逆向きの重なり（定義の入力 ↔ 中のモジュールの出力など）は拒否する', () => {
+      expect(validatePortRelocation(sub, 'input', { x: 5, y: 4 })).toBe(
+        '入力ポートを中のモジュールの出力ポートに重ねることはできません'
       );
-      expect(validatePortRelocation(sub, 'output', { x: 5, y: 3 })).toBe(
-        'ポートがモジュールと重複しています'
+      expect(validatePortRelocation(sub, 'output', { x: 4, y: 3 })).toBe(
+        '出力ポートを中のモジュールの入力ポートに重ねることはできません'
       );
     });
 
-    it('ポートの無いモジュール矩形内のセルに重なってもエラー', () => {
-      // (4,4) は入力ポートは無いが矩形内
-      expect(validatePortRelocation(sub, 'input', { x: 4, y: 4 })).toBe(
-        'ポートがモジュールと重複しています'
-      );
+    it('箱の中のポートでないセルに重なっても許可する（仕様にない占有矩形の規則を削除した）', () => {
+      // (4,4),(4,5) は箱の中だが、モジュールのポートではない
+      expect(validatePortRelocation(sub, 'input', { x: 4, y: 4 })).toBeNull();
     });
 
     it('モジュール矩形の外側に隣接する位置なら null', () => {
@@ -444,6 +454,267 @@ describe('projectAtom', () => {
     it('サブ回路がなければ false', () => {
       const project = minimalProject();
       expect(hasCircularDependency(project, 'a', 'b')).toBe(false);
+    });
+  });
+
+  describe('ポート列の移動で、同じ向きに重ねた中のモジュールが追従する', () => {
+    // full_adder の ha0 の形: 中のモジュール ha0 の入力列が、定義の入力 in0〜in1 と重なる
+    function fullAdder(): CircuitJson {
+      return {
+        wires: [{ src: [0, 2], dst: [1, 2], kind: 'positive' }],
+        defs: {
+          half_adder: {
+            wires: [],
+            in: [
+              [0, 0],
+              [0, 1],
+            ],
+            out: [
+              [3, 0],
+              [3, 1],
+            ],
+          },
+          full_adder: {
+            wires: [{ src: [0, 2], dst: [4, 2], kind: 'positive' }],
+            in: [
+              [0, 0],
+              [0, 1],
+              [0, 2],
+            ],
+            out: [
+              [6, 0],
+              [6, 1],
+            ],
+            modules: [
+              {
+                name: 'ha0',
+                def: 'half_adder',
+                in: [
+                  [0, 0],
+                  [0, 1],
+                ],
+                out: [
+                  [2, 0],
+                  [2, 1],
+                ],
+              },
+            ],
+          },
+        },
+      };
+    }
+
+    it('入力ポート列を動かすと、ha0 の入力列も同じ量だけ動く', () => {
+      const project = fullAdder();
+      const sub = project.defs!.full_adder;
+      expect(validatePortRelocation(sub, 'input', { x: 0, y: 3 })).toBeNull();
+      const result = relocateSubInput(project, 'full_adder', { x: 0, y: 3 });
+      const moved = result.defs!.full_adder;
+      expect(moved.in).toEqual([
+        [0, 3],
+        [0, 4],
+        [0, 5],
+      ]);
+      expect(moved.modules![0].in).toEqual([
+        [0, 3],
+        [0, 4],
+      ]);
+      expect(moved.modules![0].out).toEqual([
+        [2, 0],
+        [2, 1],
+      ]);
+      expect(moved.wires).toEqual([
+        { src: [0, 5], dst: [4, 2], kind: 'positive' },
+      ]);
+    });
+
+    it('追従で中のモジュールの出力列が入力列より右でなくなる移動は拒否する', () => {
+      // 入力列を x=3 に動かすと、ha0 は入力 x=3・出力 x=2 になる
+      expect(
+        validatePortRelocation(fullAdder().defs!.full_adder, 'input', {
+          x: 3,
+          y: 0,
+        })
+      ).toBe(
+        '中のモジュール ha0 の出力列が入力列より右でなくなるため移動できません'
+      );
+    });
+
+    it('中のモジュールの列の一部だけが定義ポートと重なるなら拒否する', () => {
+      const project = fullAdder();
+      const sub = {
+        ...project.defs!.full_adder,
+        in: [[0, 1]] as [number, number][],
+      };
+      expect(validatePortRelocation(sub, 'input', { x: 0, y: 5 })).toBe(
+        '中のモジュール ha0 のポート列の一部が定義ポートと重なっているため移動できません'
+      );
+    });
+  });
+
+  describe('setDefPortCount', () => {
+    /** inv（1→1）を Main と定義 host の中で使う */
+    function project(): CircuitJson {
+      return {
+        wires: [{ src: [9, 9], dst: [1, 0], kind: 'positive' }],
+        modules: [{ name: 'inv0', def: 'inv', in: [[1, 0]], out: [[2, 0]] }],
+        defs: {
+          inv: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+          host: {
+            wires: [],
+            in: [[0, 0]],
+            out: [[5, 0]],
+            modules: [{ def: 'inv', in: [[1, 3]], out: [[2, 3]] }],
+          },
+          other: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+        },
+      };
+    }
+
+    it('末尾に追加し、Main・別の定義の中のモジュールの同じ側の列も揃える', () => {
+      const p = project();
+      const result = setDefPortCount(p, 'inv', 'in', 3);
+      assert(result.ok);
+      expect(result.project.defs!.inv.in).toEqual([
+        [0, 0],
+        [0, 1],
+        [0, 2],
+      ]);
+      expect(result.project.modules![0].in).toEqual([
+        [1, 0],
+        [1, 1],
+        [1, 2],
+      ]);
+      expect(result.project.defs!.host.modules![0].in).toEqual([
+        [1, 3],
+        [1, 4],
+        [1, 5],
+      ]);
+      // 使っていない定義は同じ参照のまま
+      expect(result.project.defs!.other).toBe(p.defs!.other);
+    });
+
+    it('末尾から削除し、そのセルにつながるワイヤは残す', () => {
+      const added = setDefPortCount(project(), 'inv', 'out', 2);
+      assert(added.ok);
+      const removed = setDefPortCount(added.project, 'inv', 'out', 1);
+      assert(removed.ok);
+      expect(removed.project.defs!.inv.out).toEqual([[3, 0]]);
+      expect(removed.project.modules![0].out).toEqual([[2, 0]]);
+      expect(removed.project.wires).toEqual(project().wires);
+    });
+
+    it('定義の追加先にセルがあれば拒否する', () => {
+      const p = project();
+      p.defs!.inv = {
+        ...p.defs!.inv,
+        wires: [{ src: [0, 1], dst: [1, 1], kind: 'positive' }],
+      };
+      const result = setDefPortCount(p, 'inv', 'in', 2);
+      assert(!result.ok);
+      expect(result.reasons).toEqual([
+        '追加先 (0, 1) にセルがあります。ポート列を移動してから追加してください',
+      ]);
+    });
+
+    it('モジュールの追加先にセルがあれば拒否し、該当するモジュールを列挙する', () => {
+      const p = project();
+      p.wires = [{ src: [9, 9], dst: [2, 1], kind: 'positive' }];
+      const result = setDefPortCount(p, 'inv', 'out', 2);
+      assert(!result.ok);
+      expect(result.reasons).toEqual([
+        'inv0（Main）の出力列の追加先 (2, 1) にセルがあります',
+      ]);
+    });
+
+    it('空の列への追加は、反対側の列の先頭から入力なら x-2・出力なら x+2 に置く', () => {
+      const p: CircuitJson = {
+        wires: [],
+        modules: [{ def: 'half', in: [], out: [[5, 2]] }],
+        defs: { half: { wires: [], in: [], out: [[3, 1]] } },
+      };
+      const result = setDefPortCount(p, 'half', 'in', 1);
+      assert(result.ok);
+      expect(result.project.defs!.half.in).toEqual([[1, 1]]);
+      expect(result.project.modules![0].in).toEqual([[3, 2]]);
+    });
+  });
+
+  describe('renameDef', () => {
+    it('すべての modules[].def の参照を書き換え、defs のキーの順序を保つ', () => {
+      const p: CircuitJson = {
+        wires: [],
+        modules: [{ name: 'a0', def: 'a', in: [[0, 0]], out: [[1, 0]] }],
+        defs: {
+          first: { wires: [], in: [], out: [] },
+          a: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+          user: {
+            wires: [],
+            in: [[0, 0]],
+            out: [[3, 0]],
+            modules: [{ def: 'a', in: [[1, 0]], out: [[2, 0]] }],
+          },
+        },
+      };
+      const result = renameDef(p, 'a', 'b');
+      expect(Object.keys(result.defs!)).toEqual(['first', 'b', 'user']);
+      expect(result.modules![0]).toEqual({
+        name: 'a0',
+        def: 'b',
+        in: [[0, 0]],
+        out: [[1, 0]],
+      });
+      expect(result.defs!.user.modules![0].def).toBe('b');
+      expect(result.defs!.first).toBe(p.defs!.first);
+    });
+
+    it('__proto__ への改名も自身のプロパティになる', () => {
+      const p: CircuitJson = {
+        wires: [],
+        defs: { a: { wires: [], in: [[0, 0]], out: [[3, 0]] } },
+      };
+      const result = renameDef(p, 'a', '__proto__');
+      expect(Object.keys(result.defs!)).toEqual(['__proto__']);
+      expect(Object.getPrototypeOf(result.defs)).toBe(Object.prototype);
+    });
+  });
+
+  describe('removeDefWithModules / findDefUsages', () => {
+    const p: CircuitJson = {
+      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      modules: [
+        { def: 'a', in: [[1, 0]], out: [[2, 0]] },
+        { def: 'b', in: [[5, 0]], out: [[6, 0]] },
+      ],
+      defs: {
+        a: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+        b: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+        user: {
+          wires: [],
+          in: [[0, 0]],
+          out: [[5, 0]],
+          modules: [
+            { def: 'a', in: [[1, 0]], out: [[2, 0]] },
+            { def: 'a', in: [[1, 2]], out: [[2, 2]] },
+          ],
+        },
+      },
+    };
+
+    it('使用箇所を Main → 定義の順に、回路ごとの数で返す', () => {
+      expect(findDefUsages(p, 'a')).toEqual([
+        { host: { main: true }, count: 1 },
+        { host: { main: false, id: 'user' }, count: 2 },
+      ]);
+      expect(findDefUsages(p, 'user')).toEqual([]);
+    });
+
+    it('定義と、それを使うモジュールを取り除き、ワイヤは残す', () => {
+      const result = removeDefWithModules(p, 'a');
+      expect(Object.keys(result.defs!)).toEqual(['b', 'user']);
+      expect(result.modules!.map((m) => m.def)).toEqual(['b']);
+      expect(result.defs!.user.modules).toEqual([]);
+      expect(result.wires).toEqual(p.wires);
     });
   });
 });

@@ -1,0 +1,59 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.inspector {
+  width: $inspector-width;
+  min-width: $inspector-width;
+  padding: $space-3;
+  overflow-y: auto;
+  background-color: $surface-inspector;
+  border-left: $border-width solid $border-on-dark;
+  color: $text-on-dark;
+  font-size: $font-size-sm;
+}
+
+.heading {
+  margin: 0 0 $space-2;
+  color: $text-on-dark-muted;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-bold;
+  letter-spacing: $letter-spacing-caps;
+  text-transform: uppercase;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  margin-bottom: $space-3;
+}
+
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+}
+
+.row {
+  margin-bottom: $space-3;
+}
+
+.key {
+  margin-bottom: $space-1;
+  color: $text-on-dark-muted;
+  font-size: $font-size-xs;
+}
+
+.hint {
+  margin: $space-1 0 0;
+  color: $text-on-dark-muted;
+  font-size: $font-size-xs;
+}
+
+.error {
+  margin: $space-1 0 0;
+  color: $text-on-dark-error;
+  font-size: $font-size-xs;
+}

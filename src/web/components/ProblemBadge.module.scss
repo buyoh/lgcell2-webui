@@ -1,0 +1,8 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.badge {
+  margin-left: $space-1;
+  color: $badge-problem;
+  font-size: $font-size-xs;
+}

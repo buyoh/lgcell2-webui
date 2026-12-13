@@ -9,6 +9,7 @@ export type ButtonVariant =
   | 'warning' // 一時停止
   | 'danger' // リセット
   | 'ghost' // 暗色面上の控えめな操作
+  | 'subtle' // 明色面上の控えめな操作（問題パネルの見出し）
   | 'custom'; // 配色を利用側の className（--button-bg / --button-fg を設定するクラス）で与える
 
 export type ButtonSize = 'sm' | 'md';
@@ -24,6 +25,7 @@ export const BUTTON_VARIANT_CLASS: Record<
   warning: styles.warning,
   danger: styles.danger,
   ghost: styles.ghost,
+  subtle: styles.subtle,
 };
 
 /** size → 寸法クラス */

@@ -1,6 +1,11 @@
 import React from 'react';
 import type { ModuleView } from '../types/circuit';
-import { MODULE_LABEL_OFFSET, gridToSvg } from '../utils/gridGeometry';
+import {
+  MODULE_LABEL_OFFSET,
+  PORT_INDEX_BASELINE,
+  PORT_INDEX_INSET_X,
+  gridToSvg,
+} from '../utils/gridGeometry';
 import styles from './GridModules.module.scss';
 
 export interface GridModulesProps {
@@ -33,6 +38,37 @@ export function GridModules({
               className={styles.boundary}
               pointerEvents="none"
             />
+            {showLabels &&
+              mod.inputPorts.map((p, i) => {
+                const cell = gridToSvg(p.x, p.y, cellSize);
+                return (
+                  <text
+                    key={`in-${i}`}
+                    x={cell.x + PORT_INDEX_INSET_X}
+                    y={cell.y + PORT_INDEX_BASELINE}
+                    className={styles.portIndex}
+                    data-port-index={`in${i}`}
+                  >
+                    {i}
+                  </text>
+                );
+              })}
+            {showLabels &&
+              mod.outputPorts.map((p, i) => {
+                const cell = gridToSvg(p.x, p.y, cellSize);
+                return (
+                  <text
+                    key={`out-${i}`}
+                    x={cell.x + cellSize - PORT_INDEX_INSET_X}
+                    y={cell.y + PORT_INDEX_BASELINE}
+                    textAnchor="end"
+                    className={styles.portIndex}
+                    data-port-index={`out${i}`}
+                  >
+                    {i}
+                  </text>
+                );
+              })}
             {showLabels && (
               <text
                 x={topLeft.x + rectW / 2}

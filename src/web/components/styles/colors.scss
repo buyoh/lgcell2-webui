@@ -34,6 +34,8 @@ $danger:          $-red-500;               // エラー文字・リセット・�
 $warning:         $-orange-500;            // 一時停止
 $success:         $-green-500;             // 開始
 $open-indicator:  $-blue-500;              // サイドバーの「開いている」●
+$badge-problem:   $-orange-500;            // サイドバー・タブの ⚠
+$link:            $-blue-500;              // パンくず・使用箇所のリンク
 
 // ===== テキスト =====
 $text-primary:          $-gray-800;        // 明色面の本文
@@ -43,6 +45,10 @@ $text-on-dark:          $-cloud-100;       // 暗色面（ツールバー・サ�
 $text-on-dark-disabled: $-slate-500;       // 暗色面の無効文字
 $text-on-header:        $-white;           // ヘッダーのタイトル
 $text-on-color:         $-white;           // 色付きボタン・エラー面の文字
+$text-problem:          $-red-500;         // 問題の件数・メッセージ
+$text-ok:               $-green-500;       // ✓ 問題はありません
+$text-on-dark-muted:    $-silver-300;      // サイドバーのポート数・使用数、Inspector のラベル
+$text-on-dark-error:    $-red-500;         // Inspector（暗色面）の検証エラー・帯の問題
 
 // ===== 面 =====
 $surface-body:          $-gray-50;         // ページ背景
@@ -56,6 +62,11 @@ $surface-dark-selected: $-slate-700;       // 暗色面の選択中の項目
 $surface-popover:       $-slate-800;       // コンテキストメニュー（D7）
 $surface-modal:         $-white;           // ダイアログ（D7）
 $surface-toast-error:   $-red-500;         // エラー通知（D7）
+$surface-inspector:     $-slate-900;       // Inspector の地
+$surface-problems:      $-white;           // 問題パネルの地
+$surface-light-hover:   $-gray-50;         // 明色面の項目の hover（問題パネルの行など）
+$surface-breadcrumb:    $-white;           // パンくずの地
+$surface-grid-notice:   rgba($-slate-800, 0.85); // グリッドの上の通知（値を表示しない理由など）
 $overlay-backdrop:      rgba($-black, 0.5);
 
 // ===== 入力欄 =====
@@ -72,6 +83,7 @@ $button-pressed-border: rgba($-white, 0.6); // 押下中のトグルボタンの
 // ===== 枠線・影 =====
 $border-on-dark:        $-slate-500;       // 暗色面の枠線・区切り線
 $divider-on-dark:       $-slate-900;       // 暗色面どうしの境界線
+$divider-inspector:     $-slate-700;       // Inspector の表の罫線
 $scrollbar-on-dark:     $-slate-500;       // タブバーのスクロールバー
 $border-light:          $-silver-300;      // 明色面の枠線
 $shadow-color:          rgba($-black, 0.3);
@@ -98,6 +110,21 @@ $grid-sub-circuit-fill:     rgba($-violet-500, 0.08);
 $grid-selection:            $-gold-400;              // 選択中セルの枠
 $grid-selection-stroke:     $-gold-700;              // 矩形選択の枠（明るい地の上で見えるよう濃い金）
 $grid-selection-fill:       rgba($-gold-400, 0.15);  // 矩形選択の塗り
+// 定義の帯・問題
+$grid-band-outside:         rgba($-slate-800, 0.25); // 帯の外の斜線
+$grid-band-outside-fill:    rgba($-slate-800, 0.06); // 帯の外の塗り
+$grid-problem:              $-red-500;               // 問題のセルの枠
+// モジュール
+$grid-module-label-bg:      $-violet-500;  // モジュールのラベルのタブ
+$grid-module-label-text:    $-white;       // 同・文字
+$grid-module-port-index:    $-violet-500;  // 箱の中のポート番号
+$grid-module-selected:      $-gold-700;    // 選択中のモジュールの枠・タブ
+// 配置・移動のゴースト
+$grid-ghost-valid:          $-violet-500;            // 置けるゴーストの枠
+$grid-ghost-valid-fill:     rgba($-violet-500, 0.15); // 同・ポートセルの塗り
+$grid-ghost-invalid:        $-red-500;               // 置けないゴーストの枠・理由の地
+$grid-ghost-invalid-fill:   rgba($-red-500, 0.25);   // 違反したセルの塗り
+$grid-ghost-invalid-text:   $-white;                 // 置けない理由の文字
 // UI パーツ（ボタン・ライト）
 $grid-part-button:              $-slate-700;   // ボタンの枠
 $grid-part-button-fill:         $-silver-300;  // ボタンの地
@@ -118,3 +145,5 @@ $mode-input-port:  $grid-sub-port-input;
 $mode-output-port: $grid-sub-port-output;
 $mode-delete:      $-orange-500;     // グリッドに対応する色がない
 $mode-view:        $-bluegray-500;   // 同上
+$legend-input-port:  $grid-sub-port-input;   // Inspector のポート表の in0
+$legend-output-port: $grid-sub-port-output;  // Inspector のポート表の out0

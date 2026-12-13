@@ -67,6 +67,11 @@ $size-input-width:     60px;      // Toolbar の Size 入力
 $tick-min-width:       80px;      // 実行パネルの Tick 表示
 $toast-offset:         $space-4;  // トーストの画面端からの距離
 $toast-enter-shift:    $space-2;  // トースト表示時のフェードの移動量
+$inspector-width:      240px;     // Inspector の幅
+$problems-panel-max-height: 160px; // 問題パネルの展開時の最大の高さ
+$problems-circuit-min-width: 96px; // 問題パネルの回路名の列
+$problems-pos-min-width: 56px;     // 問題パネルの座標の列
+$breadcrumb-height:    28px;      // パンくずの高さ
 
 // ===== SVG 描画（05 で使用） =====
 $svg-stroke-thin:     1;
@@ -75,3 +80,10 @@ $svg-stroke-emphasis: 3;
 $svg-label-font-size: 10px;
 $svg-selection-dash:  4 2;
 $svg-part-pulse-dash: 3 2;   // pulse ボタンの枠（toggle / push と見分ける）
+$svg-module-hit-width: 8;    // モジュールの枠線の当たり判定の太さ
+$svg-port-index-font-size: 9px; // 箱の中のポート番号
+$svg-problem-dash:    3 2;   // 問題のセルの破線
+$svg-ghost-dash:      6 3;   // ゴーストの破線
+// SVG の位置の計算に使う値は utils/gridGeometry.ts の定数（BAND_HATCH_SIZE・MODULE_LABEL_HEIGHT）。値を揃える
+$svg-band-hatch-size: 8;     // 帯の斜線の間隔
+$svg-module-label-height: 14; // ラベルのタブの高さ

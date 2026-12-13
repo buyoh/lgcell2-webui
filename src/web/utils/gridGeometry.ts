@@ -88,6 +88,27 @@ export const PART_BUTTON_RADIUS_RATIO = 0.12;
 export const PART_LIGHT_RADIUS_RATIO = 0.2;
 /** モジュール名ラベル位置（モジュール枠の上辺からの y オフセット, px） */
 export const MODULE_LABEL_OFFSET = -4;
+/** 帯の外の斜線の間隔（px）。tokens.scss の $svg-band-hatch-size と揃える */
+export const BAND_HATCH_SIZE = 8;
+/** 問題のセルの枠をセルの内側へ寄せる量（px） */
+export const PROBLEM_MARK_INSET = 2;
+/** 箱の中のポート番号の、壁からの距離（px） */
+export const PORT_INDEX_INSET_X = 4;
+/** 箱の中のポート番号のベースライン（セルの上辺からの y オフセット, px） */
+export const PORT_INDEX_BASELINE = 12;
+/** モジュールのラベルのタブの高さ（px）。tokens.scss の $svg-module-label-height と揃える */
+export const MODULE_LABEL_HEIGHT = 14;
+/** ラベルのタブの文字の左余白（px） */
+export const MODULE_LABEL_PADDING_X = 6;
+/** ラベルのタブの文字のベースライン（タブの下辺からの y オフセット, px） */
+export const MODULE_LABEL_BASELINE = -3;
+/** ラベルのタブの幅の見積もり（1 文字あたりの px）。SVG の文字幅は描くまで分からないため、概算で決める */
+export const MODULE_LABEL_CHAR_WIDTH = 6;
+/** 置けないゴーストの理由の帯の高さ（px）と、箱の下辺からの距離（px） */
+export const GHOST_REASON_HEIGHT = 18;
+export const GHOST_REASON_GAP = 4;
+/** 置けない理由の帯の幅の見積もり（1 文字あたりの px。日本語を想定） */
+export const GHOST_REASON_CHAR_WIDTH = 11;
 /** ワイヤの矢頭マーカーの寸法（userSpaceOnUse, px） */
 export const ARROW_MARKER = {
   width: 16,

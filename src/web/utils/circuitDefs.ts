@@ -1,4 +1,6 @@
 import type { CircuitJson, DefJson, ModuleJson } from 'lgcell2-core';
+import type { CircuitRef } from '../types/circuit';
+import { MAIN_CIRCUIT_REF } from '../types/circuit';
 
 /*
  * プロジェクト（CircuitJson）の定義マップ `defs` へのアクセス。
@@ -93,4 +95,69 @@ export function deleteDef(project: CircuitJson, name: string): CircuitJson {
   const defs = { ...project.defs };
   delete defs[name];
   return { ...project, defs };
+}
+
+/**
+ * すべての本体（Main と各定義）のモジュールに fn を適用した新しい project を返す。
+ * fn が null を返したモジュールは取り除く。変わらなかった本体・定義は同じ参照のまま残す
+ * （CircuitValidatorImpl のメモ化が、編集していない定義を構築し直さないようにするため）
+ */
+export function mapModulesInProject(
+  project: CircuitJson,
+  fn: (module: ModuleJson, host: CircuitRef, index: number) => ModuleJson | null
+): CircuitJson {
+  const mapList = (
+    modules: ModuleJson[] | undefined,
+    host: CircuitRef
+  ): ModuleJson[] | undefined => {
+    if (!modules) return modules;
+    let changed = false;
+    const next: ModuleJson[] = [];
+    modules.forEach((m, i) => {
+      const mapped = fn(m, host, i);
+      if (mapped !== m) changed = true;
+      if (mapped) next.push(mapped);
+    });
+    return changed ? next : modules;
+  };
+
+  const modules = mapList(project.modules, MAIN_CIRCUIT_REF);
+  let defs = project.defs;
+  if (defs) {
+    let changed = false;
+    const entries = Object.entries(defs).map(
+      ([name, def]): [string, DefJson] => {
+        const mapped = mapList(def.modules, { main: false, id: name });
+        if (mapped === def.modules) return [name, def];
+        changed = true;
+        return [name, { ...def, modules: mapped }];
+      }
+    );
+    // `__proto__` を自身のプロパティとして扱うため fromEntries で作る
+    if (changed) defs = Object.fromEntries(entries);
+  }
+  if (modules === project.modules && defs === project.defs) return project;
+  // 値が undefined のキーを作らないよう、変わったフィールドだけを書き換える
+  return {
+    ...project,
+    ...(modules !== project.modules && { modules }),
+    ...(defs !== project.defs && { defs }),
+  };
+}
+
+/** 定義 name を直接使っているモジュールの数を、置かれている回路ごとに返す（Main → 定義の順。0 個の回路は含めない） */
+export function findDefUsages(
+  project: CircuitJson,
+  name: string
+): { host: CircuitRef; count: number }[] {
+  const usages: { host: CircuitRef; count: number }[] = [];
+  const count = (modules: ModuleJson[] | undefined) =>
+    (modules ?? []).filter((m) => m.def === name).length;
+  const mainCount = count(project.modules);
+  if (mainCount > 0) usages.push({ host: MAIN_CIRCUIT_REF, count: mainCount });
+  for (const id of defNames(project)) {
+    const n = count(getDef(project, id)!.modules);
+    if (n > 0) usages.push({ host: { main: false, id }, count: n });
+  }
+  return usages;
 }

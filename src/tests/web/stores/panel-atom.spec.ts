@@ -8,6 +8,7 @@ import {
   closeTab,
   panelAtomsAtom,
   panelsAtom,
+  renameCircuitRefInPanels,
 } from '../../../web/stores/panelAtom';
 import { MAIN_CIRCUIT_REF } from '../../../web/types/circuit';
 import type { PanelState, CircuitRef } from '../../../web/types/circuit';
@@ -172,6 +173,30 @@ describe('panelAtom', () => {
 
       const updated = store.get(panelAtom!);
       expect(updated.cellSize).toBe(120);
+    });
+  });
+
+  describe('renameCircuitRefInPanels', () => {
+    it('from の定義を指すタブだけ circuitRef を to にする', () => {
+      const panels: PanelState[] = [
+        createDefaultPanel(() => 'main'),
+        {
+          ...createDefaultPanel(() => 'a'),
+          circuitRef: { main: false, id: 'a' },
+        },
+        {
+          ...createDefaultPanel(() => 'b'),
+          circuitRef: { main: false, id: 'b' },
+        },
+      ];
+      const result = renameCircuitRefInPanels(panels, 'a', 'z');
+      expect(result.map((p) => p.circuitRef)).toEqual([
+        { main: true },
+        { main: false, id: 'z' },
+        { main: false, id: 'b' },
+      ]);
+      expect(result[0]).toBe(panels[0]);
+      expect(renameCircuitRefInPanels(panels, 'none', 'z')).toBe(panels);
     });
   });
 });

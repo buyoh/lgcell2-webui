@@ -603,6 +603,33 @@ describe('validateModulePlacement', () => {
       });
     });
 
+    it('入力ポートとボタン・generator の重なり（入力コンポーネントがモジュールの入力を駆動する）', () => {
+      const p = project({
+        components: [
+          { type: 'toggle_btn', target: [10, 0] },
+          { type: 'generator', target: [10, 1], pattern: '1' },
+        ],
+      });
+      expect(
+        validateModulePlacement(p, MAIN, 'inv', {
+          in: [[10, 0]],
+          out: [[11, 0]],
+        })
+      ).toEqual({ ok: true });
+    });
+
+    it('出力ポートと出力コンポーネント（tester・ライト）の重なり', () => {
+      const p = project({
+        components: [
+          { type: 'cell_light', target: [11, 0] },
+          { type: 'tester', target: [11, 0], expected: '1' },
+        ],
+      });
+      expect(validateModulePlacement(p, MAIN, 'inv', ports(10, 11))).toEqual({
+        ok: true,
+      });
+    });
+
     it('箱の重なり（ポートセルが重ならなければよい）', () => {
       const p = project({
         modules: [{ def: 'inv', in: [[0, 0]], out: [[3, 0]] }],
