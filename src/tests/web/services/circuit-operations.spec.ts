@@ -12,6 +12,13 @@ import {
   validateModulePlacement,
   addModule,
   validateWireAddition,
+  checkModuleEdit,
+  moveModule,
+  movedPorts,
+  reshapeModule,
+  removeModule,
+  renameModule,
+  sharedCellsOf,
 } from '../../../web/services/circuitOperations';
 
 // --- テストデータ ---
@@ -670,5 +677,150 @@ describe('addModule', () => {
     const result = addModule(circuit, 'inverter', ports);
     expect(result.modules).toHaveLength(2);
     expect(result.wires).toEqual(threeWireCircuit.wires);
+  });
+});
+
+// --- 置いたモジュールの操作 ---
+
+describe('モジュールの移動・形の変更・削除', () => {
+  const MAIN = { main: true } as const;
+  const defs: CircuitJson['defs'] = {
+    inv: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+  };
+
+  /** 幅 1 の inv0（入力 (2,0)、出力 (3,0)）。(0,0)→(2,0) と (3,0)→(5,0) のワイヤ */
+  function single(): CircuitJson {
+    return {
+      wires: [
+        { src: [0, 0], dst: [2, 0], kind: 'positive' },
+        { src: [3, 0], dst: [5, 0], kind: 'negative' },
+      ],
+      modules: [{ name: 'inv0', def: 'inv', in: [[2, 0]], out: [[3, 0]] }],
+      defs,
+    };
+  }
+
+  it('checkModuleEdit: 入力にワイヤが入った幅 1 のモジュールを左へ 1 動かせる（追従後の本体で検査する）', () => {
+    const p = single();
+    const next = movedPorts(p.modules![0], { x: -1, y: 0 });
+    expect(checkModuleEdit(p, MAIN, 0, next)).toEqual({ ok: true });
+  });
+
+  it('moveModule: 共有していないポートセルのワイヤは追従する', () => {
+    const result = moveModule(single(), MAIN, 0, { x: 0, y: 2 });
+    expect(result.modules![0]).toMatchObject({ in: [[2, 2]], out: [[3, 2]] });
+    expect(result.wires).toEqual([
+      { src: [0, 0], dst: [2, 2], kind: 'positive' },
+      { src: [3, 2], dst: [5, 0], kind: 'negative' },
+    ]);
+  });
+
+  it('moveModule: 連鎖・入力の共有・generator の target のセルのワイヤは追従しない', () => {
+    const p: CircuitJson = {
+      wires: [
+        { src: [0, 0], dst: [2, 0], kind: 'positive' },
+        { src: [3, 0], dst: [5, 0], kind: 'positive' },
+        { src: [0, 1], dst: [2, 1], kind: 'positive' },
+      ],
+      components: [{ type: 'generator', target: [2, 1], pattern: '1' }],
+      modules: [
+        { name: 'a', def: 'inv', in: [[2, 0]], out: [[3, 0]] },
+        // 入力の共有（a と同じ入力）と、a の出力を入力にする連鎖
+        { name: 'b', def: 'inv', in: [[2, 0]], out: [[4, 4]] },
+        { name: 'c', def: 'inv', in: [[3, 0]], out: [[4, 0]] },
+        // generator の target を入力にする
+        { name: 'd', def: 'inv', in: [[2, 1]], out: [[3, 1]] },
+      ],
+      defs,
+    };
+    expect(sharedCellsOf(p, MAIN, 0)).toEqual(new Set(['2,0', '3,0']));
+    const movedA = moveModule(p, MAIN, 0, { x: 0, y: 5 });
+    expect(movedA.wires).toEqual(p.wires);
+    expect(movedA.modules![0]).toMatchObject({ in: [[2, 5]], out: [[3, 5]] });
+    const movedD = moveModule(p, MAIN, 3, { x: 0, y: 5 });
+    expect(movedD.wires).toEqual(p.wires);
+  });
+
+  it('moveModule: 定義の入力と共有する入力ポートのセルのワイヤは追従しない', () => {
+    const p: CircuitJson = {
+      wires: [],
+      defs: {
+        ...defs,
+        host: {
+          wires: [{ src: [0, 0], dst: [5, 0], kind: 'positive' }],
+          in: [[0, 0]],
+          out: [[9, 0]],
+          modules: [{ name: 'i0', def: 'inv', in: [[0, 0]], out: [[1, 0]] }],
+        },
+      },
+    };
+    const host = { main: false, id: 'host' } as const;
+    expect(sharedCellsOf(p, host, 0)).toEqual(new Set(['0,0']));
+    const result = moveModule(p, host, 0, { x: 1, y: 2 });
+    expect(result.defs!.host.wires).toEqual(p.defs!.host.wires);
+  });
+
+  it('checkModuleEdit: 追従で自己ループ・重複ワイヤになる移動を拒否する', () => {
+    // (0,0)→(2,0) の入力ワイヤがあり、入力を (0,0) に動かすと、追従したワイヤが自己ループになる
+    const p = single();
+    const selfLoop = checkModuleEdit(p, MAIN, 0, {
+      in: [[0, 0]],
+      out: [[1, 0]],
+    });
+    assert(!selfLoop.ok);
+    expect(selfLoop.reason).toContain('自分自身へのワイヤ');
+
+    const dup: CircuitJson = {
+      ...single(),
+      wires: [
+        { src: [0, 0], dst: [2, 0], kind: 'positive' },
+        { src: [0, 0], dst: [2, 3], kind: 'positive' },
+      ],
+    };
+    const check = checkModuleEdit(dup, MAIN, 0, {
+      in: [[2, 3]],
+      out: [[3, 3]],
+    });
+    assert(!check.ok);
+    expect(check.reason).toContain('重複');
+  });
+
+  it('reshapeModule: 出力列だけを動かし、出力ポートのワイヤが追従する', () => {
+    const result = reshapeModule(single(), MAIN, 0, {
+      inTop: { x: 2, y: 0 },
+      outTop: { x: 4, y: 1 },
+    });
+    expect(result.modules![0]).toMatchObject({ in: [[2, 0]], out: [[4, 1]] });
+    expect(result.wires[1]).toEqual({
+      src: [4, 1],
+      dst: [5, 0],
+      kind: 'negative',
+    });
+  });
+
+  it('removeModule: 既定ではワイヤを残し、withWires で共有していないポートのワイヤも消す', () => {
+    expect(removeModule(single(), MAIN, 0).wires).toHaveLength(2);
+    const result = removeModule(single(), MAIN, 0, { withWires: true });
+    expect(result.modules).toEqual([]);
+    expect(result.wires).toEqual([]);
+  });
+
+  it('renameModule: Main の tester の instance（old / old/...）を書き換える', () => {
+    const p: CircuitJson = {
+      ...single(),
+      components: [
+        { type: 'tester', target: [0, 0], expected: '1', instance: 'inv0' },
+        { type: 'tester', target: [0, 0], expected: '1', instance: 'inv0/x' },
+        { type: 'tester', target: [0, 0], expected: '1', instance: 'inv01' },
+      ],
+    };
+    const result = renameModule(p, MAIN, 0, 'n');
+    expect(result.modules![0].name).toBe('n');
+    expect(
+      result.components!.map((c) => c.type === 'tester' && c.instance)
+    ).toEqual(['n', 'n/x', 'inv01']);
+    expect(
+      Object.keys(renameModule(p, MAIN, 0, null).modules![0])
+    ).not.toContain('name');
   });
 });

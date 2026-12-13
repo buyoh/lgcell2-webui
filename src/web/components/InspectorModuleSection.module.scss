@@ -1,0 +1,60 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-2;
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row {
+  margin-bottom: $space-3;
+}
+
+.input {
+  width: 100%;
+}
+
+.pair {
+  display: flex;
+  gap: $space-2;
+  margin-bottom: $space-3;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.ports {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: $font-size-xs;
+
+  td {
+    padding: $space-0_5 $space-1;
+    border-bottom: $border-width solid $divider-inspector;
+  }
+}
+
+.in {
+  color: $legend-input-port;
+  font-weight: $font-weight-bold;
+}
+
+.out {
+  color: $legend-output-port;
+  font-weight: $font-weight-bold;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}

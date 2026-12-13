@@ -1,0 +1,21 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.list {
+  margin: $space-1 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-2;
+  padding: $space-0_5 0;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

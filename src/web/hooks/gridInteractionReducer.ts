@@ -11,7 +11,9 @@ export type InteractionState =
       offsetX: number;
       offsetY: number;
     }
-  | { kind: 'rectangle-selecting'; rect: SelectionRect };
+  | { kind: 'rectangle-selecting'; rect: SelectionRect }
+  /** モジュールの枠線・ラベルを押してドラッグ中。origin は押したセル、current はポインタの下のセル */
+  | { kind: 'module-dragging'; index: number; origin: Pos; current: Pos };
 
 /** グリッド操作のアクション */
 export type InteractionAction =
@@ -24,6 +26,8 @@ export type InteractionAction =
       offsetY: number;
     }
   | { type: 'RECT_SELECT_START'; svgPoint: { x: number; y: number } }
+  | { type: 'MODULE_DRAG_START'; index: number; origin: Pos }
+  | { type: 'MODULE_DRAG_MOVE'; current: Pos }
   | { type: 'MOUSE_UP' }
   | { type: 'CLEAR' };
 
@@ -34,8 +38,12 @@ export function interactionReducer(
 ): InteractionState {
   switch (action.type) {
     case 'CELL_CLICK':
-      // dragging / rectangle-selecting 中はクリックを無視
-      if (state.kind === 'dragging' || state.kind === 'rectangle-selecting') {
+      // dragging / rectangle-selecting / module-dragging 中はクリックを無視
+      if (
+        state.kind === 'dragging' ||
+        state.kind === 'rectangle-selecting' ||
+        state.kind === 'module-dragging'
+      ) {
         return state;
       }
       if (!action.cellExists) {
@@ -55,8 +63,12 @@ export function interactionReducer(
       return state;
 
     case 'SHIFT_MOUSE_DOWN':
-      // dragging / rectangle-selecting 中は無視
-      if (state.kind === 'dragging' || state.kind === 'rectangle-selecting') {
+      // dragging / rectangle-selecting / module-dragging 中は無視
+      if (
+        state.kind === 'dragging' ||
+        state.kind === 'rectangle-selecting' ||
+        state.kind === 'module-dragging'
+      ) {
         return state;
       }
       // cell-selected 中でも dragging に遷移（始点選択を破棄）
@@ -80,7 +92,31 @@ export function interactionReducer(
         },
       };
 
+    case 'MODULE_DRAG_START':
+      if (state.kind !== 'idle' && state.kind !== 'cell-selected') {
+        return state;
+      }
+      return {
+        kind: 'module-dragging',
+        index: action.index,
+        origin: action.origin,
+        current: action.origin,
+      };
+
+    case 'MODULE_DRAG_MOVE':
+      if (state.kind !== 'module-dragging') return state;
+      if (
+        state.current.x === action.current.x &&
+        state.current.y === action.current.y
+      ) {
+        return state;
+      }
+      return { ...state, current: action.current };
+
     case 'MOUSE_UP':
+      if (state.kind === 'module-dragging') {
+        return { kind: 'idle' };
+      }
       if (state.kind === 'dragging') {
         return { kind: 'idle' };
       }

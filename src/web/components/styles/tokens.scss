@@ -45,6 +45,7 @@ $focus-ring-width: 2px;
 $opacity-hover:    0.85;
 $opacity-disabled: 0.4;
 $opacity-inactive: 0.6;   // 未選択のトグルボタン
+$opacity-drag-origin: 0.35; // ドラッグ中のモジュールの元の箱
 
 // ===== 時間 =====
 $duration-base: 0.15s;

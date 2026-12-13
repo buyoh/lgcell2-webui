@@ -6,6 +6,7 @@ import type { Circuit, EditorMode, Pos, SelectionRect } from '../types/circuit';
 import {
   viewSelectedCellsAtom,
   selectionRectAtom,
+  selectedModuleAtom,
 } from '../stores/selectionAtom';
 import {
   addWire,
@@ -34,7 +35,36 @@ export interface UseGridInteractionParams {
   onEditError?: (message: string) => void;
   /** Escape キー（グリッドにフォーカスがあるとき）。モードは変えられないので、親が View モードにする */
   onEscape?: () => void;
+  /** モジュールの枠線・ラベルのクリック（View・Delete モード）。選択する */
+  onSelectModule?: (index: number) => void;
+  /** モジュールのドラッグを離した（View モード）。動いていれば delta が 0 でない */
+  onModuleDragEnd?: (index: number, delta: Pos) => void;
+  /** モジュールのダブルクリック（View モード） */
+  onModuleDoubleClick?: (index: number) => void;
+  /** モジュールの右クリック（View モード） */
+  onModuleContextMenu?: (index: number, event: React.MouseEvent) => void;
+  /** 選択中のモジュールへのキー操作。処理したら true を返す */
+  onModuleKey?: (command: ModuleKeyCommand) => boolean;
 }
+
+/** 選択中のモジュールへのキー操作 */
+export type ModuleKeyCommand =
+  | { kind: 'delete' }
+  | { kind: 'move'; delta: Pos };
+
+/** モジュールの当たり判定（枠線・ラベル）のイベント */
+export interface ModuleHandlers {
+  onMouseDown: (index: number, event: React.MouseEvent) => void;
+  onDoubleClick: (index: number, event: React.MouseEvent) => void;
+  onContextMenu: (index: number, event: React.MouseEvent) => void;
+}
+
+const ARROW_DELTA: Record<string, Pos | undefined> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+};
 
 export interface UseGridInteractionResult {
   interactionState: InteractionState;
@@ -45,6 +75,10 @@ export interface UseGridInteractionResult {
   clearSelection: () => void;
   /** place-sub モードでホバー中のセル。SVG の外では null */
   hoverCell: Pos | null;
+  /** モジュールの当たり判定のイベント。当たり判定のないモード（Positive など）では null */
+  moduleHandlers: ModuleHandlers | null;
+  /** ドラッグ中のモジュールと移動量 */
+  moduleDrag: { index: number; delta: Pos } | null;
   containerHandlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
     onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
@@ -62,7 +96,8 @@ function clientToSvg(
   svgRef: React.RefObject<SVGSVGElement | null>
 ): { x: number; y: number } | null {
   const svg = svgRef.current;
-  if (!svg) return null;
+  // jsdom には createSVGPoint / getScreenCTM がない。座標を求められなければ null を返す
+  if (!svg || typeof svg.createSVGPoint !== 'function') return null;
   const pt = svg.createSVGPoint();
   pt.x = event.clientX;
   pt.y = event.clientY;
@@ -114,6 +149,11 @@ export function useGridInteraction(
     onPlacePart,
     onEditError,
     onEscape,
+    onSelectModule,
+    onModuleDragEnd,
+    onModuleDoubleClick,
+    onModuleContextMenu,
+    onModuleKey,
   } = params;
 
   const [state, dispatch] = useReducer(interactionReducer, { kind: 'idle' });
@@ -121,6 +161,7 @@ export function useGridInteraction(
     viewSelectedCellsAtom
   );
   const [selectionRect, setSelectionRect] = useAtom(selectionRectAtom);
+  const [, setSelectedModule] = useAtom(selectedModuleAtom);
 
   // ドラッグ直後のクリック抑制用フラグ
   const dragEndedRef = useRef(false);
@@ -263,6 +304,13 @@ export function useGridInteraction(
       if (mode !== 'view') return;
       if (event.button !== 0) return;
       if (event.shiftKey) return;
+      // モジュールの枠線・ラベルの mousedown は、矩形選択を始めない（選択・ドラッグ）
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-module-index]')
+      ) {
+        return;
+      }
 
       const svgPoint = clientToSvg(event, svgRef);
       if (!svgPoint) return;
@@ -270,6 +318,8 @@ export function useGridInteraction(
       if (!event.ctrlKey && !event.metaKey) {
         setViewSelectedCells([]);
       }
+      // セルの選択（矩形選択）を始めたら、モジュールの選択をクリアする
+      setSelectedModule(null);
 
       dispatch({ type: 'RECT_SELECT_START', svgPoint });
       setSelectionRect({
@@ -279,7 +329,7 @@ export function useGridInteraction(
         currentY: svgPoint.y,
       });
     },
-    [mode, svgRef, setSelectionRect, setViewSelectedCells]
+    [mode, svgRef, setSelectionRect, setViewSelectedCells, setSelectedModule]
   );
 
   // --- キー入力（グリッドのコンテナにフォーカスがあるとき） ---
@@ -289,10 +339,60 @@ export function useGridInteraction(
       if (event.key === 'Escape' && mode !== 'view') {
         event.preventDefault();
         onEscape?.();
+        return;
       }
+      let command: ModuleKeyCommand | null = null;
+      if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        (mode === 'view' || mode === 'delete')
+      ) {
+        command = { kind: 'delete' };
+      } else if (mode === 'view') {
+        const delta = ARROW_DELTA[event.key];
+        if (delta) command = { kind: 'move', delta };
+      }
+      if (command && onModuleKey?.(command)) event.preventDefault();
     },
-    [mode, onEscape]
+    [mode, onEscape, onModuleKey]
   );
+
+  // --- モジュールの枠線・ラベル ---
+  const moduleInteractive = mode === 'view' || mode === 'delete';
+  const onModuleMouseDown = useCallback(
+    (index: number, event: React.MouseEvent) => {
+      if (event.button !== 0 || event.shiftKey) return;
+      onSelectModule?.(index);
+      if (mode !== 'view') return;
+      const origin = cellFromEvent(event, svgRef, cellSize);
+      if (origin) dispatch({ type: 'MODULE_DRAG_START', index, origin });
+    },
+    [mode, onSelectModule, svgRef, cellSize]
+  );
+  const onModuleDoubleClickHandler = useCallback(
+    (index: number) => {
+      if (mode === 'view') onModuleDoubleClick?.(index);
+    },
+    [mode, onModuleDoubleClick]
+  );
+  const onModuleContextMenuHandler = useCallback(
+    (index: number, event: React.MouseEvent) => {
+      if (mode !== 'view') return;
+      // コンテナのセル用メニューを開かない
+      event.preventDefault();
+      event.stopPropagation();
+      onSelectModule?.(index);
+      onModuleContextMenu?.(index, event);
+    },
+    [mode, onSelectModule, onModuleContextMenu]
+  );
+
+  // ドラッグ中に SVG の外で離したら取り消す
+  useEffect(() => {
+    if (state.kind !== 'module-dragging') return;
+    const cancel = () => dispatch({ type: 'MOUSE_UP' });
+    window.addEventListener('mouseup', cancel);
+    return () => window.removeEventListener('mouseup', cancel);
+  }, [state.kind]);
 
   // --- SVG mouseleave（ホバーの解除） ---
   const onSvgMouseLeave = useCallback(() => updateHover(null), [updateHover]);
@@ -302,6 +402,11 @@ export function useGridInteraction(
     (event: React.MouseEvent<SVGSVGElement>) => {
       if (mode === 'place-sub') {
         updateHover(cellFromEvent(event, svgRef, cellSize));
+      }
+      if (state.kind === 'module-dragging') {
+        const cell = cellFromEvent(event, svgRef, cellSize);
+        if (cell) dispatch({ type: 'MODULE_DRAG_MOVE', current: cell });
+        return;
       }
       if (state.kind !== 'rectangle-selecting') return;
 
@@ -321,6 +426,19 @@ export function useGridInteraction(
   // --- SVG mouseup（矩形選択確定） ---
   const onSvgMouseUp = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
+      if (state.kind === 'module-dragging') {
+        const delta = {
+          x: state.current.x - state.origin.x,
+          y: state.current.y - state.origin.y,
+        };
+        if (delta.x !== 0 || delta.y !== 0) {
+          // 離した後の click（SVG のセル外クリック）を抑制する
+          dragEndedRef.current = true;
+          onModuleDragEnd?.(state.index, delta);
+        }
+        dispatch({ type: 'MOUSE_UP' });
+        return;
+      }
       if (state.kind !== 'rectangle-selecting') return;
 
       const pitch = cellSize + CELL_GAP;
@@ -378,6 +496,7 @@ export function useGridInteraction(
       viewSelectedCells,
       setViewSelectedCells,
       setSelectionRect,
+      onModuleDragEnd,
     ]
   );
 
@@ -397,6 +516,23 @@ export function useGridInteraction(
     handleCellClick,
     clearSelection,
     hoverCell: mode === 'place-sub' ? hover : null,
+    moduleHandlers: moduleInteractive
+      ? {
+          onMouseDown: onModuleMouseDown,
+          onDoubleClick: onModuleDoubleClickHandler,
+          onContextMenu: onModuleContextMenuHandler,
+        }
+      : null,
+    moduleDrag:
+      state.kind === 'module-dragging'
+        ? {
+            index: state.index,
+            delta: {
+              x: state.current.x - state.origin.x,
+              y: state.current.y - state.origin.y,
+            },
+          }
+        : null,
     containerHandlers: {
       onMouseDown: onContainerMouseDown,
       onKeyDown: onContainerKeyDown,

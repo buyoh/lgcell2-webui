@@ -1,15 +1,14 @@
 @use 'colors' as *;
 @use 'tokens' as *;
 
+.module {
+  pointer-events: none;
+}
+
 .boundary {
   fill: $grid-sub-circuit-fill;
   stroke: $grid-sub-circuit;
   stroke-width: $svg-stroke-base;
-}
-
-.label {
-  fill: $grid-sub-circuit;
-  font-size: $svg-label-font-size;
 }
 
 .portIndex {
@@ -17,4 +16,45 @@
   font-size: $svg-port-index-font-size;
   font-weight: $font-weight-bold;
   pointer-events: none;
+}
+
+.tab {
+  cursor: pointer;
+}
+
+.tabBg {
+  fill: $grid-module-label-bg;
+  rx: $radius-sm;
+}
+
+.tabText {
+  fill: $grid-module-label-text;
+  font-size: $svg-label-font-size;
+  font-weight: $font-weight-bold;
+}
+
+.hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: $svg-module-hit-width;
+  cursor: pointer;
+}
+
+.selected {
+  .boundary {
+    stroke: $grid-module-selected;
+    stroke-width: $svg-stroke-emphasis;
+  }
+
+  .tabBg {
+    fill: $grid-module-selected;
+  }
+
+  .portIndex {
+    fill: $grid-module-selected;
+  }
+}
+
+.dragOrigin {
+  opacity: $opacity-drag-origin;
 }

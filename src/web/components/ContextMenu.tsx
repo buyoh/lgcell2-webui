@@ -1,49 +1,136 @@
 import React from 'react';
 import { Menu, MenuItem, MenuSeparator } from './ui/Menu';
 
+/** メニューの項目 1 つ */
+export interface ContextMenuItem {
+  label: string;
+  onSelect: () => void;
+  disabled?: boolean;
+  /** 無効な理由など（title） */
+  title?: string;
+}
+
 export interface ContextMenuProps {
   /** メニュー表示位置（ビューポート座標） */
   x: number;
   y: number;
-  /** 選択セルが存在するか */
-  hasSelection: boolean;
-  /** クリップボードにデータがあるか */
-  hasClipboard: boolean;
-  /** 操作コールバック */
-  onCopy: () => void;
-  onPaste: () => void;
-  onDelete: () => void;
-  onDeleteWithRelated: () => void;
+  ariaLabel: string;
+  /** 項目の組。組の間に区切り線を入れる */
+  groups: ContextMenuItem[][];
   onClose: () => void;
 }
 
-/** ContextMenu — 右クリックで表示されるコンテキストメニューコンポーネント */
+/** ContextMenu — 右クリックで表示されるコンテキストメニュー。項目の組（セル用・モジュール用）を受け取る */
 export function ContextMenu({
   x,
   y,
+  ariaLabel,
+  groups,
+  onClose,
+}: ContextMenuProps): React.ReactNode {
+  return (
+    <Menu x={x} y={y} ariaLabel={ariaLabel} onClose={onClose}>
+      {groups.map((group, g) => (
+        <React.Fragment key={g}>
+          {g > 0 && <MenuSeparator />}
+          {group.map((item) => (
+            <MenuItem
+              key={item.label}
+              disabled={item.disabled}
+              title={item.title}
+              onSelect={item.onSelect}
+            >
+              {item.label}
+            </MenuItem>
+          ))}
+        </React.Fragment>
+      ))}
+    </Menu>
+  );
+}
+
+/** セル用の項目の組 */
+export function cellMenuGroups({
   hasSelection,
   hasClipboard,
+  readOnly = false,
   onCopy,
   onPaste,
   onDelete,
   onDeleteWithRelated,
-  onClose,
-}: ContextMenuProps): React.ReactNode {
-  return (
-    <Menu x={x} y={y} ariaLabel="セル操作" onClose={onClose}>
-      <MenuItem disabled={!hasSelection} onSelect={onCopy}>
-        Copy
-      </MenuItem>
-      <MenuItem disabled={!hasClipboard} onSelect={onPaste}>
-        Paste
-      </MenuItem>
-      <MenuSeparator />
-      <MenuItem disabled={!hasSelection} onSelect={onDelete}>
-        Delete
-      </MenuItem>
-      <MenuItem disabled={!hasSelection} onSelect={onDeleteWithRelated}>
-        Delete with Related Wires
-      </MenuItem>
-    </Menu>
-  );
+}: {
+  /** 選択セルが存在するか */
+  hasSelection: boolean;
+  /** クリップボードにデータがあるか */
+  hasClipboard: boolean;
+  /** 読み取り専用のパネル（インスタンスタブ）なら編集の項目を無効にする */
+  readOnly?: boolean;
+  onCopy: () => void;
+  onPaste: () => void;
+  onDelete: () => void;
+  onDeleteWithRelated: () => void;
+}): ContextMenuItem[][] {
+  return [
+    [
+      { label: 'Copy', disabled: !hasSelection, onSelect: onCopy },
+      {
+        label: 'Paste',
+        disabled: !hasClipboard || readOnly,
+        onSelect: onPaste,
+      },
+    ],
+    [
+      {
+        label: 'Delete',
+        disabled: !hasSelection || readOnly,
+        onSelect: onDelete,
+      },
+      {
+        label: 'Delete with Related Wires',
+        disabled: !hasSelection || readOnly,
+        onSelect: onDeleteWithRelated,
+      },
+    ],
+  ];
+}
+
+/** モジュール用の項目の組 */
+export function moduleMenuGroups({
+  readOnly = false,
+  openInstanceDisabledReason,
+  onOpenDef,
+  onOpenInstance,
+  onRename,
+  onRemove,
+  onRemoveWithWires,
+}: {
+  readOnly?: boolean;
+  /** インスタンスを開けない理由。null なら開ける */
+  openInstanceDisabledReason: string | null;
+  onOpenDef: () => void;
+  onOpenInstance: () => void;
+  onRename: () => void;
+  onRemove: () => void;
+  onRemoveWithWires: () => void;
+}): ContextMenuItem[][] {
+  return [
+    [
+      { label: '定義を開く', onSelect: onOpenDef },
+      {
+        label: 'インスタンスを開く',
+        disabled: openInstanceDisabledReason !== null,
+        title: openInstanceDisabledReason ?? undefined,
+        onSelect: onOpenInstance,
+      },
+    ],
+    [
+      { label: '名前を変更', disabled: readOnly, onSelect: onRename },
+      { label: '削除', disabled: readOnly, onSelect: onRemove },
+      {
+        label: 'ワイヤごと削除',
+        disabled: readOnly,
+        onSelect: onRemoveWithWires,
+      },
+    ],
+  ];
 }

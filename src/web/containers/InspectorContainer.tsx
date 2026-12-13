@@ -1,10 +1,19 @@
-import React, { useMemo } from 'react';
-import { useAtomValue } from 'jotai';
+import React, { useCallback, useMemo } from 'react';
+import { useAtom, useAtomValue } from 'jotai';
 import type { DefJson } from 'lgcell2-core';
 import type { CircuitRef } from '../types/circuit';
 import { activeCircuitRefAtom, circuitAtom } from '../stores/circuitAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { problemsAtom } from '../stores/problem-atom';
+import { activePanelIdAtom } from '../stores/panelAtom';
+import { inspectorFocusRequestAtom } from '../stores/selectionAtom';
+import { layoutOf } from '../utils/module-geometry';
+import { InspectorModuleSection } from '../components/InspectorModuleSection';
+import {
+  InspectorPortlessModules,
+  type PortlessModule,
+} from '../components/InspectorPortlessModules';
+import type { UseModuleOperationsResult } from '../hooks/use-module-operations';
 import { findDefUsages, getDef } from '../utils/circuitDefs';
 import { resolveCircuitInput } from '../utils/circuitResolver';
 import { InspectorPanel } from '../components/InspectorPanel';
@@ -21,6 +30,11 @@ export interface InspectorContainerProps {
   defManagement: Pick<
     UseDefManagementResult,
     'portErrors' | 'setPortCount' | 'openRename' | 'openCircuit'
+  >;
+  /** モジュールの操作のハンドラ（CircuitContainer の useModuleOperations の戻り値） */
+  moduleOps: Pick<
+    UseModuleOperationsResult,
+    'selected' | 'rename' | 'reshape' | 'remove' | 'removeAt' | 'openDef'
   >;
 }
 
@@ -44,8 +58,15 @@ function describeBand(def: DefJson): string {
  */
 export function InspectorContainer({
   defManagement,
+  moduleOps,
 }: InspectorContainerProps): React.ReactNode {
   const ref = useAtomValue(activeCircuitRefAtom);
+  const activePanelId = useAtomValue(activePanelIdAtom);
+  const [focusRequest, setFocusRequest] = useAtom(inspectorFocusRequestAtom);
+  const consumeFocusRequest = useCallback(
+    () => setFocusRequest(null),
+    [setFocusRequest]
+  );
   const project = useAtomValue(projectAtom);
   const problems = useAtomValue(problemsAtom);
   const circuit = useAtomValue(circuitAtom);
@@ -65,15 +86,53 @@ export function InspectorContainer({
     return <InspectorPanel heading="Inspector" title="タブがありません" />;
   }
 
+  // モジュールを選んでいれば、モジュールのプロパティを出す
+  const selected = moduleOps.selected;
+  if (selected && selected.panelId === activePanelId) {
+    const m = selected.module;
+    return (
+      <InspectorPanel heading="モジュール" title={m.name ?? '（名前なし）'}>
+        <InspectorModuleSection
+          key={`${selected.panelId}:${selected.index}`}
+          def={m.def}
+          name={m.name ?? null}
+          inputPorts={m.in.map(([x, y]) => ({ x, y }))}
+          outputPorts={m.out.map(([x, y]) => ({ x, y }))}
+          layout={layoutOf(m)}
+          onOpenDef={moduleOps.openDef}
+          onRename={moduleOps.rename}
+          onReshape={moduleOps.reshape}
+          onRemove={() => moduleOps.remove()}
+          focusNameRequested={focusRequest === 'instance-name'}
+          onFocusRequestConsumed={consumeFocusRequest}
+        />
+      </InspectorPanel>
+    );
+  }
+
+  const body = resolveCircuitInput(project, ref);
+  const portless: PortlessModule[] = (body.modules ?? []).flatMap((m, index) =>
+    m.in.length === 0 && m.out.length === 0
+      ? [{ index, name: m.name ?? null, def: m.def }]
+      : []
+  );
+  const portlessList = (
+    <InspectorPortlessModules
+      modules={portless}
+      onRemove={(index) => moduleOps.removeAt(ref, index)}
+    />
+  );
+
   if (ref.main) {
-    const body = resolveCircuitInput(project, ref);
     return (
       <InspectorPanel heading="回路" title="Main">
         <InspectorCircuitSection
           cellCount={circuit.cells.length}
           wireCount={body.wires.length}
           moduleCount={(body.modules ?? []).length}
-        />
+        >
+          {portlessList}
+        </InspectorCircuitSection>
       </InspectorPanel>
     );
   }
@@ -117,7 +176,9 @@ export function InspectorContainer({
         bandProblems={bandProblems}
         usages={usages}
         onOpenUsage={defManagement.openCircuit}
-      />
+      >
+        {portlessList}
+      </InspectorDefSection>
     </InspectorPanel>
   );
 }

@@ -7,6 +7,10 @@ import { usePaneScopedAtoms } from '../hooks/usePaneScopedAtoms';
 import { GridView } from '../components/GridView';
 import { problemsAtom } from '../stores/problem-atom';
 import { usePlacementPreview } from '../hooks/use-placement-preview';
+import type { ModuleKeyCommand } from '../hooks/useGridInteraction';
+import { projectAtom } from '../stores/projectAtom';
+import { selectedModuleViewAtom } from '../stores/selectionAtom';
+import { checkModuleEdit, movedPorts } from '../services/circuitOperations';
 import { circuitRefEquals } from '../types/circuit';
 import type { PanelId, PanelState, Pos, EditorMode } from '../types/circuit';
 
@@ -20,6 +24,11 @@ export interface PaneContainerProps {
   onPlacePart?: (pos: Pos) => void;
   onEditError?: (message: string) => void;
   onEscape?: () => void;
+  onSelectModule?: (index: number) => void;
+  onModuleDragEnd?: (index: number, delta: Pos) => void;
+  onModuleDoubleClick?: (index: number) => void;
+  onModuleContextMenu?: (index: number, event: React.MouseEvent) => void;
+  onModuleKey?: (command: ModuleKeyCommand) => boolean;
   onContextMenu: (event: React.MouseEvent) => void;
   onClearSelection: () => void;
 }
@@ -60,6 +69,11 @@ function PaneInner({
   onPlacePart,
   onEditError,
   onEscape,
+  onSelectModule,
+  onModuleDragEnd,
+  onModuleDoubleClick,
+  onModuleContextMenu,
+  onModuleKey,
   onContextMenu,
 }: PaneInnerProps): React.ReactNode {
   const panel = useAtomValue(panelAtom);
@@ -91,7 +105,29 @@ function PaneInner({
     onPlacePart,
     onEditError,
     onEscape,
+    onSelectModule,
+    onModuleDragEnd,
+    onModuleDoubleClick,
+    onModuleContextMenu,
+    onModuleKey,
   });
+  const project = useAtomValue(projectAtom);
+  const selectedModule = useAtomValue(selectedModuleViewAtom);
+  const selectedIndex =
+    selectedModule?.panelId === panel.id ? selectedModule.index : null;
+  // ドラッグ中は移動先をゴーストで描く（置けるかどうかは移動と同じ検査）
+  const drag = interaction.moduleDrag;
+  const dragGhost = useMemo(() => {
+    if (!drag) return null;
+    const m = circuitInput.modules?.[drag.index];
+    if (!m) return null;
+    const ports = movedPorts(m, drag.delta);
+    return {
+      ports,
+      check: checkModuleEdit(project, panel.circuitRef, drag.index, ports),
+      title: m.name ?? m.def,
+    };
+  }, [drag, circuitInput, project, panel.circuitRef]);
   const preview = usePlacementPreview(interaction.hoverCell, panel.circuitRef);
 
   return (
@@ -111,12 +147,16 @@ function PaneInner({
         panelId={panel.id}
         problems={problems}
         ghost={
-          preview && {
+          dragGhost ??
+          (preview && {
             ports: preview.ports,
             check: preview.check,
             title: preview.defName,
-          }
+          })
         }
+        selectedModuleIndex={selectedIndex}
+        draggingModuleIndex={drag?.index ?? null}
+        moduleHandlers={interaction.moduleHandlers}
       />
     </PaneAtomsContext.Provider>
   );

@@ -30,13 +30,18 @@ import type { CircuitValidator } from '../services/circuit-validator';
 import { useSimulation } from '../hooks/useSimulation';
 import { useProjectValidation } from '../hooks/use-project-validation';
 import { useDefManagement } from '../hooks/use-def-management';
+import { useModuleOperations } from '../hooks/use-module-operations';
 import { problemsAtom } from '../stores/problem-atom';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
 import { TabBar } from '../components/TabBar';
 import { CircuitListSidebar } from '../components/CircuitListSidebar';
 import { CreateSubCircuitDialog } from '../components/CreateSubCircuitDialog';
-import { ContextMenu } from '../components/ContextMenu';
+import {
+  ContextMenu,
+  cellMenuGroups,
+  moduleMenuGroups,
+} from '../components/ContextMenu';
 import { ErrorPopup } from '../components/ErrorPopup';
 import { ProblemsPanel } from '../components/ProblemsPanel';
 import { RenameDefDialog } from '../components/RenameDefDialog';
@@ -102,6 +107,10 @@ export function CircuitContainer({
   const defManagement = useDefManagement({
     isSimulationStopped: status === 'stopped',
     resetSimulation: reset,
+  });
+  const moduleOps = useModuleOperations({
+    onError: setErrorMessage,
+    openCircuit: defManagement.openCircuit,
   });
   const problems = useAtomValue(problemsAtom);
   const [problemsExpanded, setProblemsExpanded] = useState(false);
@@ -228,7 +237,15 @@ export function CircuitContainer({
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
+    /** セル用のメニューか、モジュール用のメニューか */
+    kind: 'cells' | 'module';
   } | null>(null);
+
+  // モードの変更・タブの切り替えで、モジュールの選択をクリアする
+  const clearModuleSelection = moduleOps.clear;
+  useEffect(() => {
+    clearModuleSelection();
+  }, [mode, activePanelId, clearModuleSelection]);
 
   // モード切替時に選択状態をクリアし、place-sub 以外では配置対象をリセット
   // clearSelection は PaneContainer 内の useGridInteraction が管理するため、
@@ -412,17 +429,35 @@ export function CircuitContainer({
                 onPlacePart={handlePlacePart}
                 onEditError={setErrorMessage}
                 onEscape={() => setMode('view')}
+                onSelectModule={(index) =>
+                  moduleOps.select(activePanelId, index)
+                }
+                onModuleDragEnd={(index, delta) =>
+                  moduleOps.dragMove(activePanelId, index, delta)
+                }
+                onModuleDoubleClick={(index) =>
+                  moduleOps.openDefAt(activePanelId, index)
+                }
+                onModuleContextMenu={(_index, e) =>
+                  setContextMenu({ x: e.clientX, y: e.clientY, kind: 'module' })
+                }
+                onModuleKey={(command) =>
+                  moduleOps.handleKey(activePanelId, command)
+                }
                 onContextMenu={(e) => {
                   e.preventDefault();
                   if (mode !== 'view') return;
-                  setContextMenu({ x: e.clientX, y: e.clientY });
+                  setContextMenu({ x: e.clientX, y: e.clientY, kind: 'cells' });
                 }}
                 onClearSelection={() => setViewSelectedCells([])}
               />
             )}
           </div>
         </div>
-        <InspectorContainer defManagement={defManagement} />
+        <InspectorContainer
+          defManagement={defManagement}
+          moduleOps={moduleOps}
+        />
       </div>
       <ProblemsPanel
         problems={problems}
@@ -459,12 +494,29 @@ export function CircuitContainer({
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
-          hasSelection={viewSelectedCells.length > 0}
-          hasClipboard={clipboard !== null}
-          onCopy={handleCopy}
-          onPaste={handlePaste}
-          onDelete={handleDelete}
-          onDeleteWithRelated={handleDeleteWithRelated}
+          ariaLabel={
+            contextMenu.kind === 'module' ? 'モジュール操作' : 'セル操作'
+          }
+          groups={
+            contextMenu.kind === 'module'
+              ? moduleMenuGroups({
+                  openInstanceDisabledReason: 'インスタンスタブは未対応です',
+                  onOpenDef: moduleOps.openDef,
+                  onOpenInstance: () => {},
+                  onRename: moduleOps.focusName,
+                  onRemove: () => moduleOps.remove(),
+                  onRemoveWithWires: () =>
+                    moduleOps.remove({ withWires: true }),
+                })
+              : cellMenuGroups({
+                  hasSelection: viewSelectedCells.length > 0,
+                  hasClipboard: clipboard !== null,
+                  onCopy: handleCopy,
+                  onPaste: handlePaste,
+                  onDelete: handleDelete,
+                  onDeleteWithRelated: handleDeleteWithRelated,
+                })
+          }
           onClose={() => setContextMenu(null)}
         />
       )}

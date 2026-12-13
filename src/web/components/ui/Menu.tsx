@@ -165,6 +165,8 @@ export function Menu({
 export interface MenuItemProps {
   onSelect: () => void;
   disabled?: boolean;
+  /** 補足（無効な理由など） */
+  title?: string;
   /** 文字列を直接の子として描画する（テストの getByText が button を返すようにするため） */
   children: React.ReactNode;
 }
@@ -173,6 +175,7 @@ export interface MenuItemProps {
 export function MenuItem({
   onSelect,
   disabled,
+  title,
   children,
 }: MenuItemProps): React.ReactNode {
   const close = useContext(MenuCloseContext);
@@ -181,6 +184,7 @@ export function MenuItem({
       type="button"
       role="menuitem"
       disabled={disabled}
+      title={title}
       className={styles.item}
       onClick={() => {
         onSelect();

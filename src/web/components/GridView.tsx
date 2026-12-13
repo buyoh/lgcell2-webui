@@ -11,6 +11,7 @@ import type {
 import { useGridZoom } from '../hooks/useGridZoom';
 import { focusRequestAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
+import type { ModuleHandlers } from '../hooks/useGridInteraction';
 import { cellCenter, getVisibleGridRange } from '../utils/gridGeometry';
 import { cx } from '../../lib/class-names';
 import styles from './GridView.module.scss';
@@ -47,6 +48,12 @@ export interface GridViewProps {
   panelId?: PanelId;
   /** 表示中の回路の問題（pos のあるものをセルの枠で示す） */
   problems?: CircuitProblem[];
+  /** 選択中のモジュールの添字 */
+  selectedModuleIndex?: number | null;
+  /** ドラッグ中のモジュールの添字 */
+  draggingModuleIndex?: number | null;
+  /** モジュールの当たり判定のイベント（null なら当たり判定なし） */
+  moduleHandlers?: ModuleHandlers | null;
   /** 配置・移動のプレビュー */
   ghost?: Omit<GridModuleGhostProps, 'cellSize' | 'showLabels'> | null;
 }
@@ -67,6 +74,9 @@ export function GridView({
   panelId,
   problems = [],
   ghost = null,
+  selectedModuleIndex = null,
+  draggingModuleIndex = null,
+  moduleHandlers = null,
 }: GridViewProps): React.ReactNode {
   const { cells, wires, modules } = circuit;
 
@@ -202,6 +212,9 @@ export function GridView({
           modules={modules}
           cellSize={cellSize}
           showLabels={showLabels}
+          selectedIndex={selectedModuleIndex}
+          draggingIndex={draggingModuleIndex}
+          handlers={moduleHandlers}
         />
 
         {/* UI パーツ（モジュールの枠より前面、ワイヤより背面） */}

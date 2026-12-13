@@ -205,3 +205,43 @@ export function nextInstanceName(body: CircuitJson, defName: string): string {
   while (used.has(`${base}${n}`)) n++;
   return `${base}${n}`;
 }
+
+/** 定義 defName が UI パーツを（中のモジュールも含めて）持つか */
+export function defHasUiComponents(
+  project: CircuitJson,
+  defName: string
+): boolean {
+  const def = getDef(project, defName);
+  if (!def) return false;
+  const names = [defName, ...reachableDefNames(project, def.modules ?? [])];
+  return names.some(
+    (name) => (getDef(project, name)?.components ?? []).length > 0
+  );
+}
+
+/**
+ * host の本体の index のモジュールに付ける名前の検証。null = 有効、string = エラー。
+ * 空は「名前なし」（キーを消す）として許すが、UI パーツを持つ定義のモジュールでは拒否する
+ * （core の unnamed-instance-with-ui-component が確定するため）
+ */
+export function validateInstanceName(
+  project: CircuitJson,
+  body: CircuitJson,
+  index: number,
+  name: string
+): string | null {
+  const m = body.modules?.[index];
+  if (!m) return 'モジュールがありません';
+  if (name === '') {
+    return defHasUiComponents(project, m.def)
+      ? 'UI パーツを持つ定義のモジュールには名前が必要です'
+      : null;
+  }
+  if (name.includes('/')) return '/ は使えません';
+  if (
+    (body.modules ?? []).some((other, i) => i !== index && other.name === name)
+  ) {
+    return '同じ名前のモジュールがあります';
+  }
+  return null;
+}

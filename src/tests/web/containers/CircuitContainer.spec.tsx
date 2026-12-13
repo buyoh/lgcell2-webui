@@ -591,4 +591,146 @@ describe('CircuitContainer', () => {
       expect(document.querySelector('[data-ghost-state]')).toBeNull();
     });
   });
+
+  describe('モジュールの操作', () => {
+    // inv0（入力 (1,0)、出力 (2,0)）と inv1（入力 (5,0)、出力 (6,0)）。(0,0)→(1,0) のワイヤ
+    const project: CircuitJson = {
+      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      modules: [
+        { name: 'inv0', def: 'inverter', in: [[1, 0]], out: [[2, 0]] },
+        { name: 'inv1', def: 'inverter', in: [[5, 0]], out: [[6, 0]] },
+      ],
+      defs: { inverter: { wires: [], in: [[0, 0]], out: [[3, 0]] } },
+    };
+
+    function setupView(mode: EditorMode = 'view') {
+      const store = withMode(createStore(), mode);
+      store.set(projectAtom, project);
+      renderContainer(store);
+      return store;
+    }
+
+    function pressModule(index: number): void {
+      const hit = document.querySelector(
+        `[data-module-index="${index}"] [data-module-hit]`
+      );
+      expect(hit).not.toBeNull();
+      fireEvent.mouseDown(hit!, { button: 0 });
+      fireEvent.mouseUp(hit!, { button: 0 });
+    }
+
+    function grid(): Element {
+      return document
+        .querySelector('[data-cell="0,0"]')!
+        .closest('[tabindex="0"]')!;
+    }
+
+    it('枠線のクリックで選択し、Inspector にモジュールを出す', () => {
+      setupView();
+      pressModule(1);
+      const inspector = screen.getByRole('complementary', {
+        name: 'Inspector',
+      });
+      expect(inspector).toHaveTextContent('モジュール');
+      expect(screen.getByLabelText('インスタンス名')).toHaveValue('inv1');
+      expect(document.querySelector('[data-module-index="1"]')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+    });
+
+    it('Delete キーで選択中のモジュールを消す（ワイヤは残す）', () => {
+      const store = setupView();
+      pressModule(0);
+      fireEvent.keyDown(grid(), { key: 'Delete' });
+      const result = store.get(projectAtom);
+      expect(result.modules!.map((m) => m.name)).toEqual(['inv1']);
+      expect(result.wires).toEqual(project.wires);
+    });
+
+    it('Delete モードの枠線のクリックでは消さない（選択だけ）', () => {
+      const store = setupView('delete');
+      pressModule(0);
+      expect(store.get(projectAtom).modules).toHaveLength(2);
+      expect(screen.getByLabelText('インスタンス名')).toHaveValue('inv0');
+    });
+
+    it('前方のモジュールを消した後は、選択が解除される（別のモジュールを指さない）', () => {
+      const store = setupView();
+      pressModule(1);
+      act(() => {
+        store.set(projectAtom, {
+          ...project,
+          modules: [project.modules![1]],
+        });
+      });
+      expect(screen.queryByLabelText('インスタンス名')).toBeNull();
+    });
+
+    it('矢印キーで 1 セル動かし、共有していないポートのワイヤが追従する', () => {
+      const store = setupView();
+      pressModule(0);
+      fireEvent.keyDown(grid(), { key: 'ArrowDown' });
+      const result = store.get(projectAtom);
+      expect(result.modules![0]).toMatchObject({ in: [[1, 1]], out: [[2, 1]] });
+      expect(result.wires).toEqual([
+        { src: [0, 0], dst: [1, 1], kind: 'positive' },
+      ]);
+      // 選択は動かしたモジュールのまま
+      expect(screen.getByLabelText('インスタンス名')).toHaveValue('inv0');
+    });
+
+    it('インスタンス名の重複はエラーを出し、名前を変えない', () => {
+      const store = setupView();
+      pressModule(0);
+      const input = screen.getByLabelText('インスタンス名');
+      fireEvent.change(input, { target: { value: 'inv1' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(
+        screen.getByText('同じ名前のモジュールがあります')
+      ).toBeInTheDocument();
+      expect(store.get(projectAtom).modules![0].name).toBe('inv0');
+    });
+
+    it('Inspector の幅でモジュールの形を変える', () => {
+      const store = setupView();
+      pressModule(1);
+      fireEvent.change(screen.getByLabelText('幅'), { target: { value: '3' } });
+      expect(store.get(projectAtom).modules![1]).toMatchObject({
+        in: [[5, 0]],
+        out: [[8, 0]],
+      });
+    });
+
+    it('箱の内側のセルのクリックはセルの操作になる', () => {
+      const store = withMode(createStore(), 'positive');
+      store.set(projectAtom, {
+        ...project,
+        modules: [{ name: 'w', def: 'inverter', in: [[1, 0]], out: [[4, 0]] }],
+      });
+      renderContainer(store);
+      clickCell(2, 0);
+      clickCell(3, 0);
+      expect(store.get(projectAtom).wires).toContainEqual({
+        src: [2, 0],
+        dst: [3, 0],
+        kind: 'positive',
+      });
+    });
+
+    it('右クリックでモジュール用のメニューを出し、「削除」で消す', () => {
+      const store = setupView();
+      const hit = document.querySelector(
+        '[data-module-index="0"] [data-module-hit]'
+      )!;
+      fireEvent.contextMenu(hit);
+      expect(
+        screen.getByRole('menu', { name: 'モジュール操作' })
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('menuitem', { name: '削除' }));
+      expect(store.get(projectAtom).modules!.map((m) => m.name)).toEqual([
+        'inv1',
+      ]);
+    });
+  });
 });

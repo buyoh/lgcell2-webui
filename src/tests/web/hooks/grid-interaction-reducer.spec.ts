@@ -246,4 +246,66 @@ describe('interactionReducer', () => {
       }
     });
   });
+
+  describe('module-dragging', () => {
+    const start = interactionReducer(
+      { kind: 'idle' },
+      { type: 'MODULE_DRAG_START', index: 2, origin: { x: 1, y: 1 } }
+    );
+
+    it('MODULE_DRAG_START で、押したセルを origin・current にしてドラッグを始める', () => {
+      expect(start).toEqual({
+        kind: 'module-dragging',
+        index: 2,
+        origin: { x: 1, y: 1 },
+        current: { x: 1, y: 1 },
+      });
+    });
+
+    it('MODULE_DRAG_MOVE で current を更新し、同じセルなら同じ状態を返す', () => {
+      const moved = interactionReducer(start, {
+        type: 'MODULE_DRAG_MOVE',
+        current: { x: 3, y: 0 },
+      });
+      expect(moved).toMatchObject({ current: { x: 3, y: 0 } });
+      expect(
+        interactionReducer(moved, {
+          type: 'MODULE_DRAG_MOVE',
+          current: { x: 3, y: 0 },
+        })
+      ).toBe(moved);
+    });
+
+    it('MOUSE_UP で idle に戻り、ドラッグ中のクリック・パンは無視する', () => {
+      expect(interactionReducer(start, { type: 'MOUSE_UP' })).toEqual({
+        kind: 'idle',
+      });
+      expect(
+        interactionReducer(start, {
+          type: 'CELL_CLICK',
+          pos: { x: 0, y: 0 },
+          cellExists: true,
+        })
+      ).toBe(start);
+      expect(
+        interactionReducer(start, {
+          type: 'SHIFT_MOUSE_DOWN',
+          startX: 0,
+          startY: 0,
+          offsetX: 0,
+          offsetY: 0,
+        })
+      ).toBe(start);
+    });
+
+    it('ドラッグ中でなければ MODULE_DRAG_MOVE を無視する', () => {
+      const idle = { kind: 'idle' } as const;
+      expect(
+        interactionReducer(idle, {
+          type: 'MODULE_DRAG_MOVE',
+          current: { x: 1, y: 1 },
+        })
+      ).toBe(idle);
+    });
+  });
 });

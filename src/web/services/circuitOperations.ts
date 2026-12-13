@@ -7,11 +7,16 @@ import type {
 } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 import { getDef, hasCircularDependency } from '../utils/circuitDefs';
-import { resolveCircuitInput } from '../utils/circuitResolver';
+import {
+  applyCircuitInput,
+  resolveCircuitInput,
+} from '../utils/circuitResolver';
 import {
   bandOf,
   isInsideBand,
+  portsFromLayout,
   toPos,
+  type ModuleLayout,
   type ModulePorts,
 } from '../utils/module-geometry';
 import { componentTargetKeys, inputTargetKeys } from './ui-part-operations';
@@ -342,4 +347,251 @@ export function addModule(
     ...circuitInput,
     modules: [...(circuitInput.modules ?? []), newModule],
   };
+}
+
+// ===== 置いたモジュールの操作（移動・形の変更・削除・名前の変更） =====
+
+/**
+ * index のモジュールのポートセルのうち、ほかのものと共有しているセルの集合（posKey）。
+ * 共有の相手: ほかのモジュールのポート、コンポーネント（generator / tester / ボタン / cell_light）の target、
+ * host が定義ならその定義のポート（in / out）と、定義の components の target。
+ * 回路の本体には定義の in / out が含まれないので、project と host を受け取る
+ */
+export function sharedCellsOf(
+  project: CircuitJson,
+  host: CircuitRef,
+  index: number
+): Set<string> {
+  const body = resolveCircuitInput(project, host);
+  const m = body.modules?.[index];
+  if (!m) return new Set();
+  const others = componentTargetKeys(body);
+  (body.modules ?? []).forEach((other, i) => {
+    if (i === index) return;
+    for (const [x, y] of [...other.in, ...other.out]) others.add(posKey(x, y));
+  });
+  if (!host.main) {
+    const def = getDef(project, host.id);
+    for (const [x, y] of [...(def?.in ?? []), ...(def?.out ?? [])]) {
+      others.add(posKey(x, y));
+    }
+  }
+  const shared = new Set<string>();
+  for (const [x, y] of [...m.in, ...m.out]) {
+    const key = posKey(x, y);
+    if (others.has(key)) shared.add(key);
+  }
+  return shared;
+}
+
+/**
+ * index のモジュールのポートを next にしたときの本体。ポートセルにつながるワイヤの端点は、
+ * そのセルが共有セルでなければ、同じ添字の新しいポートへ追従させる（共有相手とのつながりを保つため、共有セルは動かさない）。
+ * 箱の中にある親回路のセルは動かない（モジュールのものではないため）
+ */
+function followModulePorts(
+  project: CircuitJson,
+  host: CircuitRef,
+  index: number,
+  next: ModulePorts
+): { body: CircuitJson; module: ModuleJson } | null {
+  const body = resolveCircuitInput(project, host);
+  const modules = body.modules ?? [];
+  const m = modules[index];
+  if (!m) return null;
+  const shared = sharedCellsOf(project, host, index);
+  const moveMap = new Map<string, [number, number]>();
+  const addMoves = (from: [number, number][], to: [number, number][]) => {
+    from.forEach(([x, y], i) => {
+      const key = posKey(x, y);
+      if (i < to.length && !shared.has(key)) moveMap.set(key, to[i]);
+    });
+  };
+  addMoves(m.in, next.in);
+  addMoves(m.out, next.out);
+  const move = (p: [number, number]): [number, number] =>
+    moveMap.get(posKey(p[0], p[1])) ?? p;
+  const module: ModuleJson = { ...m, in: next.in, out: next.out };
+  return {
+    module,
+    body: {
+      ...body,
+      wires: body.wires.map((w) =>
+        moveMap.size === 0 ? w : { ...w, src: move(w.src), dst: move(w.dst) }
+      ),
+      modules: modules.map((other, i) => (i === index ? module : other)),
+    },
+  };
+}
+
+/**
+ * 移動・形の変更の可否。validateModulePlacement（自分を除外）に、ワイヤの追従で生じる自己ループ・重複ワイヤの検査を加える。
+ * 先にワイヤを追従させた本体（自分自身を除く）で検査する。移動前の本体で検査すると、幅 1 のモジュールを左へ 1 動かしたとき、
+ * 新しい出力ポートが旧い入力ポート（ワイヤが入っている）と重なり、追従後には問題のない移動を誤って拒否するため
+ */
+export function checkModuleEdit(
+  project: CircuitJson,
+  host: CircuitRef,
+  index: number,
+  next: ModulePorts
+): PlacementCheck {
+  const followed = followModulePorts(project, host, index, next);
+  if (!followed) return rejected('モジュールがありません');
+  const without: CircuitJson = {
+    ...followed.body,
+    modules: (followed.body.modules ?? []).filter((_, i) => i !== index),
+  };
+  const check = validateModulePlacement(
+    applyCircuitInput(project, host, without),
+    host,
+    followed.module.def,
+    next
+  );
+  if (!check.ok) return check;
+
+  const seen = new Set<string>();
+  for (const w of followed.body.wires) {
+    if (w.src[0] === w.dst[0] && w.src[1] === w.dst[1]) {
+      return rejected(
+        `ワイヤの追従で ${formatPos(w.src)} に自分自身へのワイヤができます`,
+        [toPos(w.src)]
+      );
+    }
+    const key = `${posKey(w.src[0], w.src[1])}>${posKey(w.dst[0], w.dst[1])}`;
+    if (seen.has(key)) {
+      return rejected(
+        `ワイヤの追従で ${formatPos(w.src)} → ${formatPos(w.dst)} のワイヤが重複します`,
+        [toPos(w.src), toPos(w.dst)]
+      );
+    }
+    seen.add(key);
+  }
+  return { ok: true };
+}
+
+/** index のモジュールのポートを next にする（ワイヤは followModulePorts の規則で追従する）。検査はしない */
+function applyModulePorts(
+  project: CircuitJson,
+  host: CircuitRef,
+  index: number,
+  next: ModulePorts
+): CircuitJson {
+  const followed = followModulePorts(project, host, index, next);
+  return followed ? applyCircuitInput(project, host, followed.body) : project;
+}
+
+function shiftColumn(
+  column: [number, number][],
+  delta: Pos
+): [number, number][] {
+  return column.map(([x, y]): [number, number] => [x + delta.x, y + delta.y]);
+}
+
+/** index のモジュールを delta だけ動かしたポート */
+export function movedPorts(m: ModuleJson, delta: Pos): ModulePorts {
+  return { in: shiftColumn(m.in, delta), out: shiftColumn(m.out, delta) };
+}
+
+/**
+ * index のモジュールを delta だけ動かす。ポートセルにつながるワイヤの端点は、
+ * そのセルが共有セル（sharedCellsOf が返す集合）でなければ追従させる
+ */
+export function moveModule(
+  project: CircuitJson,
+  host: CircuitRef,
+  index: number,
+  delta: Pos
+): CircuitJson {
+  const m = resolveCircuitInput(project, host).modules?.[index];
+  if (!m) return project;
+  return applyModulePorts(project, host, index, movedPorts(m, delta));
+}
+
+/** 形を layout にしたポート（ポート数はモジュールの今の数のまま） */
+export function reshapedPorts(
+  m: ModuleJson,
+  layout: ModuleLayout
+): ModulePorts {
+  return portsFromLayout(m, layout);
+}
+
+/** index のモジュールの形を layout にする。入力列・出力列のポートセルのワイヤは、移動と同じ規則で追従する */
+export function reshapeModule(
+  project: CircuitJson,
+  host: CircuitRef,
+  index: number,
+  layout: ModuleLayout
+): CircuitJson {
+  const m = resolveCircuitInput(project, host).modules?.[index];
+  if (!m) return project;
+  return applyModulePorts(project, host, index, reshapedPorts(m, layout));
+}
+
+/** index のモジュールを取り除く。withWires なら、共有していないポートセルにつながるワイヤも消す */
+export function removeModule(
+  project: CircuitJson,
+  host: CircuitRef,
+  index: number,
+  options?: { withWires?: boolean }
+): CircuitJson {
+  const body = resolveCircuitInput(project, host);
+  const modules = body.modules ?? [];
+  const m = modules[index];
+  if (!m) return project;
+  let wires = body.wires;
+  if (options?.withWires) {
+    const shared = sharedCellsOf(project, host, index);
+    const own = new Set(
+      [...m.in, ...m.out]
+        .map(([x, y]) => posKey(x, y))
+        .filter((key) => !shared.has(key))
+    );
+    wires = wires.filter(
+      (w) =>
+        !own.has(posKey(w.src[0], w.src[1])) &&
+        !own.has(posKey(w.dst[0], w.dst[1]))
+    );
+  }
+  return applyCircuitInput(project, host, {
+    ...body,
+    wires,
+    modules: modules.filter((_, i) => i !== index),
+  });
+}
+
+/**
+ * index のモジュールのインスタンス名を name にする（null なら名前を消す）。検査はしない（validateInstanceName）。
+ * host が Main なら、Main の tester の instance のうち、そのモジュールを先頭に指すもの（old / old/...）を書き換える。
+ * Main 以外の本体のモジュール（パスの途中に現れる）は書き換えず、壊れた参照は問題（instance-not-found）として表示する
+ */
+export function renameModule(
+  project: CircuitJson,
+  host: CircuitRef,
+  index: number,
+  name: string | null
+): CircuitJson {
+  const body = resolveCircuitInput(project, host);
+  const modules = body.modules ?? [];
+  const m = modules[index];
+  if (!m) return project;
+  const renamed: ModuleJson = { ...m };
+  if (name === null) delete renamed.name;
+  else renamed.name = name;
+  let components = body.components;
+  const old = m.name;
+  if (host.main && old !== undefined && name !== null && components) {
+    components = components.map((c) => {
+      if (c.type !== 'tester' || !c.instance) return c;
+      if (c.instance === old) return { ...c, instance: name };
+      if (c.instance.startsWith(`${old}/`)) {
+        return { ...c, instance: name + c.instance.slice(old.length) };
+      }
+      return c;
+    });
+  }
+  return applyCircuitInput(project, host, {
+    ...body,
+    ...(components !== undefined && { components }),
+    modules: modules.map((other, i) => (i === index ? renamed : other)),
+  });
 }
