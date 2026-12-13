@@ -3,15 +3,15 @@ import type { EditorMode, UiPartKind } from '../types/circuit';
 import { UI_PART_KINDS, isUiPartKind } from '../services/ui-part-operations';
 import { UI_PART_LABEL } from './ui-part-labels';
 import type { PlacementCandidate } from '../utils/circuitDefs';
-
-/** 配置の幅の上限 */
-export const MAX_PLACEMENT_WIDTH = 16;
 import { MAX_CELL_SIZE, MIN_CELL_SIZE } from '../utils/gridGeometry';
 import { Field } from './ui/Field';
 import { InputNumber } from './ui/InputNumber';
 import { Select } from './ui/Select';
 import { ToggleGroup } from './ui/ToggleGroup';
 import styles from './Toolbar.module.scss';
+
+/** 配置の幅の上限 */
+export const MAX_PLACEMENT_WIDTH = 16;
 
 export interface ToolbarProps {
   mode: EditorMode;

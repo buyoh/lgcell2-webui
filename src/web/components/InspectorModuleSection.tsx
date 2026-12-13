@@ -139,6 +139,7 @@ export function InspectorModuleSection({
             <InputNumber
               id={id}
               tone="dark"
+              commitOn="blur"
               min={1}
               max={MAX_MODULE_WIDTH}
               value={width ?? 1}
@@ -153,6 +154,7 @@ export function InspectorModuleSection({
             <InputNumber
               id={id}
               tone="dark"
+              commitOn="blur"
               min={-MAX_MODULE_OFFSET}
               max={MAX_MODULE_OFFSET}
               value={offset ?? 0}

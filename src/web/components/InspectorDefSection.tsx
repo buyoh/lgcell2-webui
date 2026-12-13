@@ -56,6 +56,7 @@ export function InspectorDefSection({
             <InputNumber
               id={id}
               tone="dark"
+              commitOn="blur"
               min={1}
               max={MAX_DEF_PORT_COUNT}
               value={inCount}
@@ -69,6 +70,7 @@ export function InspectorDefSection({
             <InputNumber
               id={id}
               tone="dark"
+              commitOn="blur"
               min={1}
               max={MAX_DEF_PORT_COUNT}
               value={outCount}

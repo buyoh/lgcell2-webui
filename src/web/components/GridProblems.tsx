@@ -9,7 +9,7 @@ export interface GridProblemsProps {
   cellSize: number;
 }
 
-/** GridProblems — 問題のあるセルを赤い破線の枠で囲む。ホバーでメッセージが見える（<title>） */
+/** GridProblems — 問題のあるセルを赤い破線の枠で囲む */
 export function GridProblems({
   problems,
   cellSize,
@@ -20,7 +20,13 @@ export function GridProblems({
         if (!p.pos) return null;
         const { x, y } = gridToSvg(p.pos.x, p.pos.y, cellSize);
         return (
-          <g key={`problem-${i}`} data-problem-pos={`${p.pos.x},${p.pos.y}`}>
+          // 枠はワイヤより前面にある。クリックを奪うと Place / Positive などの操作が「セル外クリック」になるため、
+          // ポインタのイベントを受けない（メッセージは <title> を名前として持ち、問題パネルにも出す）
+          <g
+            key={`problem-${i}`}
+            data-problem-pos={`${p.pos.x},${p.pos.y}`}
+            pointerEvents="none"
+          >
             <title>{p.message}</title>
             <rect
               x={x + PROBLEM_MARK_INSET}

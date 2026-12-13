@@ -35,6 +35,11 @@ export interface InputNumberProps extends Omit<
   min: number;
   max: number;
   tone?: ControlTone;
+  /**
+   * 範囲内の値を外へ出す時機。change（既定）: 入力のたびに即時。blur: blur / Enter のときだけ。
+   * 途中の値で確定すると困る欄（ポート数を 3 → 12 にする途中の 1 で、ポートが減る）では blur にする
+   */
+  commitOn?: 'change' | 'blur';
 }
 
 /**
@@ -57,6 +62,7 @@ export const InputNumber = React.forwardRef<HTMLInputElement, InputNumberProps>(
       min,
       max,
       tone = 'light',
+      commitOn = 'change',
       className,
       onBlur,
       onKeyDown,
@@ -76,6 +82,12 @@ export const InputNumber = React.forwardRef<HTMLInputElement, InputNumberProps>(
     /** 下書きを確定する。下書きを書き換えた場合は true を返す */
     const commit = (): boolean => {
       if (parsed.kind === 'valid') {
+        if (commitOn === 'blur' && parsed.value !== value) {
+          onChange(parsed.value);
+          // 親が採用すれば value が変わり、effect で新しい値に同期する。拒否すれば元の値に戻る
+          setDraft(String(value));
+          return false;
+        }
         // 親が値を採用しなかった場合（value が変わらない）や「060」のような表記の場合も、
         // 表示を実際の値にそろえる。送信は止めない
         if (draft !== String(value)) setDraft(String(value));
@@ -95,7 +107,9 @@ export const InputNumber = React.forwardRef<HTMLInputElement, InputNumberProps>(
       const next = e.target.value;
       setDraft(next);
       const nextParsed = parseDraft(next, min, max);
-      if (nextParsed.kind === 'valid') onChange(nextParsed.value);
+      if (nextParsed.kind === 'valid' && commitOn === 'change') {
+        onChange(nextParsed.value);
+      }
     };
 
     const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {

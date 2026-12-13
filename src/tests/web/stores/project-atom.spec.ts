@@ -668,6 +668,17 @@ describe('projectAtom', () => {
       expect(result.defs!.first).toBe(p.defs!.first);
     });
 
+    it('改名先の定義がすでにあれば何もしない（定義が黙って消えないように）', () => {
+      const p: CircuitJson = {
+        wires: [],
+        defs: {
+          a: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+          b: { wires: [], in: [[0, 0]], out: [[5, 0]] },
+        },
+      };
+      expect(renameDef(p, 'a', 'b')).toBe(p);
+    });
+
     it('__proto__ への改名も自身のプロパティになる', () => {
       const p: CircuitJson = {
         wires: [],

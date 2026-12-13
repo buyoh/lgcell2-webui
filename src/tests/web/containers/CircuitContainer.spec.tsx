@@ -464,9 +464,11 @@ describe('CircuitContainer', () => {
       expect(
         screen.getByText('使用中の 1 個のモジュールにも反映されます')
       ).toBeInTheDocument();
-      fireEvent.change(screen.getByLabelText('入力ポート'), {
-        target: { value: '2' },
-      });
+      // ポート数は blur / Enter で確定する（入力の途中の値でポートを減らさない）
+      const portInput = screen.getByLabelText('入力ポート');
+      fireEvent.change(portInput, { target: { value: '2' } });
+      expect(store.get(projectAtom).defs!.inv.in).toHaveLength(1);
+      fireEvent.blur(portInput);
 
       const result = store.get(projectAtom);
       expect(result.defs!.inv.in).toEqual([
@@ -700,11 +702,36 @@ describe('CircuitContainer', () => {
     it('Inspector の幅でモジュールの形を変える', () => {
       const store = setupView();
       pressModule(1);
-      fireEvent.change(screen.getByLabelText('幅'), { target: { value: '3' } });
+      const widthInput = screen.getByLabelText('幅');
+      fireEvent.change(widthInput, { target: { value: '3' } });
+      fireEvent.blur(widthInput);
       expect(store.get(projectAtom).modules![1]).toMatchObject({
         in: [[5, 0]],
         out: [[8, 0]],
       });
+    });
+
+    it('名前の下書き中に別のモジュールを押しても、別のモジュールの名前は変わらない（blur の確定先を取り違えたバグの再現）', () => {
+      const store = setupView();
+      pressModule(0);
+      const input = screen.getByLabelText('インスタンス名');
+      act(() => input.focus());
+      fireEvent.change(input, { target: { value: 'renamed' } });
+      // 枠線の mousedown で選択が inv1 に切り替わり、続くコンテナのフォーカスで欄の blur が起きる
+      pressModule(1);
+      expect(store.get(projectAtom).modules!.map((m) => m.name)).toEqual([
+        'renamed',
+        'inv1',
+      ]);
+    });
+
+    it('モジュールのメニューの「名前を変更」で、Inspector のインスタンス名の欄にフォーカスする', () => {
+      setupView();
+      fireEvent.contextMenu(
+        document.querySelector('[data-module-index="0"] [data-module-hit]')!
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: '名前を変更' }));
+      expect(screen.getByLabelText('インスタンス名')).toHaveFocus();
     });
 
     it('箱の内側のセルのクリックはセルの操作になる', () => {

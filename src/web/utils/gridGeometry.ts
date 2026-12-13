@@ -88,7 +88,7 @@ export const PART_BUTTON_RADIUS_RATIO = 0.12;
 export const PART_LIGHT_RADIUS_RATIO = 0.2;
 /** モジュール名ラベル位置（モジュール枠の上辺からの y オフセット, px） */
 export const MODULE_LABEL_OFFSET = -4;
-/** 帯の外の斜線の間隔（px）。tokens.scss の $svg-band-hatch-size と揃える */
+/** 帯の外の斜線の間隔（px） */
 export const BAND_HATCH_SIZE = 8;
 /** 問題のセルの枠をセルの内側へ寄せる量（px） */
 export const PROBLEM_MARK_INSET = 2;
@@ -96,7 +96,7 @@ export const PROBLEM_MARK_INSET = 2;
 export const PORT_INDEX_INSET_X = 4;
 /** 箱の中のポート番号のベースライン（セルの上辺からの y オフセット, px） */
 export const PORT_INDEX_BASELINE = 12;
-/** モジュールのラベルのタブの高さ（px）。tokens.scss の $svg-module-label-height と揃える */
+/** モジュールのラベルのタブの高さ（px） */
 export const MODULE_LABEL_HEIGHT = 14;
 /** ラベルのタブの文字の左余白（px） */
 export const MODULE_LABEL_PADDING_X = 6;

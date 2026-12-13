@@ -141,8 +141,9 @@ export function InspectorContainer({
           outputPorts={m.out.map(([x, y]) => ({ x, y }))}
           layout={layoutOf(m)}
           onOpenDef={moduleOps.openDef}
-          onRename={moduleOps.rename}
-          onReshape={moduleOps.reshape}
+          // 欄が表示しているモジュール（この描画の選択）を渡す。確定の前に選択が変わっても、別のモジュールに書かない
+          onRename={(name) => moduleOps.rename(selected, name)}
+          onReshape={(layout) => moduleOps.reshape(selected, layout)}
           onRemove={() => moduleOps.remove()}
           onOpenInstance={() =>
             moduleOps.openInstanceAt(selected.panelId, selected.index)

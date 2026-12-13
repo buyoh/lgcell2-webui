@@ -86,7 +86,11 @@ export function renameDef(
   from: string,
   to: string
 ): CircuitJson {
-  if (from === to || !hasDef(project, from) || !project.defs) return project;
+  // 改名先がすでにあると fromEntries で後の方が勝ち、定義が 1 つ黙って消えるので何もしない
+  if (from === to || !hasDef(project, from) || hasDef(project, to)) {
+    return project;
+  }
+  if (!project.defs) return project;
   // キーの順序を保ち、`__proto__` を安全に扱うため fromEntries で作り直す
   const renamed: CircuitJson = {
     ...project,

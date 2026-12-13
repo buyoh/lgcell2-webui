@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { useStore } from 'jotai';
+import { useCallback, useEffect, useState } from 'react';
+import { useAtomValue, useStore } from 'jotai';
 import type {
   CircuitProblem,
   CircuitRef,
@@ -90,6 +90,9 @@ export function useDefManagement({
 }: UseDefManagementParams): UseDefManagementResult {
   const store = useStore();
   const [portErrors, setPortErrors] = useState<PortCountErrors | null>(null);
+  // 拒否の理由は、プロジェクトが変わったら（ポート列を動かして原因を解消したなど）破棄する
+  const project = useAtomValue(projectAtom);
+  useEffect(() => setPortErrors(null), [project]);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteDefTarget | null>(
     null

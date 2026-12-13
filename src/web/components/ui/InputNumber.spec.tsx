@@ -136,4 +136,39 @@ describe('InputNumber', () => {
       '12'
     );
   });
+
+  describe("commitOn='blur'", () => {
+    function setupBlur(initial = 3) {
+      const onChange = vi.fn();
+      render(
+        <InputNumber
+          aria-label="ポート数"
+          value={initial}
+          min={1}
+          max={16}
+          commitOn="blur"
+          onChange={onChange}
+        />
+      );
+      return { input: screen.getByLabelText('ポート数'), onChange };
+    }
+
+    it('入力の途中の値（3 → 12 の途中の 1）では onChange を呼ばず、blur で最後の値だけを出す', () => {
+      const { input, onChange } = setupBlur();
+      fireEvent.change(input, { target: { value: '1' } });
+      fireEvent.change(input, { target: { value: '12' } });
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.blur(input);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(12);
+    });
+
+    it('Enter でも確定し、親が採用しなければ元の値に戻る', () => {
+      const { input, onChange } = setupBlur();
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onChange).toHaveBeenCalledWith(5);
+      expect(input).toHaveValue(3);
+    });
+  });
 });

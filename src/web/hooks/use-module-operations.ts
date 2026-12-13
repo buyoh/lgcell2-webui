@@ -24,6 +24,7 @@ import {
   selectedModuleAtom,
   selectedModuleViewAtom,
   viewSelectedCellsAtom,
+  type ModuleSelection,
   type SelectedModuleView,
 } from '../stores/selectionAtom';
 import { validateInstanceName } from '../utils/circuitDefs';
@@ -49,10 +50,13 @@ export interface UseModuleOperationsResult {
   handleKey: (panelId: PanelId, command: ModuleKeyCommand) => boolean;
   /** ドラッグで動かす */
   dragMove: (panelId: PanelId, index: number, delta: Pos) => void;
-  /** 選択中のモジュールの形を変える。拒否したら理由を返す */
-  reshape: (layout: ModuleLayout) => string | null;
-  /** 選択中のモジュールの名前を変える（空は名前なし）。拒否したら理由を返す */
-  rename: (name: string) => string | null;
+  /**
+   * target（編集を始めた時点の選択）のモジュールの形を変える。拒否したら理由を返す。
+   * target のモジュールが変わっていれば（参照が一致しなければ）何もしない
+   */
+  reshape: (target: ModuleSelection, layout: ModuleLayout) => string | null;
+  /** target のモジュールの名前を変える（空は名前なし）。拒否したら理由を返す。参照の確認は reshape と同じ */
+  rename: (target: ModuleSelection, name: string) => string | null;
   /** 選択中のモジュールを削除する */
   remove: (options?: { withWires?: boolean }) => void;
   /** host の index のモジュールを削除する（Inspector のポートのないモジュールの一覧） */
@@ -155,10 +159,30 @@ export function useModuleOperations({
     [store, isReadOnlyPanel, moveBy]
   );
 
+  /**
+   * 編集の対象を確かめる。target のパネルの本体の modules[index] が target.module と同じ参照なら、その回路を返す。
+   *
+   * バグ修正: 以前は Inspector の欄の確定（blur）で、そのときの選択（selectedModuleViewAtom）を読んでいた。
+   * 名前を編集中に別のモジュールの枠線を押すと、選択が先に切り替わってから blur が起き、
+   * 前のモジュールの下書きが新しく選んだモジュールに書き込まれていた。
+   * 欄が表示していたモジュール（編集を始めた時点の選択）を引数で受け取り、参照で確かめてから書く。
+   */
+  const resolveTarget = useCallback(
+    (target: ModuleSelection): SelectedModuleView | null => {
+      if (isReadOnlyPanel(target.panelId)) return null;
+      const host = hostOf(target.panelId);
+      if (!host) return null;
+      const current = resolveCircuitInput(store.get(projectAtom), host)
+        .modules?.[target.index];
+      return current === target.module ? { ...target, host } : null;
+    },
+    [store, hostOf, isReadOnlyPanel]
+  );
+
   const reshape = useCallback(
-    (layout: ModuleLayout): string | null => {
-      const sel = store.get(selectedModuleViewAtom);
-      if (!sel || isReadOnlyPanel(sel.panelId)) return null;
+    (target: ModuleSelection, layout: ModuleLayout): string | null => {
+      const sel = resolveTarget(target);
+      if (!sel) return null;
       const project = store.get(projectAtom);
       const check = checkModuleEdit(
         project,
@@ -175,13 +199,13 @@ export function useModuleOperations({
       );
       return null;
     },
-    [store, isReadOnlyPanel, commit]
+    [store, resolveTarget, commit]
   );
 
   const rename = useCallback(
-    (name: string): string | null => {
-      const sel = store.get(selectedModuleViewAtom);
-      if (!sel || isReadOnlyPanel(sel.panelId)) return null;
+    (target: ModuleSelection, name: string): string | null => {
+      const sel = resolveTarget(target);
+      if (!sel) return null;
       if ((sel.module.name ?? '') === name) return null;
       const project = store.get(projectAtom);
       const body = resolveCircuitInput(project, sel.host);
@@ -208,7 +232,7 @@ export function useModuleOperations({
       );
       return null;
     },
-    [store, isReadOnlyPanel, commit]
+    [store, resolveTarget, commit]
   );
 
   const remove = useCallback(
