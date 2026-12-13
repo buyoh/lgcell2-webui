@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import type {
+  ButtonStateMap,
   Circuit,
   CellStateMap,
   CircuitProblem,
@@ -54,6 +55,11 @@ export interface GridViewProps {
   draggingModuleIndex?: number | null;
   /** モジュールの当たり判定のイベント（null なら当たり判定なし） */
   moduleHandlers?: ModuleHandlers | null;
+  /** シミュレータが持つボタンの値（ルートの回路だけ） */
+  buttonStates?: ButtonStateMap;
+  /** ボタンを押す・離す。View モードのときだけ渡す */
+  onButtonPress?: (pos: Pos) => void;
+  onButtonRelease?: (pos: Pos) => void;
   /** グリッドの上に出す通知（値を表示しない理由など） */
   notice?: string | null;
   /** 読み取り専用のタブ（インスタンスタブ）。帯の網掛けと問題の印を出さない（編集しない画面のため） */
@@ -83,6 +89,9 @@ export function GridView({
   moduleHandlers = null,
   notice = null,
   readOnly = false,
+  buttonStates,
+  onButtonPress,
+  onButtonRelease,
 }: GridViewProps): React.ReactNode {
   const { cells, wires, modules } = circuit;
 
@@ -229,6 +238,9 @@ export function GridView({
           cellStates={cellStates}
           cellSize={cellSize}
           showLabels={showLabels}
+          buttonStates={buttonStates}
+          onButtonPress={onButtonPress}
+          onButtonRelease={onButtonRelease}
         />
 
         {/* ワイヤ（矢印） */}

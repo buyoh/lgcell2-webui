@@ -115,6 +115,9 @@ export function CircuitContainer({
     start,
     pause,
     reset,
+    buttonStates,
+    pressButton,
+    releaseButton,
   } = useSimulation(simulatorFactory);
   // インスタンスタブは読み取り専用。編集のハンドラは入口で拒否し、モードを View として扱う
   const readOnly = useAtomValue(activePanelReadOnlyAtom);
@@ -480,6 +483,9 @@ export function CircuitContainer({
                 readOnly={readOnly}
                 getInstanceError={getInstanceError}
                 simulationStatus={status}
+                buttonStates={buttonStates}
+                onButtonPress={pressButton}
+                onButtonRelease={releaseButton}
                 onPlaceModule={handlePlaceModule}
                 onPlaceInputPort={handlePlaceInputPort}
                 onPlaceOutputPort={handlePlaceOutputPort}

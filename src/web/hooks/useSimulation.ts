@@ -9,9 +9,11 @@ import {
   type SimulatorError,
 } from '../services/simulationService';
 import type {
+  ButtonStateMap,
   CellStateMap,
   PanelId,
   PanelState,
+  Pos,
   SimulationStatus,
 } from '../types/circuit';
 import { panelsAtom } from '../stores/panelAtom';
@@ -45,11 +47,31 @@ export interface UseSimulationReturn {
   getInstanceError: (panelId: PanelId) => InstanceError | null;
   /** 開始する。シミュレータを作れなければ開始せず、理由を返す */
   start: () => SimulatorError | null;
+  /** シミュレータが持つ、ルートのボタン（現在の値）。停止中は空 */
+  buttonStates: ButtonStateMap;
+  /** ボタンを押す。シミュレータが pos のボタンを持たなければ何もしない */
+  pressButton: (pos: Pos) => void;
+  /** ボタンを離す（push だけが意味を持つ）。冪等 */
+  releaseButton: (pos: Pos) => void;
   pause: () => void;
   reset: () => void;
 }
 
 const EMPTY: CellStateMap = new Map();
+const NO_BUTTONS: ButtonStateMap = new Map();
+
+/**
+ * シミュレータが持つルートのボタン（instance が空）。値の正本は core なので、ここから作り直す表示用のキャッシュ。
+ * インスタンスの中のボタンは、本タスク（Main 回路への配置）では扱わない
+ */
+function rootButtons(simulator: ISimulator): ButtonStateMap {
+  const map: ButtonStateMap = new Map();
+  for (const b of simulator.getInteractiveInputs()) {
+    if (b.instance !== '') continue;
+    map.set(posKey(b.x, b.y), { kind: b.kind, value: b.value });
+  }
+  return map;
+}
 
 /** 定義の本体のセル（ワイヤの端点・定義のポート・中のモジュールのポート・コンポーネントの target） */
 function defBodyCells(
@@ -129,6 +151,16 @@ export function useSimulation(
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const factoryRef = useRef(simulatorFactory);
   const statusRef = useRef<SimulationStatus>('stopped');
+  const [buttonStates, setButtonStates] = useState<ButtonStateMap>(NO_BUTTONS);
+  /** push ボタンを押した時点の tick（キーは posKey）。描画に使わないので ref に持つ */
+  const pressedAtRef = useRef<Map<string, bigint>>(new Map());
+  /** 次の tick の後に離す push ボタン（押してから tick が進まないうちに離されたもの） */
+  const pendingReleaseRef = useRef<Set<string>>(new Set());
+
+  const clearButtonRefs = useCallback(() => {
+    pressedAtRef.current = new Map();
+    pendingReleaseRef.current = new Set();
+  }, []);
 
   const freeSimulator = useCallback(() => {
     simulatorRef.current?.free();
@@ -178,7 +210,9 @@ export function useSimulation(
       );
       if (!result.ok) return result.error;
       simulatorRef.current = result.simulator;
+      clearButtonRefs();
       refreshValues(result.simulator.getState());
+      setButtonStates(rootButtons(result.simulator));
       setCurrentTick(0);
     }
 
@@ -188,12 +222,20 @@ export function useSimulation(
       const simulator = simulatorRef.current;
       if (!simulator) return;
       const result = simulator.run(1n);
+      // 押下はちょうど 1 tick 反映された。離す予約を処理する
+      for (const key of pendingReleaseRef.current) {
+        const [x, y] = key.split(',').map(Number);
+        simulator.setInteractiveInput('', x, y, false);
+        pressedAtRef.current.delete(key);
+      }
+      pendingReleaseRef.current = new Set();
       // 表示用に number にする（2^53 tick に達することは想定しない）
       setCurrentTick(Number(result.tick));
       refreshValues(result.cells);
+      setButtonStates(rootButtons(simulator));
     }, TICK_INTERVAL_MS);
     return null;
-  }, [store, freeSimulator, refreshValues]);
+  }, [store, freeSimulator, refreshValues, clearButtonRefs]);
 
   const pause = useCallback(() => {
     if (intervalRef.current !== null) {
@@ -210,11 +252,74 @@ export function useSimulation(
       intervalRef.current = null;
     }
     freeSimulator();
+    clearButtonRefs();
     setValuesMap(new Map());
+    setButtonStates(NO_BUTTONS);
     statusRef.current = 'stopped';
     setStatus('stopped');
     setCurrentTick(0);
-  }, [freeSimulator]);
+  }, [freeSimulator, clearButtonRefs]);
+
+  /**
+   * シミュレータが持つ pos のボタン。現在の値・種類は React の状態（buttonStates）ではなくシミュレータから読む
+   * （コールバックが古い状態を捕捉していると、toggle の反転を誤るため）。
+   * 開始後に追加したボタンはシミュレータにないので、ここで弾く（setInteractiveInput が not-interactive-input を投げない）
+   */
+  const findButton = useCallback((pos: Pos) => {
+    const simulator = simulatorRef.current;
+    if (!simulator) return null;
+    const button = simulator
+      .getInteractiveInputs()
+      .find((b) => b.instance === '' && b.x === pos.x && b.y === pos.y);
+    return button ? { simulator, button } : null;
+  }, []);
+
+  const pressButton = useCallback(
+    (pos: Pos) => {
+      const found = findButton(pos);
+      if (!found) return;
+      const { simulator, button } = found;
+      const key = posKey(pos.x, pos.y);
+      switch (button.kind) {
+        case 'toggle_btn':
+          simulator.setInteractiveInput('', pos.x, pos.y, !button.value);
+          break;
+        case 'pulse_btn':
+          // core が、書き込んだ tick の後で false に戻す
+          simulator.setInteractiveInput('', pos.x, pos.y, true);
+          break;
+        case 'push_btn':
+          // 押す → 離す → 押すを 1 tick の中で行っても、押し続けている間に予約で false にしない
+          pendingReleaseRef.current.delete(key);
+          pressedAtRef.current.set(key, simulator.currentTick);
+          simulator.setInteractiveInput('', pos.x, pos.y, true);
+          break;
+      }
+      setButtonStates(rootButtons(simulator));
+    },
+    [findButton]
+  );
+
+  const releaseButton = useCallback(
+    (pos: Pos) => {
+      const found = findButton(pos);
+      if (!found || found.button.kind !== 'push_btn') return;
+      const { simulator } = found;
+      const key = posKey(pos.x, pos.y);
+      const pressedAt = pressedAtRef.current.get(key);
+      // 押していないボタンを離しても何もしない（pointerup と lostpointercapture の両方から来ても 1 回だけ）
+      if (pressedAt === undefined) return;
+      if (simulator.currentTick > pressedAt) {
+        simulator.setInteractiveInput('', pos.x, pos.y, false);
+        pressedAtRef.current.delete(key);
+        setButtonStates(rootButtons(simulator));
+      } else {
+        // core は tick の境界でしかボタンの値を見ないので、tick を挟まずに離すと押下が消える。次の tick の後まで遅らせる
+        pendingReleaseRef.current.add(key);
+      }
+    },
+    [findButton]
+  );
 
   const getCellStates = useCallback(
     (panelId: PanelId): CellStateMap => valuesMap.get(panelId)?.cells ?? EMPTY,
@@ -235,5 +340,8 @@ export function useSimulation(
     start,
     pause,
     reset,
+    buttonStates,
+    pressButton,
+    releaseButton,
   };
 }

@@ -896,4 +896,42 @@ describe('CircuitContainer', () => {
       );
     });
   });
+
+  describe('シミュレーション中のボタン操作', () => {
+    const project: CircuitJson = {
+      wires: [{ src: [1, 1], dst: [2, 1], kind: 'positive' }],
+      components: [
+        { type: 'toggle_btn', target: [1, 1] },
+        { type: 'cell_light', target: [2, 1] },
+      ],
+    };
+
+    it('View モードでボタンを押すと setInteractiveInput が呼ばれ、Positive モードでは呼ばれない', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      const factory = new SimulatorFactoryStub();
+      renderContainer(store, new CircuitValidatorStub(), factory);
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+
+      const button = screen.getByRole('button', {
+        name: 'Toggle button (1, 1)',
+      });
+      fireEvent.pointerDown(button, { button: 0 });
+      fireEvent.pointerUp(button, { button: 0 });
+      const sim = factory.createdSimulators[0];
+      expect(sim.interactiveInputCalls).toEqual([
+        { path: '', x: 1, y: 1, value: true },
+      ]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Positive' }));
+      expect(
+        screen.queryByRole('button', { name: 'Toggle button (1, 1)' })
+      ).toBeNull();
+      fireEvent.pointerDown(
+        document.querySelector('[data-part="toggle_btn"]')!,
+        { button: 0 }
+      );
+      expect(sim.interactiveInputCalls).toHaveLength(1);
+    });
+  });
 });

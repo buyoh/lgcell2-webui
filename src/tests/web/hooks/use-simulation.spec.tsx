@@ -261,4 +261,115 @@ describe('useSimulation', () => {
     expect(result.current.status).toBe('stopped');
     expect(result.current.currentTick).toBe(0);
   });
+
+  describe('ボタンの操作', () => {
+    /** (0,0) toggle、(1,0) pulse、(2,0) push */
+    const withButtons: CircuitJson = {
+      wires: [],
+      components: [
+        { type: 'toggle_btn', target: [0, 0] },
+        { type: 'pulse_btn', target: [1, 0] },
+        { type: 'push_btn', target: [2, 0] },
+      ],
+    };
+
+    function startWithButtons() {
+      const factory = new SimulatorFactoryStub();
+      const view = renderSimulation(
+        factory,
+        setupStore([makePanel('p1')], withButtons)
+      );
+      act(() => {
+        view.result.current.start();
+      });
+      return { ...view, sim: factory.createdSimulators[0] };
+    }
+
+    const tick = () =>
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+
+    it('start の後はシミュレータのボタンを持ち、reset の後は空になる', () => {
+      const { result } = startWithButtons();
+      expect([...result.current.buttonStates.entries()]).toEqual([
+        ['0,0', { kind: 'toggle_btn', value: false }],
+        ['1,0', { kind: 'pulse_btn', value: false }],
+        ['2,0', { kind: 'push_btn', value: false }],
+      ]);
+      act(() => result.current.reset());
+      expect(result.current.buttonStates.size).toBe(0);
+    });
+
+    it('toggle: 2 回押すと true → false の順に設定する', () => {
+      const { result, sim } = startWithButtons();
+      act(() => result.current.pressButton({ x: 0, y: 0 }));
+      act(() => result.current.pressButton({ x: 0, y: 0 }));
+      expect(sim.interactiveInputCalls.map((c) => c.value)).toEqual([
+        true,
+        false,
+      ]);
+    });
+
+    it('pulse: 押すと true を設定し、1 tick の後に戻った値（false）を表示に反映する', () => {
+      const { result, sim } = startWithButtons();
+      act(() => result.current.pressButton({ x: 1, y: 0 }));
+      expect(sim.interactiveInputCalls).toEqual([
+        { path: '', x: 1, y: 0, value: true },
+      ]);
+      expect(result.current.buttonStates.get('1,0')?.value).toBe(true);
+      tick();
+      expect(result.current.buttonStates.get('1,0')?.value).toBe(false);
+    });
+
+    it('push: tick を挟まずに離すと、false は次の tick の後に設定する', () => {
+      const { result, sim } = startWithButtons();
+      act(() => result.current.pressButton({ x: 2, y: 0 }));
+      act(() => result.current.releaseButton({ x: 2, y: 0 }));
+      expect(sim.interactiveInputCalls.map((c) => c.value)).toEqual([true]);
+      tick();
+      expect(sim.interactiveInputCalls.map((c) => c.value)).toEqual([
+        true,
+        false,
+      ]);
+    });
+
+    it('push: 押して 1 tick 進めてから離すと、すぐに false を設定する。2 回離しても 1 回だけ', () => {
+      const { result, sim } = startWithButtons();
+      act(() => result.current.pressButton({ x: 2, y: 0 }));
+      tick();
+      act(() => result.current.releaseButton({ x: 2, y: 0 }));
+      act(() => result.current.releaseButton({ x: 2, y: 0 }));
+      expect(sim.interactiveInputCalls.map((c) => c.value)).toEqual([
+        true,
+        false,
+      ]);
+    });
+
+    it('push: 押す → 離す → 押すを tick を挟まずに行うと、次の tick の後も false にしない', () => {
+      const { result, sim } = startWithButtons();
+      act(() => result.current.pressButton({ x: 2, y: 0 }));
+      act(() => result.current.releaseButton({ x: 2, y: 0 }));
+      act(() => result.current.pressButton({ x: 2, y: 0 }));
+      tick();
+      expect(sim.interactiveInputCalls.map((c) => c.value)).toEqual([
+        true,
+        true,
+      ]);
+    });
+
+    it('停止中や、シミュレータが持たない位置を押しても setInteractiveInput を呼ばない', () => {
+      const factory = new SimulatorFactoryStub();
+      const { result } = renderSimulation(
+        factory,
+        setupStore([makePanel('p1')], withButtons)
+      );
+      act(() => result.current.pressButton({ x: 0, y: 0 }));
+      act(() => {
+        result.current.start();
+      });
+      act(() => result.current.pressButton({ x: 9, y: 9 }));
+      expect(factory.createdSimulators[0].interactiveInputCalls).toEqual([]);
+    });
+  });
 });

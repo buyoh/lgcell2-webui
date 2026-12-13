@@ -17,6 +17,7 @@ import { selectedModuleViewAtom } from '../stores/selectionAtom';
 import { checkModuleEdit, movedPorts } from '../services/circuitOperations';
 import { circuitRefEquals } from '../types/circuit';
 import type {
+  ButtonStateMap,
   PanelId,
   PanelState,
   Pos,
@@ -33,6 +34,10 @@ export interface PaneContainerProps {
   /** インスタンスタブの値を求められなかった理由（useSimulation） */
   getInstanceError?: (id: PanelId) => InstanceError | null;
   simulationStatus?: SimulationStatus;
+  /** シミュレータが持つルートのボタン（useSimulation） */
+  buttonStates?: ButtonStateMap;
+  onButtonPress?: (pos: Pos) => void;
+  onButtonRelease?: (pos: Pos) => void;
   /** パンくずの段のクリック。空のパスは Main */
   onNavigateInstance?: (path: string[]) => void;
   onPlaceModule?: (pos: Pos) => void;
@@ -84,6 +89,9 @@ function PaneInner({
   getInstanceError,
   simulationStatus = 'stopped',
   onNavigateInstance,
+  buttonStates,
+  onButtonPress,
+  onButtonRelease,
   onPlaceModule,
   onPlaceInputPort,
   onPlaceOutputPort,
@@ -152,6 +160,7 @@ function PaneInner({
 
   // グリッドの上の通知（値を表示しない理由など）
   const instanceError = getInstanceError?.(panel.id) ?? null;
+  const isRootPanel = panel.circuitRef.main && !panel.instancePath;
   const path = panel.instancePath ?? null;
   const notice = useMemo(() => {
     if (path) {
@@ -210,6 +219,12 @@ function PaneInner({
           moduleHandlers={interaction.moduleHandlers}
           notice={notice}
           readOnly={readOnly}
+          // ボタンはルート（Main の編集タブ）のもの。定義のタブの UI パーツは座標系が違うので渡さない。
+          // 押す・離すは View モードだけ（ほかのモードのクリックは配置・ワイヤの編集に使う）
+          {...(isRootPanel && {
+            buttonStates,
+            ...(mode === 'view' && { onButtonPress, onButtonRelease }),
+          })}
         />
       </div>
     </PaneAtomsContext.Provider>
