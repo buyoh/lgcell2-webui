@@ -27,7 +27,6 @@ export default mergeConfig(
           'src/tests/**',
           'src/tests.real/**',
           'src/**/*.spec.{ts,tsx}',
-          'src/web/libs/**',
         ],
       },
       projects: [
@@ -49,10 +48,11 @@ export default mergeConfig(
           resolve: {
             alias: [
               {
-                // 生成物の入口（.wasm を ES モジュールとして import する）を、Node で .wasm を
+                // パッケージ lgcell2-core の入口（.wasm を ES モジュールとして import する）を、Node で .wasm を
                 // ファイルから読み込むローダーに差し替える。vite-plugin-wasm は fetch で読み込むため、
                 // サーバーのない Vitest では使えない
-                find: /^.*\/lgcell2-core\/lgcell2_core(\.js)?$/,
+                // パッケージ名だけでなく、入口ファイルを直接指す import も差し替える（_bg は差し替えない）
+                find: /^lgcell2-core(\/lgcell2_core(\.js)?)?$/,
                 replacement: fileURLToPath(
                   new URL(
                     './src/tests.real/fixtures/lgcell2-core-node.ts',

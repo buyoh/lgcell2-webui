@@ -12,7 +12,7 @@ import type {
   DefJson,
   WasmCellState,
   WasmTickResult,
-} from '../../../web/libs/lgcell2-core/lgcell2_core';
+} from 'lgcell2-core';
 import { panelsAtom, activePanelIdAtom } from '../../../web/stores/panelAtom';
 import { projectAtom } from '../../../web/stores/projectAtom';
 import {

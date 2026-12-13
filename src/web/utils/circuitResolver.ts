@@ -1,4 +1,4 @@
-import type { CircuitJson, DefJson } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson, DefJson } from 'lgcell2-core';
 import type { CircuitRef, SubPorts } from '../types/circuit';
 import { getDef, reachableDefNames, setDef } from './circuitDefs';
 

@@ -1,9 +1,4 @@
-import type {
-  CircuitJson,
-  DefJson,
-  ModuleJson,
-  WireJson,
-} from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson, DefJson, ModuleJson, WireJson } from 'lgcell2-core';
 import type { ClipboardData, Pos, WireKind } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 

@@ -1,7 +1,4 @@
-import {
-  WasmSimulator,
-  type CircuitJson,
-} from '../libs/lgcell2-core/lgcell2_core';
+import { WasmSimulator, type CircuitJson } from 'lgcell2-core';
 import type { ISimulator, ISimulatorFactory } from './simulationService';
 
 /** WasmSimulator を生成する本番用ファクトリ */

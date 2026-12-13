@@ -28,6 +28,12 @@ React コンポーネントは PascalCase : `FooBar.tsx`
 AI 向けのドキュメントは `docs-ai/` ディレクトリに配置される
 ファイル削除を行うときは、`rm` `rmdir` コマンドではなく、`.trash/` ディレクトリに移動。
 
+### packages
+
+npm workspaces のパッケージを置く。
+
+- `packages/lgcell2-core/`: lgcell2-core の wasm-pack の生成物。パッケージ名 `lgcell2-core`（入口だけ。サブパスは Real テストのローダーだけが使う）で import する。手を加えない（更新手順は README.md）
+
 ### src
 
 ```

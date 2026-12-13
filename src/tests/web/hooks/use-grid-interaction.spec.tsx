@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 import type { EditorMode, Circuit } from '../../../web/types/circuit';
 import { useGridInteraction } from '../../../web/hooks/useGridInteraction';
 import type { UseGridInteractionParams } from '../../../web/hooks/useGridInteraction';

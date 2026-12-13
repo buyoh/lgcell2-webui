@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { toCellStateMap } from '../../../web/services/simulationService';
-import type { WasmCellState } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { WasmCellState } from 'lgcell2-core';
 
 describe('toCellStateMap', () => {
   it('WasmCellState[] を CellStateMap に変換する', () => {

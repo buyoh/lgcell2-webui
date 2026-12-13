@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Atom, WritableAtom } from 'jotai';
-import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 import type { Circuit, Pos } from '../types/circuit';
 
 /** ペインごとに提供されるAtom群 */

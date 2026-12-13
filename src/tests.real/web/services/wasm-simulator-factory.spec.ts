@@ -10,10 +10,10 @@ import {
   resolveSimulationInput,
 } from '../../../web/utils/circuitResolver';
 import { toCellStateMap } from '../../../web/services/simulationService';
-import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 
 /*
- * 実際の WASM（src/web/libs/lgcell2-core/）を使い、webui が組み立てた回路を core が受け付けることを確かめる。
+ * 実際の WASM（packages/lgcell2-core/）を使い、webui が組み立てた回路を core が受け付けることを確かめる。
  * 生成物の型が古いまま（あるいは webui が旧スキーマのまま）だと、型検査を通っても core に拒否される。
  * リモートアクセスやファイル作成は行わない。
  */

@@ -1,8 +1,4 @@
-import type {
-  CircuitJson,
-  WasmCellState,
-  WasmTickResult,
-} from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson, WasmCellState, WasmTickResult } from 'lgcell2-core';
 import type { CellStateMap } from '../types/circuit';
 
 /**

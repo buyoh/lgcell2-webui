@@ -15,7 +15,7 @@ import {
   editorModeAtom,
   placementTargetAtom,
 } from '../../../web/stores/editorAtom';
-import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 
 /** シミュレータを生成しないスタブファクトリ（本テストはシミュレーションを扱わない） */
 class NullSimulatorFactory implements ISimulatorFactory {

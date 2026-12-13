@@ -5,7 +5,7 @@ import {
   resolveSimulationInput,
   resolveSubPorts,
 } from '../../../web/utils/circuitResolver';
-import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 import type { CircuitRef } from '../../../web/types/circuit';
 
 describe('resolveCircuitInput', () => {

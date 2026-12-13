@@ -2,6 +2,9 @@
   "name": "lgcell2-webui",
   "private": true,
   "main": "/dev/null",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -18,6 +21,7 @@
   },
   "dependencies": {
     "jotai": "^2.12.5",
+    "lgcell2-core": "file:packages/lgcell2-core",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "sass": "^1.90.0"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { useAtom } from 'jotai';
 import type React from 'react';
-import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 import type { Circuit, EditorMode, Pos, SelectionRect } from '../types/circuit';
 import {
   viewSelectedCellsAtom,

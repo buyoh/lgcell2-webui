@@ -1,4 +1,4 @@
-import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 import type {
   Circuit,
   GridBounds,

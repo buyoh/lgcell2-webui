@@ -1,5 +1,5 @@
 import { atom } from 'jotai';
-import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 import { parseCircuit } from '../services/circuitParser';
 import type { Circuit, CircuitRef } from '../types/circuit';
 import {

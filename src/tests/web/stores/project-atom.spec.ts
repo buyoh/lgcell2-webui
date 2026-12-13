@@ -1,6 +1,6 @@
 import { createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
-import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 import {
   projectAtom,
   circuitRefsAtom,

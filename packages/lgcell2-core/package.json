@@ -1,0 +1,17 @@
+{
+  "name": "lgcell2-core",
+  "type": "module",
+  "version": "0.2.0",
+  "files": [
+    "lgcell2_core_bg.wasm",
+    "lgcell2_core.js",
+    "lgcell2_core_bg.js",
+    "lgcell2_core.d.ts"
+  ],
+  "main": "lgcell2_core.js",
+  "types": "lgcell2_core.d.ts",
+  "sideEffects": [
+    "./lgcell2_core.js",
+    "./snippets/*"
+  ]
+}

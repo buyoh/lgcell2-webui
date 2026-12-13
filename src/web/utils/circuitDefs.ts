@@ -1,8 +1,4 @@
-import type {
-  CircuitJson,
-  DefJson,
-  ModuleJson,
-} from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson, DefJson, ModuleJson } from 'lgcell2-core';
 
 /*
  * プロジェクト（CircuitJson）の定義マップ `defs` へのアクセス。

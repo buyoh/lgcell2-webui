@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { atom, type PrimitiveAtom } from 'jotai';
-import type { CircuitJson } from '../libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 import type { Pos, PanelState } from '../types/circuit';
 import type { PaneAtoms } from './PaneAtomsContext';
 import { projectAtom } from '../stores/projectAtom';

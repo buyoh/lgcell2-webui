@@ -7,7 +7,7 @@ import vitest from '@vitest/eslint-plugin';
 
 export default tseslint.config(
   {
-    ignores: ['node_modules/', 'build/', 'dist/', 'coverage/', 'src/web/libs/'],
+    ignores: ['node_modules/', 'build/', 'dist/', 'coverage/', 'packages/lgcell2-core/'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

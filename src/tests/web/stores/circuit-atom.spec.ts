@@ -8,7 +8,7 @@ import {
 } from '../../../web/stores/panelAtom';
 import { projectAtom } from '../../../web/stores/projectAtom';
 import defaultCircuitJson from '../../../web/resources/default-circuit.json';
-import type { CircuitJson } from '../../../web/libs/lgcell2-core/lgcell2_core';
+import type { CircuitJson } from 'lgcell2-core';
 
 describe('circuitAtom', () => {
   describe('circuitInputAtom', () => {

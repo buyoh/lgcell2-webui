@@ -20,22 +20,22 @@ Rustで実装され、エミュレーション関連のロジックの実装を�
 ## 開発
 
 ```bash
-# 依存関係のインストール
-yarn install
+# 依存関係のインストール（npm workspaces を使うため npm を使う）
+npm install
 
 # 開発サーバー起動
-yarn dev
+npm run dev
 
 # テスト実行
-yarn test
+npm test
 
 # ビルド
-yarn build
+npm run build
 ```
 
 ## lgcell2-core の生成物
 
-`src/web/libs/lgcell2-core/` には、[lgcell2-core](https://github.com/buyoh/lgcell2-core) を wasm-pack でビルドした生成物（`lgcell2_core.js`・`lgcell2_core_bg.js`・`lgcell2_core_bg.wasm`・`*.d.ts`）を置く。gitignore 済みのため、clone 後や core を更新したときに次の手順で用意する。
+[lgcell2-core](https://github.com/buyoh/lgcell2-core) を wasm-pack でビルドした生成物は、npm workspaces のパッケージ `packages/lgcell2-core/` に置き、webui からはパッケージ名 `lgcell2-core` で import する。依存は `file:packages/lgcell2-core` で指定しているため、`npm install` は常にこのディレクトリを `node_modules/lgcell2-core` にリンクし、レジストリからは取得しない。生成物（`lgcell2_core.js`・`lgcell2_core_bg.js`・`lgcell2_core_bg.wasm`・`*.d.ts`）は gitignore 済みで、`package.json` だけを追跡する。clone 後や core を更新したときに次の手順で用意する。
 
 - 対応する core の版: `f54403b`（回路 JSON スキーマ v2。webui のデータモデルは core の `CircuitJson` をそのまま使う）
 - core を更新したときは、この版の記載も更新する
@@ -47,12 +47,13 @@ git checkout f54403b          # 作業ツリーに未コミットの変更がな
 NO_DEBUG=true ./build-wasm.sh # release ビルドを pkg/ に出力する
 
 cd ../lgcell2-webui
-cp ../lgcell2-core/pkg/lgcell2_core.d.ts ../lgcell2-core/pkg/lgcell2_core.js \
-   ../lgcell2-core/pkg/lgcell2_core_bg.js ../lgcell2-core/pkg/lgcell2_core_bg.wasm \
-   ../lgcell2-core/pkg/lgcell2_core_bg.wasm.d.ts src/web/libs/lgcell2-core/
+# 古い生成物を消してから同期する。packages/lgcell2-core/.gitignore は上書き・削除しない
+rsync -a --delete --exclude='.gitignore' ../lgcell2-core/pkg/ packages/lgcell2-core/
+git diff packages/lgcell2-core/package.json  # name が lgcell2-core のままであることを確かめる
+npm install                   # パッケージのリンクと package-lock.json を更新する
 ```
 
-- 生成物は手を加えずに置く（`.prettierignore` で整形の対象から外している）
+- 生成物は手を加えずに置く（`.prettierignore` と ESLint の ignores で対象から外している）
 - 置いたあと `npm run lint`（型検査を含む）と `npm run test:all` を実行する。`test:real` は実際の WASM で、webui が組み立てた回路を core が受け付けることを確かめる
 
 ## ディレクトリ構造
