@@ -16,6 +16,7 @@ import type {
   Pos,
   SimulationStatus,
 } from '../types/circuit';
+import { atom } from 'jotai';
 import { panelsAtom } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { getDef } from '../utils/circuitDefs';
@@ -58,6 +59,13 @@ export interface UseSimulationReturn {
 }
 
 const EMPTY: CellStateMap = new Map();
+
+/** タブの構成（ID・回路・パス）。ビューポート・セルサイズの変更では値が変わらない（文字列の比較） */
+const panelStructureAtom = atom((get) =>
+  get(panelsAtom)
+    .map((p) => JSON.stringify([p.id, p.circuitRef, p.instancePath ?? null]))
+    .join('\n')
+);
 const NO_BUTTONS: ButtonStateMap = new Map();
 
 /**
@@ -117,7 +125,14 @@ function panelValues(
     };
   }
   const defName = resolveInstancePath(project, path);
-  if (defName === null) return { cells: EMPTY, instanceError: null };
+  // パスが別の定義のモジュールを指すようになった（削除して同じ名前で別の定義を置いた）場合も、見つからないとして扱う
+  if (
+    defName === null ||
+    panel.circuitRef.main ||
+    defName !== panel.circuitRef.id
+  ) {
+    return { cells: EMPTY, instanceError: null };
+  }
   const pathString = path.join('/');
   const cells: CellStateMap = new Map();
   try {
@@ -182,12 +197,21 @@ export function useSimulation(
     [store]
   );
 
-  // タブを開いた・切り替えたときも、今の tick の値を出す（tick を待たない）
+  // タブを開いた・閉じた・パスが変わったとき、プロジェクトを編集したときも、今の tick の値を出す（tick を待たない）。
+  // バグ修正: 以前は panelsAtom だけを購読していた。一時停止中にモジュールを改名・削除すると、
+  // インスタンスタブの値と stale の判定が古いまま残っていた。プロジェクトも購読する。
+  // panelsAtom はパン・ズームでも変わるので、タブの構成（panelStructureAtom）だけを購読する
   useEffect(() => {
-    return store.sub(panelsAtom, () => {
+    const refresh = () => {
       const simulator = simulatorRef.current;
       if (simulator) refreshValues(simulator.getState());
-    });
+    };
+    const unsubPanels = store.sub(panelStructureAtom, refresh);
+    const unsubProject = store.sub(projectAtom, refresh);
+    return () => {
+      unsubPanels();
+      unsubProject();
+    };
   }, [store, refreshValues]);
 
   useEffect(() => {

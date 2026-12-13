@@ -160,7 +160,9 @@ export function CircuitContainer({
   );
 
   // Main に問題（Main に付いた問題と、依存先の問題）があれば開始しない
-  const mainBlocked = problems.some((p) => p.circuit.main);
+  // 一時停止中のシミュレータは開始時点の回路を持つので、再開は止めない（実行中に編集しても止まらないのと揃える）
+  const mainBlocked =
+    status === 'stopped' && problems.some((p) => p.circuit.main);
   const handleStart = useCallback(() => {
     if (mainBlocked) return;
     // 検証の debounce 中に押された場合に備え、生成に失敗したら理由を出す

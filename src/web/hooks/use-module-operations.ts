@@ -212,6 +212,14 @@ export function useModuleOperations({
       const error = validateInstanceName(project, body, sel.index, name);
       if (error) return error;
       // 開いているインスタンスタブのパスも新しい名前に追従させる（改名前の project でたどる）
+      // project を確定してから、開いているインスタンスタブのパスを追従させる（改名前の project でたどる）。
+      // 逆の順にすると、パスだけが新しくなった瞬間に古い project で解決され、値の再計算が空になる
+      commit(
+        sel.panelId,
+        sel.host,
+        sel.index,
+        renameModule(project, sel.host, sel.index, name === '' ? null : name)
+      );
       if (sel.module.name !== undefined && name !== '') {
         store.set(
           panelsAtom,
@@ -224,12 +232,6 @@ export function useModuleOperations({
           )
         );
       }
-      commit(
-        sel.panelId,
-        sel.host,
-        sel.index,
-        renameModule(project, sel.host, sel.index, name === '' ? null : name)
-      );
       return null;
     },
     [store, resolveTarget, commit]

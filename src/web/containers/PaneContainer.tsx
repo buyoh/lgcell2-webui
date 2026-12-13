@@ -139,6 +139,7 @@ function PaneInner({
     onModuleDoubleClick,
     onModuleContextMenu,
     onModuleKey,
+    readOnly,
   });
   const project = useAtomValue(projectAtom);
   const selectedModule = useAtomValue(selectedModuleViewAtom);
@@ -164,7 +165,12 @@ function PaneInner({
   const path = panel.instancePath ?? null;
   const notice = useMemo(() => {
     if (path) {
-      if (resolveInstancePath(project, path) === null) {
+      const resolved = resolveInstancePath(project, path);
+      if (
+        resolved === null ||
+        panel.circuitRef.main ||
+        resolved !== panel.circuitRef.id
+      ) {
         return `インスタンス ${path.join('/')} が見つかりません`;
       }
       if (simulationStatus === 'stopped') {

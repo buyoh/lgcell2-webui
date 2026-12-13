@@ -62,8 +62,13 @@ export function openInstanceTab(
   instancePath: string[],
   idGenerator: () => string = () => crypto.randomUUID()
 ): { panels: PanelState[]; panelId: PanelId } {
+  // パスが同じでも、別の定義を指すようになった古いタブは同一視しない
   const existing = panels.find(
-    (p) => p.instancePath && samePath(p.instancePath, instancePath)
+    (p) =>
+      p.instancePath &&
+      samePath(p.instancePath, instancePath) &&
+      !p.circuitRef.main &&
+      p.circuitRef.id === defName
   );
   if (existing) return { panels, panelId: existing.id };
   const newPanel: PanelState = {

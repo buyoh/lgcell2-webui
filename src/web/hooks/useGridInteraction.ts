@@ -45,6 +45,8 @@ export interface UseGridInteractionParams {
   onModuleContextMenu?: (index: number, event: React.MouseEvent) => void;
   /** 選択中のモジュールへのキー操作。処理したら true を返す */
   onModuleKey?: (command: ModuleKeyCommand) => boolean;
+  /** 読み取り専用（インスタンスタブ）。モジュールのドラッグを始めない（選択・ダブルクリックはできる） */
+  readOnly?: boolean;
 }
 
 /** 選択中のモジュールへのキー操作 */
@@ -154,6 +156,7 @@ export function useGridInteraction(
     onModuleDoubleClick,
     onModuleContextMenu,
     onModuleKey,
+    readOnly = false,
   } = params;
 
   const [state, dispatch] = useReducer(interactionReducer, { kind: 'idle' });
@@ -362,11 +365,11 @@ export function useGridInteraction(
     (index: number, event: React.MouseEvent) => {
       if (event.button !== 0 || event.shiftKey) return;
       onSelectModule?.(index);
-      if (mode !== 'view') return;
+      if (mode !== 'view' || readOnly) return;
       const origin = cellFromEvent(event, svgRef, cellSize);
       if (origin) dispatch({ type: 'MODULE_DRAG_START', index, origin });
     },
-    [mode, onSelectModule, svgRef, cellSize]
+    [mode, onSelectModule, svgRef, cellSize, readOnly]
   );
   const onModuleDoubleClickHandler = useCallback(
     (index: number) => {

@@ -457,6 +457,35 @@ describe('CircuitContainer', () => {
       });
     });
 
+    it('ポート数の追加を拒否した理由は、プロジェクトが変わったら消える', () => {
+      const store = setupSubCircuitStore(
+        {
+          ...project,
+          defs: {
+            ...project.defs,
+            inv: {
+              wires: [{ src: [0, 1], dst: [1, 1], kind: 'positive' }],
+              in: [[0, 0]],
+              out: [[3, 0]],
+            },
+          },
+        },
+        'inv'
+      );
+      renderContainer(store);
+      const portInput = screen.getByLabelText('入力ポート');
+      fireEvent.change(portInput, { target: { value: '2' } });
+      fireEvent.blur(portInput);
+      const reason =
+        '追加先 (0, 1) にセルがあります。ポート列を移動してから追加してください';
+      expect(screen.getByText(reason)).toBeInTheDocument();
+
+      act(() => {
+        store.set(projectAtom, { ...store.get(projectAtom), wires: [] });
+      });
+      expect(screen.queryByText(reason)).toBeNull();
+    });
+
     it('Inspector でポート数を変えると、使っているモジュールにも反映される', () => {
       const store = setupSubCircuitStore(project, 'inv');
       renderContainer(store);
@@ -501,6 +530,15 @@ describe('CircuitContainer', () => {
         },
       },
     };
+
+    it('問題の枠のあるセルでも、クリックがセルの操作に届く（枠がポインタを奪っていたバグの再現）', () => {
+      const store = setupSubCircuitStore(project, 'Sub1');
+      store.set(problemsAtom, problems);
+      renderContainer(store, new CircuitValidatorStub(problems));
+      expect(
+        document.querySelector('[data-problem-pos="5,1"]')
+      ).toHaveAttribute('pointer-events', 'none');
+    });
 
     it('問題パネルの行のクリックで、その回路のタブを開く。グリッドに問題の印とサイドバーの ⚠ が出る', () => {
       const store = createStore();
@@ -809,6 +847,29 @@ describe('CircuitContainer', () => {
       expect(
         screen.getByRole('button', { name: /問題 \(1\)/ })
       ).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('一時停止中に Main に問題ができても、再開は止めない', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      renderContainer(
+        store,
+        new CircuitValidatorStub(),
+        new SimulatorFactoryStub()
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+      fireEvent.click(screen.getByRole('button', { name: 'pause' }));
+      act(() => {
+        store.set(problemsAtom, [
+          {
+            circuit: { main: true },
+            code: 'self-loop',
+            message: '自分自身へのワイヤがあります',
+            pos: null,
+          },
+        ]);
+      });
+      expect(screen.getByRole('button', { name: 'play' })).toBeEnabled();
     });
 
     it('シミュレータを作れなければ開始せず、理由を出す', () => {

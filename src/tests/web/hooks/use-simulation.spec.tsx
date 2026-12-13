@@ -262,6 +262,60 @@ describe('useSimulation', () => {
     expect(result.current.currentTick).toBe(0);
   });
 
+  describe('一時停止中の編集（project の変更でも値を求め直す）', () => {
+    function pausedWithInstanceTab() {
+      const factory = new SimulatorFactoryStub().withInstanceCells({
+        inv0: { '0,0': true, '3,0': false },
+      });
+      const store = setupStore(
+        [makePanel('inst', { main: false, id: 'inv' }, ['inv0'])],
+        withModule
+      );
+      const view = renderSimulation(factory, store);
+      act(() => {
+        view.result.current.start();
+      });
+      act(() => view.result.current.pause());
+      return { ...view, store };
+    }
+
+    it('改名（project を先に、パスを後に書く）で stale になる', () => {
+      const { result, store } = pausedWithInstanceTab();
+      act(() => {
+        store.set(projectAtom, {
+          ...withModule,
+          modules: [{ ...withModule.modules![0], name: 'b0' }],
+        });
+        store.set(panelsAtom, [
+          makePanel('inst', { main: false, id: 'inv' }, ['b0']),
+        ]);
+      });
+      expect(result.current.getCellStates('inst').size).toBe(0);
+      expect(result.current.getInstanceError('inst')).toBe('stale');
+    });
+
+    it('モジュールの削除で値を空にする（古い値を残さない）', () => {
+      const { result, store } = pausedWithInstanceTab();
+      expect(result.current.getCellStates('inst').size).toBe(2);
+      act(() => {
+        store.set(projectAtom, { ...withModule, modules: [] });
+      });
+      expect(result.current.getCellStates('inst').size).toBe(0);
+    });
+
+    it('パスが別の定義を指すようになったインスタンスタブは値を空にする', () => {
+      const { result, store } = pausedWithInstanceTab();
+      act(() => {
+        store.set(projectAtom, {
+          ...withModule,
+          modules: [{ ...withModule.modules![0], def: 'other' }],
+          defs: { ...withModule.defs, other: withModule.defs!.inv },
+        });
+      });
+      expect(result.current.getCellStates('inst').size).toBe(0);
+    });
+  });
+
   describe('ボタンの操作', () => {
     /** (0,0) toggle、(1,0) pulse、(2,0) push */
     const withButtons: CircuitJson = {

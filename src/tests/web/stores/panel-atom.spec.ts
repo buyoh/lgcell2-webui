@@ -224,6 +224,14 @@ describe('panelAtom', () => {
       expect(other.panels).toHaveLength(2);
     });
 
+    it('パスが同じでも、別の定義を指すようになった古いタブは同一視しない', () => {
+      const gen = ids();
+      const first = openInstanceTab([], 'x', ['a0'], gen);
+      const reopened = openInstanceTab(first.panels, 'y', ['a0'], gen);
+      expect(reopened.panels).toHaveLength(2);
+      expect(reopened.panels[1].circuitRef).toEqual({ main: false, id: 'y' });
+    });
+
     it('openCircuitTab は同じ定義のインスタンスタブを編集タブと同一視しない', () => {
       const gen = ids();
       const { panels } = openInstanceTab([], 'ha', ['ha0'], gen);
