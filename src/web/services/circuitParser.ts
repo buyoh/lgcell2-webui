@@ -12,49 +12,55 @@ import { moduleBox, toPos } from '../utils/module-geometry';
 import { componentTargetKeys, toUiParts } from './ui-part-operations';
 
 /**
- * CircuitJson（1 つの回路の本体）をパースし、描画用の Circuit に変換する。
- * subPorts を渡した場合（サブ回路編集時）、ポート端子セルを cells/bounds にマージし、
- * Circuit.subPorts として付与する。
+ * 回路の本体にあるセルのキー（"x,y"）の集合。グリッドに描くセルと同じ。
+ * ワイヤの端点、モジュールの入出力ポート、コンポーネントの target、subPorts を渡せば定義の入出力ポート。
+ * 描画（parseCircuit）と貼り付けの判定（validatePaste）で共有し、両者がずれないようにする
  */
-export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
+export function existingCellKeys(
+  input: CircuitJson,
+  subPorts?: SubPorts
+): Set<string> {
   const cellSet = new Set<string>();
-  const wires: Wire[] = [];
-
   for (const w of input.wires) {
-    const src: Pos = { x: w.src[0], y: w.src[1] };
-    const dst: Pos = { x: w.dst[0], y: w.dst[1] };
-    cellSet.add(posKey(src.x, src.y));
-    cellSet.add(posKey(dst.x, dst.y));
-    wires.push({ src, dst, kind: w.kind });
+    cellSet.add(posKey(w.src[0], w.src[1]));
+    cellSet.add(posKey(w.dst[0], w.dst[1]));
   }
-
-  const modules: ModuleView[] = [];
-  (input.modules ?? []).forEach((m, index) => {
-    const inputPorts: Pos[] = m.in.map(toPos);
-    const outputPorts: Pos[] = m.out.map(toPos);
-    for (const p of [...inputPorts, ...outputPorts]) {
-      cellSet.add(posKey(p.x, p.y));
-    }
-    modules.push({
-      index,
-      def: m.def,
-      name: m.name ?? null,
-      inputPorts,
-      outputPorts,
-      box: moduleBox(m),
-    });
-  });
-
+  for (const m of input.modules ?? []) {
+    for (const [x, y] of [...m.in, ...m.out]) cellSet.add(posKey(x, y));
+  }
   // core はコンポーネントの target のセルを自動で登録するので、それに合わせる
   // （ワイヤにつながっていないボタンやライトも、セルとして描画・選択できるようにする）。
   // instance 付きの tester の target はインスタンスのローカル座標なので足さない
   for (const key of componentTargetKeys(input)) cellSet.add(key);
-
   if (subPorts) {
     for (const p of [...subPorts.inputPorts, ...subPorts.outputPorts]) {
       cellSet.add(posKey(p.x, p.y));
     }
   }
+  return cellSet;
+}
+
+/**
+ * CircuitJson（1 つの回路の本体）をパースし、描画用の Circuit に変換する。
+ * subPorts を渡した場合（サブ回路編集時）、ポート端子セルを cells/bounds にマージし、
+ * Circuit.subPorts として付与する。
+ */
+export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
+  const cellSet = existingCellKeys(input, subPorts);
+  const wires: Wire[] = input.wires.map((w) => ({
+    src: { x: w.src[0], y: w.src[1] },
+    dst: { x: w.dst[0], y: w.dst[1] },
+    kind: w.kind,
+  }));
+
+  const modules: ModuleView[] = (input.modules ?? []).map((m, index) => ({
+    index,
+    def: m.def,
+    name: m.name ?? null,
+    inputPorts: m.in.map(toPos),
+    outputPorts: m.out.map(toPos),
+    box: moduleBox(m),
+  }));
 
   const cells: Pos[] = Array.from(cellSet).map((key) => {
     const [x, y] = key.split(',').map(Number);

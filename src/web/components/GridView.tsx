@@ -25,6 +25,8 @@ import { GridParts } from './GridParts';
 import { GridBand } from './GridBand';
 import { GridProblems } from './GridProblems';
 import { GridModuleGhost, type GridModuleGhostProps } from './GridModuleGhost';
+import { GridPasteGhost } from './GridPasteGhost';
+import type { PastePlan } from '../services/circuitOperations';
 
 export interface GridViewProps {
   circuit: Circuit;
@@ -65,6 +67,13 @@ export interface GridViewProps {
   readOnly?: boolean;
   /** 配置・移動のプレビュー */
   ghost?: Omit<GridModuleGhostProps, 'cellSize' | 'showLabels'> | null;
+  /** 浮かせた貼り付け（表示する位置で計算済み） */
+  pasteGhost?: PastePlan | null;
+  /**
+   * 値が変わったら（null 以外）グリッドのコンテナにフォーカスする。
+   * 浮かせた貼り付けを始めたとき、キー（Enter・Escape・矢印）がすぐ効くようにする
+   */
+  focusToken?: unknown;
 }
 
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
@@ -83,6 +92,8 @@ export function GridView({
   panelId,
   problems = [],
   ghost = null,
+  pasteGhost = null,
+  focusToken = null,
   selectedModuleIndex = null,
   draggingModuleIndex = null,
   moduleHandlers = null,
@@ -139,6 +150,13 @@ export function GridView({
     setOffset,
     setFocusRequest,
   ]);
+
+  // Menu のフォーカス復帰に任せないのは、UI パーツのボタンの上で右クリックした場合
+  // （ボタンの mousedown が伝播を止め、フォーカスが SVG の <g> に入る）に、Menu が戻し先にできず body に落ちるため
+  useEffect(() => {
+    if (focusToken === null) return;
+    containerRef.current?.focus({ preventScroll: true });
+  }, [focusToken]);
 
   const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
 
@@ -248,6 +266,8 @@ export function GridView({
             showLabels={showLabels}
           />
         )}
+
+        {pasteGhost && <GridPasteGhost plan={pasteGhost} cellSize={cellSize} />}
 
         {selectionRect && (
           <rect

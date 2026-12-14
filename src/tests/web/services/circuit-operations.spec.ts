@@ -6,7 +6,8 @@ import {
   collectSelectedWires,
   collectRelatedWires,
   copySelection,
-  pasteSelection,
+  planPaste,
+  applyPaste,
   deleteSelectedWires,
   deleteRelatedWires,
   validateModulePlacement,
@@ -196,9 +197,34 @@ describe('copySelection', () => {
     expect(result.cells).toEqual([]);
     expect(result.wires).toEqual([]);
   });
+
+  it('ワイヤのない選択セルは cells に入らず、左上はワイヤの端点から求める（存在しないセルを貼っていたバグの再現）', () => {
+    const circuit: CircuitJson = {
+      wires: [{ src: [3, 5], dst: [4, 5], kind: 'positive' }],
+    };
+    // (1, 1) はワイヤのないセル。旧実装では cells に入り、左上が (1, 1) になっていた
+    const result = copySelection(circuit, [
+      { x: 1, y: 1 },
+      { x: 3, y: 5 },
+      { x: 4, y: 5 },
+    ]);
+    expect(result.cells).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ]);
+    expect(result.wires).toEqual([
+      { src: [0, 0], dst: [1, 0], kind: 'positive' },
+    ]);
+  });
+
+  it('コピーするワイヤがなければ空の ClipboardData を返す', () => {
+    const result = copySelection(threeWireCircuit, [{ x: 2, y: 0 }]);
+    expect(result).toEqual({ cells: [], wires: [] });
+  });
 });
 
-describe('pasteSelection', () => {
+describe('planPaste / applyPaste', () => {
+  const MAIN = { main: true } as const;
   const clipboard = {
     cells: [
       { x: 0, y: 0 },
@@ -213,43 +239,83 @@ describe('pasteSelection', () => {
     ],
   };
 
-  it('既存セルと重複しない位置へのペースト → 成功', () => {
-    const result = pasteSelection(threeWireCircuit, clipboard, {
+  it('既存セルと重複しない位置へのペースト → 置ける。applyPaste でずれたワイヤが足される', () => {
+    const plan = planPaste(threeWireCircuit, MAIN, clipboard, {
       x: 10,
       y: 10,
     });
-    assert(result.success);
-    expect(result.circuitInput.wires).toHaveLength(
-      threeWireCircuit.wires.length + 1
-    );
-    const last =
-      result.circuitInput.wires[result.circuitInput.wires.length - 1];
-    expect(last).toEqual({ src: [10, 10], dst: [11, 10], kind: 'positive' });
+    expect(plan.check).toEqual({ ok: true });
+    expect(plan.bounds).toEqual({ minX: 10, minY: 10, maxX: 11, maxY: 10 });
+    const result = applyPaste(threeWireCircuit, plan);
+    expect(result.wires).toHaveLength(threeWireCircuit.wires.length + 1);
+    expect(result.wires[result.wires.length - 1]).toEqual({
+      src: [10, 10],
+      dst: [11, 10],
+      kind: 'positive',
+    });
   });
 
-  it('既存セルと重複する位置へのペースト → 失敗、conflictingCells を返す', () => {
-    const result = pasteSelection(threeWireCircuit, clipboard, { x: 0, y: 0 });
-    assert(!result.success);
-    expect(result.conflictingCells).toContainEqual({ x: 0, y: 0 });
+  it('既存セルと重複する位置 → 置けない。重なるセルをすべて返す', () => {
+    const plan = planPaste(threeWireCircuit, MAIN, clipboard, { x: 0, y: 0 });
+    assert(!plan.check.ok);
+    expect(plan.check.cells).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ]);
+    expect(plan.check.reason).toBe('(0, 0) には既にセルがあります');
   });
 
-  it('ボタンのセル（ワイヤのない UI パーツ）へのペーストは衝突になる', () => {
+  it('ボタンのセル（ワイヤのない UI パーツ）とは重なる', () => {
     const circuit: CircuitJson = {
       wires: [],
       components: [{ type: 'toggle_btn', target: [1, 0] }],
     };
-    const result = pasteSelection(circuit, clipboard, { x: 0, y: 0 });
-    assert(!result.success);
-    expect(result.conflictingCells).toEqual([{ x: 1, y: 0 }]);
+    const plan = planPaste(circuit, MAIN, clipboard, { x: 0, y: 0 });
+    assert(!plan.check.ok);
+    expect(plan.check.cells).toEqual([{ x: 1, y: 0 }]);
   });
 
-  it('空の回路へ、オフセットを適用してペーストする', () => {
-    const result = pasteSelection(emptyCircuit, clipboard, { x: 5, y: 3 });
-    assert(result.success);
-    expect(result.circuitInput.wires[0]).toEqual({
-      src: [5, 3],
-      dst: [6, 3],
-      kind: 'positive',
+  it('モジュールの入出力ポートとは重なる（ポートを見ていなかったバグの再現）', () => {
+    const project: CircuitJson = {
+      wires: [],
+      modules: [{ def: 'inv', in: [[5, 0]], out: [[7, 0]] }],
+      defs: { inv: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
+    };
+    const onInput = planPaste(project, MAIN, clipboard, { x: 4, y: 0 });
+    assert(!onInput.check.ok);
+    expect(onInput.check.cells).toEqual([{ x: 5, y: 0 }]);
+    const onOutput = planPaste(project, MAIN, clipboard, { x: 7, y: 0 });
+    assert(!onOutput.check.ok);
+    expect(onOutput.check.cells).toEqual([{ x: 7, y: 0 }]);
+  });
+
+  describe('定義の中', () => {
+    const SUB = { main: false, id: 'sub' } as const;
+    /** 入力列 (0, 0)、出力列 (5, 0) の定義 */
+    const project: CircuitJson = {
+      wires: [],
+      defs: { sub: { wires: [], in: [[0, 0]], out: [[5, 0]] } },
+    };
+
+    it('帯の中なら置ける', () => {
+      const plan = planPaste(project, SUB, clipboard, { x: 2, y: 0 });
+      expect(plan.check).toEqual({ ok: true });
+    });
+
+    it('定義の入出力ポートとは重なる', () => {
+      const plan = planPaste(project, SUB, clipboard, { x: 4, y: 0 });
+      assert(!plan.check.ok);
+      expect(plan.check.cells).toEqual([{ x: 5, y: 0 }]);
+    });
+
+    it('帯の外には置けない', () => {
+      const plan = planPaste(project, SUB, clipboard, { x: 6, y: 0 });
+      assert(!plan.check.ok);
+      expect(plan.check.reason).toBe('(6, 0) が帯の外です');
+      expect(plan.check.cells).toEqual([
+        { x: 6, y: 0 },
+        { x: 7, y: 0 },
+      ]);
     });
   });
 });

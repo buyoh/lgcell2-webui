@@ -37,6 +37,7 @@ import { useSimulation } from '../hooks/useSimulation';
 import { useProjectValidation } from '../hooks/use-project-validation';
 import { useDefManagement } from '../hooks/use-def-management';
 import { useModuleOperations } from '../hooks/use-module-operations';
+import { usePasteSession } from '../hooks/use-paste-session';
 import { problemsAtom } from '../stores/problem-atom';
 import { Toolbar } from '../components/Toolbar';
 import { ExecutionPanel } from '../components/ExecutionPanel';
@@ -56,8 +57,8 @@ import type { DefSummary } from '../components/CircuitListSidebar';
 import { PaneContainer } from './PaneContainer';
 import { InspectorContainer } from './InspectorContainer';
 import {
+  collectSelectedWires,
   copySelection,
-  pasteSelection,
   deleteSelectedWires,
   deleteRelatedWires,
   addModule,
@@ -294,7 +295,13 @@ export function CircuitContainer({
   );
   const [clipboard, setClipboard] = useAtom(clipboardAtom);
   const [contextMenu, setContextMenu] = useState<
-    | { x: number; y: number; kind: 'cells' }
+    | {
+        x: number;
+        y: number;
+        kind: 'cells';
+        /** 右クリックしたセル（貼り付けを始める位置）。求められなければ null */
+        cell: Pos | null;
+      }
     | {
         x: number;
         y: number;
@@ -322,23 +329,40 @@ export function CircuitContainer({
   }, [mode, setViewSelectedCells, setPlacementTarget]);
 
   const handleCopy = useCallback(() => {
-    if (viewSelectedCells.length === 0) return;
     const data = copySelection(circuitInput, viewSelectedCells);
+    // コピーできるワイヤがなければクリップボードを変えない（空のクリップボードで Paste が空振りしないように）
+    if (data.wires.length === 0) return;
     setClipboard(data);
   }, [viewSelectedCells, circuitInput, setClipboard]);
 
-  const handlePaste = useCallback(() => {
-    if (!clipboard || !contextMenu || readOnly) return;
-    // グリッド座標 (0,0) を左上として貼り付ける（コンテキストメニューの位置は使わない）
-    const result = pasteSelection(circuitInput, clipboard, { x: 0, y: 0 });
-    if (result.success) {
-      setCircuitInput(result.circuitInput);
-    } else {
-      setErrorMessage(
-        'Cannot paste: cells already exist at the target position.'
-      );
-    }
-  }, [clipboard, contextMenu, circuitInput, setCircuitInput, readOnly]);
+  // 貼り付けは、確定するまで回路に書き込まない「浮かせた」状態で始める
+  const paste = usePasteSession({
+    activePanelId,
+    readOnly,
+    effectiveMode,
+    onEditError: setErrorMessage,
+  });
+  const pasteHandlers = useMemo(
+    () => ({
+      onMoveBy: paste.moveBy,
+      onCommit: (fromClick: boolean) => {
+        paste.commit({ reportError: fromClick });
+      },
+      onCancel: paste.cancel,
+    }),
+    [paste.moveBy, paste.commit, paste.cancel]
+  );
+
+  // バグ修正: 旧実装は `!contextMenu` なら何もせず（メニュー以外から呼べない）、
+  // 貼り付け先は常にグリッド座標 (0, 0) だった（表示中の場所と無関係で、原点付近が埋まっていれば必ず失敗）。
+  // 右クリックしたセルを左上として浮かせ、利用者が位置を決めてから確定する
+  const handlePasteAt = useCallback(
+    (cell: Pos | null) => {
+      if (cell === null) return;
+      paste.start(cell);
+    },
+    [paste.start]
+  );
 
   // ワイヤの削除に続けて、選択したセルの UI パーツを取り除く。どちらかが変われば書き戻す
   const deleteWithParts = useCallback(
@@ -506,11 +530,16 @@ export function CircuitContainer({
                 onModuleKey={(command) =>
                   moduleOps.handleKey(activePanelId, command)
                 }
+                pasteHandlers={pasteHandlers}
                 onNavigateInstance={handleNavigateInstance}
-                onContextMenu={(e) => {
-                  e.preventDefault();
+                onContextMenu={(e, cell) => {
                   if (effectiveMode !== 'view') return;
-                  setContextMenu({ x: e.clientX, y: e.clientY, kind: 'cells' });
+                  setContextMenu({
+                    x: e.clientX,
+                    y: e.clientY,
+                    kind: 'cells',
+                    cell,
+                  });
                 }}
                 onClearSelection={() => setViewSelectedCells([])}
               />
@@ -586,9 +615,12 @@ export function CircuitContainer({
               : cellMenuGroups({
                   readOnly,
                   hasSelection: viewSelectedCells.length > 0,
+                  canCopy:
+                    collectSelectedWires(circuitInput, viewSelectedCells)
+                      .length > 0,
                   hasClipboard: clipboard !== null,
                   onCopy: handleCopy,
-                  onPaste: handlePaste,
+                  onPaste: () => handlePasteAt(contextMenu.cell),
                   onDelete: handleDelete,
                   onDeleteWithRelated: handleDeleteWithRelated,
                 })

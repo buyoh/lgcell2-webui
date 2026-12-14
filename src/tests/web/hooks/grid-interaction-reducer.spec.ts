@@ -170,3 +170,45 @@ describe('interactionReducer', () => {
     });
   });
 });
+
+describe('浮かせた貼り付けのドラッグ', () => {
+  const start: InteractionAction = {
+    type: 'PASTE_DRAG_START',
+    startX: 100,
+    startY: 100,
+    pitch: 60,
+  };
+  const moveTo = (clientX: number, clientY: number): InteractionAction => ({
+    type: 'PASTE_DRAG_MOVE',
+    clientX,
+    clientY,
+  });
+
+  it('idle・cell-selected から始め、ほかのドラッグ中は始めない', () => {
+    expect(interactionReducer(idle, start)).toMatchObject({
+      kind: 'paste-dragging',
+      delta: { x: 0, y: 0 },
+    });
+    expect(interactionReducer(cellSelected, start).kind).toBe('paste-dragging');
+    expect(interactionReducer(dragging, start)).toBe(dragging);
+    expect(interactionReducer(rectSelecting, start)).toBe(rectSelecting);
+  });
+
+  it('移動量をピッチで割って丸める。丸めた値が変わらなければ同じ state を返す', () => {
+    const s1 = interactionReducer(idle, start);
+    const s2 = interactionReducer(s1, moveTo(100 + 89, 100 - 31));
+    expect(s2).toMatchObject({ delta: { x: 1, y: -1 } });
+    expect(interactionReducer(s2, moveTo(100 + 80, 100 - 40))).toBe(s2);
+    // 開始位置へ戻すと 0（-0 にならない）
+    expect(interactionReducer(s2, moveTo(95, 105))).toMatchObject({
+      delta: { x: 0, y: 0 },
+    });
+  });
+
+  it('MOUSE_UP で idle に戻り、ドラッグ中はセルのクリック・Shift の mousedown を無視する', () => {
+    const s1 = interactionReducer(idle, start);
+    expect(interactionReducer(s1, cellClick(1, 1))).toBe(s1);
+    expect(interactionReducer(s1, shiftMouseDown)).toBe(s1);
+    expect(interactionReducer(s1, { type: 'MOUSE_UP' })).toEqual(idle);
+  });
+});

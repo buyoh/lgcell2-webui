@@ -86,5 +86,6 @@ $svg-module-hit-width: 8;    // モジュールの枠線の当たり判定の太
 $svg-port-index-font-size: 9px; // 箱の中のポート番号
 $svg-problem-dash:    3 2;   // 問題のセルの破線
 $svg-ghost-dash:      6 3;   // ゴーストの破線
+$svg-paste-dash:      6 3;   // 浮かせた貼り付けの枠・セル・ワイヤの破線
 // 帯の斜線の間隔・ラベルのタブの高さのように SVG の位置の計算に使う値は、SCSS では参照されないので
 // utils/gridGeometry.ts の定数（BAND_HATCH_SIZE・MODULE_LABEL_HEIGHT）だけに置く（二重に持つとずれに気付けない）

@@ -128,6 +128,13 @@ $grid-ghost-valid-fill:     rgba($-violet-500, 0.15); // 同・ポートセル�
 $grid-ghost-invalid:        $-red-500;               // 置けないゴーストの枠・理由の地
 $grid-ghost-invalid-fill:   rgba($-red-500, 0.25);   // 違反したセルの塗り
 $grid-ghost-invalid-text:   $-white;                 // 置けない理由の文字
+// 浮かせた貼り付けのゴースト（配置のゴーストと揃えるが、用途が違うので別の変数）
+$grid-paste-valid:          $-violet-500;             // 置ける貼り付けの枠・セル
+$grid-paste-valid-fill:     rgba($-violet-500, 0.15); // 同・セルの塗り
+$grid-paste-area-fill:      rgba($-violet-500, 0.05); // 外接矩形の地（つかめる範囲）
+$grid-paste-invalid:        $-red-500;                // 置けない貼り付けの枠・理由の地
+$grid-paste-invalid-fill:   rgba($-red-500, 0.25);    // 重なるセルの塗り
+$grid-paste-invalid-text:   $-white;                  // 置けない理由の文字
 // UI パーツ（ボタン・ライト）
 $grid-part-button:              $-slate-700;   // ボタンの枠
 $grid-part-button-fill:         $-silver-300;  // ボタンの地

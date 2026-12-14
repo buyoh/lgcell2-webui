@@ -1,0 +1,63 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+// 外接矩形。中全体がドラッグでつかめる範囲
+.area {
+  fill: $grid-paste-area-fill;
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $svg-paste-dash;
+  cursor: move;
+}
+
+.cell {
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $svg-paste-dash;
+  pointer-events: none;
+}
+
+.wire {
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $svg-paste-dash;
+  pointer-events: none;
+}
+
+.valid {
+  .area {
+    stroke: $grid-paste-valid;
+  }
+
+  .cell {
+    fill: $grid-paste-valid-fill;
+    stroke: $grid-paste-valid;
+  }
+}
+
+.invalid {
+  .area {
+    stroke: $grid-paste-invalid;
+  }
+
+  .cell {
+    fill: none;
+    stroke: $grid-paste-invalid;
+  }
+}
+
+.bad {
+  fill: $grid-paste-invalid-fill;
+  stroke: $grid-paste-invalid;
+  stroke-width: $svg-stroke-base;
+  pointer-events: none;
+}
+
+.reasonBg {
+  fill: $grid-paste-invalid;
+  rx: $radius-sm;
+  pointer-events: none;
+}
+
+.reason {
+  fill: $grid-paste-invalid-text;
+  font-size: $svg-label-font-size;
+  pointer-events: none;
+}

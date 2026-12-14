@@ -18,8 +18,8 @@ export interface GridWiresProps {
   cellSize: number;
 }
 
-/** ArrowMarker — ワイヤの終端に付ける矢頭の定義 */
-function ArrowMarker({
+/** ArrowMarker — ワイヤの終端に付ける矢頭の定義（貼り付けのゴーストでも使う） */
+export function ArrowMarker({
   id,
   className,
 }: {

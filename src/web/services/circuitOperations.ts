@@ -10,6 +10,7 @@ import { getDef, hasCircularDependency } from '../utils/circuitDefs';
 import {
   applyCircuitInput,
   resolveCircuitInput,
+  resolveSubPorts,
 } from '../utils/circuitResolver';
 import {
   bandOf,
@@ -20,13 +21,9 @@ import {
   type ModulePorts,
 } from '../utils/module-geometry';
 import { componentTargetKeys, inputTargetKeys } from './ui-part-operations';
+import { existingCellKeys } from './circuitParser';
 
 export type { ClipboardData };
-
-/** ペースト操作の結果 */
-export type PasteResult =
-  | { success: true; circuitInput: CircuitJson }
-  | { success: false; conflictingCells: Pos[] };
 
 /** Wire を追加する。同一 src/dst/kind が既に存在する場合は null を返す。 */
 export function addWire(
@@ -114,20 +111,35 @@ export function collectRelatedWires(
   );
 }
 
-/** 選択セルとワイヤからクリップボードデータを生成する。 */
+/**
+ * 選択セルとワイヤからクリップボードデータを生成する。
+ * cells はコピーするワイヤ（両端が選択の中）の端点だけにし、左上もそのセルから求める。
+ *
+ * バグ修正: 旧実装は選択セルをすべて cells に入れていた。貼り付けで回路に足すのはワイヤだけなので、
+ * ワイヤのないセルは貼り付け後に存在しないのに、重なりの判定には使われ、実在しない重なりで失敗していた。
+ * コピーするワイヤがなければ空のクリップボードを返す（呼び出し側はクリップボードを変えない）
+ */
 export function copySelection(
   circuitInput: CircuitJson,
   selectedCells: Pos[]
 ): ClipboardData {
-  if (selectedCells.length === 0) {
-    return { cells: [], wires: [] };
-  }
-
-  const minX = Math.min(...selectedCells.map((c) => c.x));
-  const minY = Math.min(...selectedCells.map((c) => c.y));
-
-  const cells = selectedCells.map((c) => ({ x: c.x - minX, y: c.y - minY }));
   const selectedWires = collectSelectedWires(circuitInput, selectedCells);
+  if (selectedWires.length === 0) return { cells: [], wires: [] };
+
+  const keys = new Set<string>();
+  const endpoints: Pos[] = [];
+  for (const w of selectedWires) {
+    for (const [x, y] of [w.src, w.dst]) {
+      const key = posKey(x, y);
+      if (keys.has(key)) continue;
+      keys.add(key);
+      endpoints.push({ x, y });
+    }
+  }
+  const minX = Math.min(...endpoints.map((c) => c.x));
+  const minY = Math.min(...endpoints.map((c) => c.y));
+
+  const cells = endpoints.map((c) => ({ x: c.x - minX, y: c.y - minY }));
   const wires = selectedWires.map((w) => ({
     src: [w.src[0] - minX, w.src[1] - minY] as [number, number],
     dst: [w.dst[0] - minX, w.dst[1] - minY] as [number, number],
@@ -137,45 +149,96 @@ export function copySelection(
   return { cells, wires };
 }
 
-/** クリップボードデータを targetPos を左上として貼り付ける。 */
-export function pasteSelection(
-  circuitInput: CircuitJson,
+/** 貼り付けの計算結果。ゴースト（描画）と確定の両方で使う */
+export interface PastePlan {
+  /** 置く位置のセル（クリップボードの cells をアンカーだけずらしたもの） */
+  cells: Pos[];
+  /** 置く位置のワイヤ */
+  wires: WireJson[];
+  /** 外接矩形（ゴーストの枠・当たり判定に使う） */
+  bounds: { minX: number; minY: number; maxX: number; maxY: number };
+  /** 置けるか。置けないときは理由と強調するセル */
+  check: PlacementCheck;
+}
+
+/** clipboard の左上を anchor に置いたときのセル・ワイヤと、置けるかどうか */
+export function planPaste(
+  project: CircuitJson,
+  host: CircuitRef,
   clipboard: ClipboardData,
-  targetPos: Pos
-): PasteResult {
-  // 貼り付けたワイヤが UI パーツ・入出力コンポーネントのセルに入らないよう、target も既存セルに含める
-  const existingCells = componentTargetKeys(circuitInput);
-  for (const w of circuitInput.wires) {
-    existingCells.add(posKey(w.src[0], w.src[1]));
-    existingCells.add(posKey(w.dst[0], w.dst[1]));
-  }
-
-  const conflictingCells: Pos[] = [];
-  for (const c of clipboard.cells) {
-    const px = c.x + targetPos.x;
-    const py = c.y + targetPos.y;
-    if (existingCells.has(posKey(px, py))) {
-      conflictingCells.push({ x: px, y: py });
-    }
-  }
-
-  if (conflictingCells.length > 0) {
-    return { success: false, conflictingCells };
-  }
-
-  const newWires: WireJson[] = clipboard.wires.map((w) => ({
-    src: [w.src[0] + targetPos.x, w.src[1] + targetPos.y] as [number, number],
-    dst: [w.dst[0] + targetPos.x, w.dst[1] + targetPos.y] as [number, number],
+  anchor: Pos
+): PastePlan {
+  const cells = clipboard.cells.map((c) => ({
+    x: c.x + anchor.x,
+    y: c.y + anchor.y,
+  }));
+  const wires: WireJson[] = clipboard.wires.map((w) => ({
+    src: [w.src[0] + anchor.x, w.src[1] + anchor.y],
+    dst: [w.dst[0] + anchor.x, w.dst[1] + anchor.y],
     kind: w.kind,
   }));
-
+  const xs = cells.map((c) => c.x);
+  const ys = cells.map((c) => c.y);
+  const bounds =
+    cells.length === 0
+      ? { minX: anchor.x, minY: anchor.y, maxX: anchor.x, maxY: anchor.y }
+      : {
+          minX: Math.min(...xs),
+          minY: Math.min(...ys),
+          maxX: Math.max(...xs),
+          maxY: Math.max(...ys),
+        };
   return {
-    success: true,
-    circuitInput: {
-      ...circuitInput,
-      wires: [...circuitInput.wires, ...newWires],
-    },
+    cells,
+    wires,
+    bounds,
+    check: validatePaste(project, host, cells),
   };
+}
+
+/**
+ * 貼り付けの可否を、host の本体だけを見て判定する。
+ * 方針: 貼り付けでは既存のセルにつながない。既存のセル（グリッドに描くセルと同じ。モジュール・定義のポートを含む）と
+ * 重なる位置には置けない。ポートへのワイヤには仕様上合法なものもあるが、貼り付けで意図せずつながると気付きにくく、
+ * 出力ポートへの入力ワイヤなどは core のエラーになるため。定義の中では帯の外にも置けない。
+ * 最終的な正しさは CircuitValidator（core）が判定する
+ */
+export function validatePaste(
+  project: CircuitJson,
+  host: CircuitRef,
+  cells: Pos[]
+): PlacementCheck {
+  const body = resolveCircuitInput(project, host);
+  const existing = existingCellKeys(body, resolveSubPorts(project, host));
+  const overlapping = cells.filter((c) => existing.has(posKey(c.x, c.y)));
+  if (overlapping.length > 0) {
+    const [first] = overlapping;
+    return rejected(
+      `(${first.x}, ${first.y}) には既にセルがあります`,
+      overlapping
+    );
+  }
+
+  if (!host.main) {
+    const def = getDef(project, host.id);
+    if (def) {
+      const band = bandOf(def);
+      const outside = cells.filter((c) => !isInsideBand(band, c));
+      if (outside.length > 0) {
+        const [first] = outside;
+        return rejected(`(${first.x}, ${first.y}) が帯の外です`, outside);
+      }
+    }
+  }
+  return { ok: true };
+}
+
+/** 判定済みの貼り付け（planPaste の結果）のワイヤを足す。ここでは判定しない */
+export function applyPaste(
+  circuitInput: CircuitJson,
+  plan: PastePlan
+): CircuitJson {
+  return { ...circuitInput, wires: [...circuitInput.wires, ...plan.wires] };
 }
 
 /** 両端点が選択セルであるワイヤを削除する。削除する Wire が無い場合は null を返す。 */

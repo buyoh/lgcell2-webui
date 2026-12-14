@@ -13,7 +13,18 @@ export type InteractionState =
     }
   | { kind: 'rectangle-selecting'; rect: SelectionRect }
   /** モジュールの枠線・ラベルを押してドラッグ中。origin は押したセル、current はポインタの下のセル */
-  | { kind: 'module-dragging'; index: number; origin: Pos; current: Pos };
+  | { kind: 'module-dragging'; index: number; origin: Pos; current: Pos }
+  /**
+   * 浮かせた貼り付けの枠を押してドラッグ中。ずれはポインタの移動量（画面の px）をピッチで割って丸める。
+   * 押したセルを座標から求めないので、座標変換のない jsdom でも動く。ピッチは開始時の値（ドラッグ中のズームで飛ばない）
+   */
+  | {
+      kind: 'paste-dragging';
+      startX: number;
+      startY: number;
+      pitch: number;
+      delta: Pos;
+    };
 
 /** グリッド操作のアクション */
 export type InteractionAction =
@@ -28,6 +39,8 @@ export type InteractionAction =
   | { type: 'RECT_SELECT_START'; svgPoint: { x: number; y: number } }
   | { type: 'MODULE_DRAG_START'; index: number; origin: Pos }
   | { type: 'MODULE_DRAG_MOVE'; current: Pos }
+  | { type: 'PASTE_DRAG_START'; startX: number; startY: number; pitch: number }
+  | { type: 'PASTE_DRAG_MOVE'; clientX: number; clientY: number }
   | { type: 'MOUSE_UP' }
   | { type: 'CLEAR' };
 
@@ -36,7 +49,8 @@ function isAnyDrag(state: InteractionState): boolean {
   return (
     state.kind === 'dragging' ||
     state.kind === 'rectangle-selecting' ||
-    state.kind === 'module-dragging'
+    state.kind === 'module-dragging' ||
+    state.kind === 'paste-dragging'
   );
 }
 
@@ -98,6 +112,28 @@ export function interactionReducer(
         return state;
       }
       return { ...state, current: action.current };
+
+    case 'PASTE_DRAG_START':
+      if (state.kind !== 'idle' && state.kind !== 'cell-selected') {
+        return state;
+      }
+      return {
+        kind: 'paste-dragging',
+        startX: action.startX,
+        startY: action.startY,
+        pitch: action.pitch,
+        delta: { x: 0, y: 0 },
+      };
+
+    case 'PASTE_DRAG_MOVE': {
+      if (state.kind !== 'paste-dragging') return state;
+      // `|| 0` で -0 を 0 にする（差分を比べる・テストで等価を見るときに紛れない）
+      const x = Math.round((action.clientX - state.startX) / state.pitch) || 0;
+      const y = Math.round((action.clientY - state.startY) / state.pitch) || 0;
+      // 丸めたずれが変わらなければ同じ state を返す（mousemove ごとに貼り付けの計算をし直さない）
+      if (x === state.delta.x && y === state.delta.y) return state;
+      return { ...state, delta: { x, y } };
+    }
 
     case 'MOUSE_UP':
       return isAnyDrag(state) ? { kind: 'idle' } : state;

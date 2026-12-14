@@ -52,6 +52,7 @@ export function ContextMenu({
 /** セル用の項目の組 */
 export function cellMenuGroups({
   hasSelection,
+  canCopy = hasSelection,
   hasClipboard,
   readOnly = false,
   onCopy,
@@ -60,6 +61,8 @@ export function cellMenuGroups({
   onDeleteWithRelated,
 }: {
   hasSelection: boolean;
+  /** コピーできるワイヤ（両端が選択の中）があるか。省略時は hasSelection */
+  canCopy?: boolean;
   hasClipboard: boolean;
   /** 読み取り専用のパネル（インスタンスタブ）なら編集の項目を無効にする */
   readOnly?: boolean;
@@ -70,7 +73,14 @@ export function cellMenuGroups({
 }): ContextMenuItem[][] {
   return [
     [
-      { label: 'Copy', disabled: !hasSelection, onSelect: onCopy },
+      {
+        label: 'Copy',
+        disabled: !canCopy,
+        // 選択はあるがコピーできるワイヤがない（無反応に見えないよう理由を出す）
+        title:
+          hasSelection && !canCopy ? '選択の中にワイヤがありません' : undefined,
+        onSelect: onCopy,
+      },
       {
         label: 'Paste',
         disabled: !hasClipboard || readOnly,

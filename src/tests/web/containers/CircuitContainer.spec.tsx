@@ -15,7 +15,11 @@ import {
   partKindAtom,
   placementTargetAtom,
 } from '../../../web/stores/editorAtom';
-import { viewSelectedCellsAtom } from '../../../web/stores/selectionAtom';
+import {
+  clipboardAtom,
+  viewSelectedCellsAtom,
+} from '../../../web/stores/selectionAtom';
+import { pasteSessionAtom } from '../../../web/stores/paste-atom';
 import { problemsAtom } from '../../../web/stores/problem-atom';
 import type { CircuitProblem } from '../../../web/types/circuit';
 import type { CircuitJson } from 'lgcell2-core';
@@ -920,6 +924,326 @@ describe('CircuitContainer', () => {
       expect(screen.getByRole('status')).toHaveTextContent(
         '開始後に追加・改名されたインスタンスです。リセットすると表示します'
       );
+    });
+  });
+
+  describe('浮かせた貼り付け', () => {
+    // (1,1)→(2,1) をコピーする元。(5,1)→(6,1) は重なりの確認用
+    const project: CircuitJson = {
+      wires: [
+        { src: [1, 1], dst: [2, 1], kind: 'positive' },
+        { src: [5, 1], dst: [6, 1], kind: 'negative' },
+      ],
+    };
+
+    function cellEl(x: number, y: number): Element {
+      const el = document.querySelector(`[data-cell="${x},${y}"]`);
+      expect(el).not.toBeNull();
+      return el!;
+    }
+
+    function grid(): Element {
+      return cellEl(0, 0).closest('[tabindex="0"]')!;
+    }
+
+    function menuItem(name: string): HTMLElement {
+      return screen.getByRole('menuitem', { name });
+    }
+
+    /** 浮いたセルの座標（"x,y"） */
+    function ghostCells(): string[] {
+      return [...document.querySelectorAll('[data-paste-cell]')].map(
+        (el) => el.getAttribute('data-paste-cell')!
+      );
+    }
+
+    /** (1,1)→(2,1) を選んでコピーした状態にする */
+    function setupCopied(store = createStore()) {
+      store.set(projectAtom, project);
+      renderContainer(store);
+      // マウント時のモード変更の effect が選択をクリアするので、描画の後で選択する
+      act(() => {
+        store.set(viewSelectedCellsAtom, [
+          { x: 1, y: 1 },
+          { x: 2, y: 1 },
+        ]);
+      });
+      fireEvent.contextMenu(cellEl(1, 1));
+      fireEvent.click(menuItem('Copy'));
+      return store;
+    }
+
+    function pasteAt(x: number, y: number): void {
+      fireEvent.contextMenu(cellEl(x, y));
+      fireEvent.click(menuItem('Paste'));
+    }
+
+    it('右クリックしたセルを左上として浮かせ、回路はまだ変えない（常に (0, 0) に貼っていたバグの再現）', () => {
+      const store = setupCopied();
+      pasteAt(3, 3);
+      expect(ghostCells()).toEqual(['3,3', '4,3']);
+      expect(store.get(projectAtom).wires).toEqual(project.wires);
+      // キーがすぐ効くよう、グリッドにフォーカスを移す
+      expect(document.activeElement).toBe(grid());
+    });
+
+    it('枠をドラッグすると、ポインタの移動量の分だけ動く', () => {
+      setupCopied();
+      pasteAt(3, 3);
+      const area = document.querySelector('[data-paste-area]')!;
+      fireEvent.mouseDown(area, { button: 0, clientX: 100, clientY: 100 });
+      // セルの大きさ（既定 60）の 2 つ分右、1 つ分下
+      fireEvent.mouseMove(area, { clientX: 220, clientY: 160 });
+      expect(ghostCells()).toEqual(['5,4', '6,4']);
+      fireEvent.mouseUp(area, { clientX: 220, clientY: 160 });
+      expect(ghostCells()).toEqual(['5,4', '6,4']);
+    });
+
+    it('矢印キーで 1 セル動かし、Enter で確定する。貼ったセルが選択される', () => {
+      const store = setupCopied();
+      pasteAt(3, 3);
+      fireEvent.keyDown(grid(), { key: 'ArrowDown' });
+      fireEvent.keyDown(grid(), { key: 'Enter' });
+      expect(store.get(projectAtom).wires).toEqual([
+        ...project.wires,
+        { src: [3, 4], dst: [4, 4], kind: 'positive' },
+      ]);
+      expect(store.get(viewSelectedCellsAtom)).toEqual([
+        { x: 3, y: 4 },
+        { x: 4, y: 4 },
+      ]);
+      expect(ghostCells()).toEqual([]);
+    });
+
+    it('重なる位置では Enter で確定せず、浮かせたまま理由を出す', () => {
+      const store = setupCopied();
+      pasteAt(5, 1);
+      expect(document.querySelector('[data-paste-ghost]')).toHaveAttribute(
+        'data-paste-ghost',
+        'invalid'
+      );
+      expect(screen.getByText('(5, 1) には既にセルがあります')).toBeDefined();
+      fireEvent.keyDown(grid(), { key: 'Enter' });
+      expect(store.get(projectAtom).wires).toEqual(project.wires);
+      expect(ghostCells()).toEqual(['5,1', '6,1']);
+    });
+
+    it('枠の外の左クリックで確定する。重なっていれば ErrorPopup にも理由を出す', () => {
+      const store = setupCopied();
+      pasteAt(5, 1);
+      fireEvent.mouseDown(cellEl(10, 5), { button: 0 });
+      expect(store.get(projectAtom).wires).toEqual(project.wires);
+      // ゴーストの理由と ErrorPopup の 2 か所
+      expect(screen.getAllByText('(5, 1) には既にセルがあります')).toHaveLength(
+        2
+      );
+
+      fireEvent.keyDown(grid(), { key: 'ArrowDown' });
+      fireEvent.mouseDown(cellEl(10, 5), { button: 0 });
+      expect(store.get(projectAtom).wires).toHaveLength(3);
+      expect(ghostCells()).toEqual([]);
+    });
+
+    it('Escape で取り消す。クリップボードは残り、もう一度貼れる', () => {
+      const store = setupCopied();
+      pasteAt(3, 3);
+      fireEvent.keyDown(grid(), { key: 'Escape' });
+      expect(ghostCells()).toEqual([]);
+      expect(store.get(projectAtom).wires).toEqual(project.wires);
+      expect(store.get(clipboardAtom)).not.toBeNull();
+      pasteAt(8, 3);
+      expect(ghostCells()).toEqual(['8,3', '9,3']);
+    });
+
+    it.each([
+      ['右クリック', { button: 2 }],
+      ['macOS の Ctrl+クリック', { button: 0, ctrlKey: true }],
+    ])('%s で取り消し、セルのメニューは開かない', (_, init) => {
+      setupCopied();
+      pasteAt(3, 3);
+      fireEvent.mouseDown(cellEl(10, 5), init);
+      fireEvent.contextMenu(cellEl(10, 5));
+      expect(ghostCells()).toEqual([]);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('Delete で取り消す', () => {
+      setupCopied();
+      pasteAt(3, 3);
+      fireEvent.keyDown(grid(), { key: 'Delete' });
+      expect(ghostCells()).toEqual([]);
+    });
+
+    it('SVG の外で離したら、ドラッグだけを取り消して元の位置に残す', () => {
+      setupCopied();
+      pasteAt(3, 3);
+      const area = document.querySelector('[data-paste-area]')!;
+      fireEvent.mouseDown(area, { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(area, { clientX: 220, clientY: 100 });
+      fireEvent.mouseUp(window, { clientX: 220, clientY: 100 });
+      expect(ghostCells()).toEqual(['3,3', '4,3']);
+    });
+
+    it('枠のドラッグ中の Enter は扱わない（見えている位置と違う位置に書き込まない）', () => {
+      const store = setupCopied();
+      pasteAt(3, 3);
+      const area = document.querySelector('[data-paste-area]')!;
+      fireEvent.mouseDown(area, { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(area, { clientX: 220, clientY: 100 });
+      fireEvent.keyDown(grid(), { key: 'Enter' });
+      expect(store.get(projectAtom).wires).toEqual(project.wires);
+      fireEvent.mouseUp(area, { clientX: 220, clientY: 100 });
+      fireEvent.keyDown(grid(), { key: 'Enter' });
+      expect(store.get(projectAtom).wires).toContainEqual({
+        src: [5, 3],
+        dst: [6, 3],
+        kind: 'positive',
+      });
+    });
+
+    it('左クリックで確定した後の右クリックでは、セルのメニューが開く', () => {
+      setupCopied();
+      pasteAt(3, 3);
+      fireEvent.mouseDown(cellEl(10, 5), { button: 0 });
+      expect(ghostCells()).toEqual([]);
+      fireEvent.contextMenu(cellEl(10, 5));
+      expect(screen.getByRole('menu')).toBeDefined();
+    });
+
+    it('浮かせている間にタブを切り替えると取り消す', () => {
+      const store = createStore();
+      const other: PanelState = {
+        ...createDefaultPanel(() => 'other-panel-id'),
+        circuitRef: { main: false, id: 'sub' },
+      };
+      const main = createDefaultPanel(() => 'main-panel-id');
+      store.set(panelsAtom, [main, other]);
+      store.set(activePanelIdAtom, main.id);
+      store.set(projectAtom, {
+        ...project,
+        defs: { sub: { wires: [], in: [[0, 0]], out: [[5, 0]] } },
+      });
+      setupCopied(store);
+      pasteAt(3, 3);
+      expect(store.get(pasteSessionAtom)).not.toBeNull();
+      act(() => {
+        store.set(activePanelIdAtom, other.id);
+      });
+      expect(store.get(pasteSessionAtom)).toBeNull();
+    });
+
+    it('浮かせている間にモジュールの枠を右クリックしても、モジュールのメニューは開かない（取り消した後にメニューが開いていたバグの再現）', () => {
+      const store = createStore();
+      store.set(projectAtom, {
+        ...project,
+        modules: [{ name: 'inv0', def: 'inv', in: [[10, 3]], out: [[12, 3]] }],
+        defs: { inv: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
+      });
+      renderContainer(store);
+      act(() => {
+        store.set(viewSelectedCellsAtom, [
+          { x: 1, y: 1 },
+          { x: 2, y: 1 },
+        ]);
+      });
+      fireEvent.contextMenu(cellEl(1, 1));
+      fireEvent.click(menuItem('Copy'));
+      pasteAt(3, 3);
+      // 浮かせている間はモジュールの当たり判定がないので、mousedown は下のセルに届く。
+      // 取り消しで当たり判定が戻り、続く contextmenu はモジュールの枠に届く（ブラウザでの順序）
+      expect(
+        document.querySelector('[data-module-index="0"] [data-module-hit]')
+      ).toBeNull();
+      fireEvent.mouseDown(cellEl(10, 3), { button: 2 });
+      const hit = document.querySelector(
+        '[data-module-index="0"] [data-module-hit]'
+      );
+      expect(hit).not.toBeNull();
+      fireEvent.contextMenu(hit!);
+      expect(ghostCells()).toEqual([]);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('浮かせている間に Toolbar で Positive にすると取り消す', () => {
+      const store = setupCopied();
+      pasteAt(3, 3);
+      fireEvent.click(screen.getByRole('button', { name: 'Positive' }));
+      expect(ghostCells()).toEqual([]);
+      expect(store.get(pasteSessionAtom)).toBeNull();
+    });
+
+    it('定義のタブで、帯の外に出る位置には置けない', () => {
+      // 入力列 (0,0)、出力列 (5,0) の定義。(2,0)→(3,0) をコピーして (6,2) に貼る
+      const store = setupSubCircuitStore(
+        {
+          wires: [],
+          defs: {
+            sub: {
+              wires: [{ src: [2, 0], dst: [3, 0], kind: 'positive' }],
+              in: [[0, 0]],
+              out: [[5, 0]],
+            },
+          },
+        },
+        'sub'
+      );
+      renderContainer(store);
+      act(() => {
+        store.set(viewSelectedCellsAtom, [
+          { x: 2, y: 0 },
+          { x: 3, y: 0 },
+        ]);
+      });
+      fireEvent.contextMenu(cellEl(2, 0));
+      fireEvent.click(menuItem('Copy'));
+      pasteAt(6, 2);
+      fireEvent.keyDown(grid(), { key: 'Enter' });
+      expect(screen.getByText('(6, 2) が帯の外です')).toBeDefined();
+      expect(store.get(projectAtom).defs!.sub.wires).toHaveLength(1);
+    });
+
+    it('コピーできるワイヤがない選択では Copy が無効', () => {
+      const store = createStore();
+      store.set(projectAtom, project);
+      renderContainer(store);
+      act(() => {
+        store.set(viewSelectedCellsAtom, [{ x: 2, y: 1 }]);
+      });
+      fireEvent.contextMenu(cellEl(2, 1));
+      expect(menuItem('Copy')).toBeDisabled();
+      expect(menuItem('Copy')).toHaveAttribute(
+        'title',
+        '選択の中にワイヤがありません'
+      );
+    });
+
+    it('シミュレーション中、浮かせている間は UI パーツのボタンを押せず、クリックは確定になる', () => {
+      const store = createStore();
+      store.set(projectAtom, {
+        wires: [{ src: [1, 1], dst: [2, 1], kind: 'positive' }],
+        components: [{ type: 'toggle_btn', target: [8, 8] }],
+      });
+      const factory = new SimulatorFactoryStub();
+      renderContainer(store, new CircuitValidatorStub(), factory);
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+      act(() => {
+        store.set(viewSelectedCellsAtom, [
+          { x: 1, y: 1 },
+          { x: 2, y: 1 },
+        ]);
+      });
+      fireEvent.contextMenu(cellEl(1, 1));
+      fireEvent.click(menuItem('Copy'));
+      pasteAt(3, 3);
+
+      expect(
+        screen.queryByRole('button', { name: 'Toggle button (8, 8)' })
+      ).toBeNull();
+      const part = document.querySelector('[data-part="toggle_btn"]')!;
+      fireEvent.pointerDown(part, { button: 0 });
+      fireEvent.mouseDown(part, { button: 0 });
+      expect(factory.createdSimulators[0].interactiveInputCalls).toEqual([]);
+      expect(store.get(projectAtom).wires).toHaveLength(2);
     });
   });
 

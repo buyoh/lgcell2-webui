@@ -1,20 +1,28 @@
 import React, { useMemo, useRef } from 'react';
 import { useAtom, useAtomValue, type PrimitiveAtom } from 'jotai';
 import { panelsAtom, panelAtomsAtom } from '../stores/panelAtom';
-import { useGridInteraction } from '../hooks/useGridInteraction';
+import { cellFromEvent, useGridInteraction } from '../hooks/useGridInteraction';
 import { PaneAtomsContext } from '../hooks/PaneAtomsContext';
 import { usePaneScopedAtoms } from '../hooks/usePaneScopedAtoms';
 import { GridView } from '../components/GridView';
 import { problemsAtom } from '../stores/problem-atom';
 import { usePlacementPreview } from '../hooks/use-placement-preview';
-import type { ModuleKeyCommand } from '../hooks/useGridInteraction';
+import type {
+  FloatingPasteHandlers,
+  ModuleKeyCommand,
+} from '../hooks/useGridInteraction';
 import type { InstanceError } from '../hooks/useSimulation';
 import { InstanceBreadcrumb } from '../components/InstanceBreadcrumb';
 import { resolveInstancePath } from '../utils/circuitResolver';
 import styles from './PaneContainer.module.scss';
 import { projectAtom } from '../stores/projectAtom';
 import { selectedModuleViewAtom } from '../stores/selectionAtom';
-import { checkModuleEdit, movedPorts } from '../services/circuitOperations';
+import {
+  checkModuleEdit,
+  movedPorts,
+  planPaste,
+} from '../services/circuitOperations';
+import { pasteSessionAtom } from '../stores/paste-atom';
 import { circuitRefEquals } from '../types/circuit';
 import type {
   ButtonStateMap,
@@ -51,7 +59,13 @@ export interface PaneContainerProps {
   onModuleDoubleClick?: (index: number) => void;
   onModuleContextMenu?: (index: number, event: React.MouseEvent) => void;
   onModuleKey?: (command: ModuleKeyCommand) => boolean;
-  onContextMenu: (event: React.MouseEvent) => void;
+  /** 浮かせた貼り付けへの操作（usePasteSession）。このパネルで浮かせているときに使う */
+  pasteHandlers?: FloatingPasteHandlers;
+  /**
+   * セルのコンテキストメニュー。cell は右クリックしたセル（求められなければ null）。
+   * 浮かせた貼り付けの操作の直後・浮かせている間は呼ばない
+   */
+  onContextMenu: (event: React.MouseEvent, cell: Pos | null) => void;
   onClearSelection: () => void;
 }
 
@@ -103,6 +117,7 @@ function PaneInner({
   onModuleDoubleClick,
   onModuleContextMenu,
   onModuleKey,
+  pasteHandlers,
   onContextMenu,
 }: PaneInnerProps): React.ReactNode {
   const panel = useAtomValue(panelAtom);
@@ -118,6 +133,9 @@ function PaneInner({
     [allProblems, panel.circuitRef]
   );
   const svgRef = useRef<SVGSVGElement>(null);
+  const pasteSession = useAtomValue(pasteSessionAtom);
+  const floatingSession =
+    pasteSession?.panelId === panel.id ? pasteSession : null;
 
   const interaction = useGridInteraction({
     mode,
@@ -140,6 +158,7 @@ function PaneInner({
     onModuleContextMenu,
     onModuleKey,
     readOnly,
+    floating: floatingSession && pasteHandlers ? pasteHandlers : null,
   });
   const project = useAtomValue(projectAtom);
   const selectedModule = useAtomValue(selectedModuleViewAtom);
@@ -188,6 +207,30 @@ function PaneInner({
   }, [path, project, simulationStatus, instanceError, panel.circuitRef]);
   const preview = usePlacementPreview(interaction.hoverCell, panel.circuitRef);
 
+  // 浮かせた貼り付けを表示する位置で計算する（ドラッグ中のずれを含む）。tick ごとの再描画で計算し直さない
+  const pasteDrag = interaction.pasteDrag;
+  const pastePlan = useMemo(
+    () =>
+      floatingSession
+        ? planPaste(project, panel.circuitRef, floatingSession.clipboard, {
+            x: floatingSession.anchor.x + (pasteDrag?.x ?? 0),
+            y: floatingSession.anchor.y + (pasteDrag?.y ?? 0),
+          })
+        : null,
+    [floatingSession, project, panel.circuitRef, pasteDrag]
+  );
+
+  // コンテキストメニュー。ブラウザのメニューは常に出さない。
+  // 浮かせている間と、浮かせた貼り付けを直前の mousedown（右クリック・macOS の Ctrl+クリック）で
+  // 取り消した直後は、セルのメニューを開かない
+  const consumeSuppression = interaction.consumeContextMenuSuppression;
+  const handleContextMenu = (event: React.MouseEvent) => {
+    event.preventDefault();
+    const suppressed = consumeSuppression();
+    if (suppressed || floatingSession) return;
+    onContextMenu(event, cellFromEvent(event, svgRef, panel.cellSize));
+  };
+
   return (
     <PaneAtomsContext.Provider value={paneAtoms}>
       <div className={styles.pane}>
@@ -209,7 +252,7 @@ function PaneInner({
           containerHandlers={interaction.containerHandlers}
           svgHandlers={interaction.svgHandlers}
           svgRef={svgRef}
-          onContextMenu={onContextMenu}
+          onContextMenu={handleContextMenu}
           panelId={panel.id}
           problems={problems}
           ghost={
@@ -220,16 +263,20 @@ function PaneInner({
               title: preview.defName,
             })
           }
+          pasteGhost={pastePlan}
+          focusToken={floatingSession?.startId ?? null}
           selectedModuleIndex={selectedIndex}
           draggingModuleIndex={drag?.index ?? null}
           moduleHandlers={interaction.moduleHandlers}
           notice={notice}
           readOnly={readOnly}
           // ボタンはルート（Main の編集タブ）のもの。定義のタブの UI パーツは座標系が違うので渡さない。
-          // 押す・離すは View モードだけ（ほかのモードのクリックは配置・ワイヤの編集に使う）
+          // 押す・離すは View モードだけ（ほかのモードのクリックは配置・ワイヤの編集に使う）。
+          // 浮かせた貼り付けの間も押させない（ボタンが mousedown・click を止めるので、確定のクリックが届かなくなる）
           {...(isRootPanel && {
             buttonStates,
-            ...(mode === 'view' && { onButtonPress, onButtonRelease }),
+            ...(mode === 'view' &&
+              !floatingSession && { onButtonPress, onButtonRelease }),
           })}
         />
       </div>

@@ -47,6 +47,20 @@ export interface UseGridInteractionParams {
   onModuleKey?: (command: ModuleKeyCommand) => boolean;
   /** 読み取り専用（インスタンスタブ）。モジュールのドラッグを始めない（選択・ダブルクリックはできる） */
   readOnly?: boolean;
+  /**
+   * 浮かせた貼り付け（このパネルで浮かせているとき）。null なら通常の操作。
+   * 浮かせている間は、枠のドラッグ・確定・取り消し・キーが通常の操作より先に処理される
+   */
+  floating?: FloatingPasteHandlers | null;
+}
+
+/** 浮かせた貼り付けへの操作 */
+export interface FloatingPasteHandlers {
+  /** ドラッグの確定・矢印キーで動かす */
+  onMoveBy: (delta: Pos) => void;
+  /** 確定する。fromClick は枠の外のクリック（置けなければ理由を ErrorPopup に出す） */
+  onCommit: (fromClick: boolean) => void;
+  onCancel: () => void;
 }
 
 /** 選択中のモジュールへのキー操作 */
@@ -81,6 +95,13 @@ export interface UseGridInteractionResult {
   moduleHandlers: ModuleHandlers | null;
   /** ドラッグ中のモジュールと移動量 */
   moduleDrag: { index: number; delta: Pos } | null;
+  /** 浮かせた貼り付けのドラッグ中のずれ（セル単位）。ドラッグ中でなければ null */
+  pasteDrag: Pos | null;
+  /**
+   * 直前の mousedown を浮かせた貼り付けが処理したか（読むと false に戻す）。
+   * true なら、続く contextmenu でメニューを開かない（右クリック・macOS の Ctrl+クリックで取り消した直後）
+   */
+  consumeContextMenuSuppression: () => boolean;
   containerHandlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
     onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
@@ -166,6 +187,7 @@ export function useGridInteraction(
     onModuleContextMenu,
     onModuleKey,
     readOnly = false,
+    floating = null,
   } = params;
 
   const [state, dispatch] = useReducer(interactionReducer, { kind: 'idle' });
@@ -177,6 +199,13 @@ export function useGridInteraction(
 
   // ドラッグ直後のクリック抑制用フラグ
   const dragEndedRef = useRef(false);
+  // 浮かせた貼り付けが直前の mousedown を処理した（続く contextmenu でメニューを開かない）
+  const suppressContextMenuRef = useRef(false);
+  const consumeContextMenuSuppression = useCallback(() => {
+    const suppressed = suppressContextMenuRef.current;
+    suppressContextMenuRef.current = false;
+    return suppressed;
+  }, []);
 
   // 配置プレビュー用
   const [hover, setHover] = useState<Pos | null>(null);
@@ -311,6 +340,36 @@ export function useGridInteraction(
   // --- SVG mousedown（矩形選択開始） ---
   const onSvgMouseDown = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
+      suppressContextMenuRef.current = false;
+      // 浮かせた貼り付け。右ボタンも扱うので、既存のモード・ボタンの判定より先に分岐する
+      if (floating) {
+        // Shift+左はパン（コンテナの mousedown に任せる）。中ボタンなどは何もしない
+        if (event.button === 0 && event.shiftKey) return;
+        if (event.button === 2 || (event.button === 0 && event.ctrlKey)) {
+          // 右クリック・macOS の Ctrl+クリックは取り消し（浮かせている間に Ctrl+左の用途はない）
+          suppressContextMenuRef.current = true;
+          floating.onCancel();
+          return;
+        }
+        if (event.button !== 0) return;
+        // 左ボタンの後には contextmenu が来ないので、抑止のフラグは立てない（残って後のメニューを止めないように）
+        if (
+          event.target instanceof Element &&
+          event.target.closest('[data-paste-area]')
+        ) {
+          dispatch({
+            type: 'PASTE_DRAG_START',
+            startX: event.clientX,
+            startY: event.clientY,
+            pitch: cellSize + CELL_GAP,
+          });
+          return;
+        }
+        // 枠の外は確定。View モードの click は handleCellClick が先頭で return するので、
+        // dragEndedRef でクリックを抑える必要はない（立てると残って後の正規のクリックを捨てうる）
+        floating.onCommit(true);
+        return;
+      }
       if (mode !== 'view') return;
       if (event.button !== 0) return;
       if (event.shiftKey) return;
@@ -339,13 +398,50 @@ export function useGridInteraction(
         currentY: svgPoint.y,
       });
     },
-    [mode, svgRef, setSelectionRect, setViewSelectedCells, setSelectedModule]
+    [
+      mode,
+      svgRef,
+      setSelectionRect,
+      setViewSelectedCells,
+      setSelectedModule,
+      floating,
+      cellSize,
+    ]
   );
 
   // --- キー入力（グリッドのコンテナにフォーカスがあるとき） ---
   // document では受けない（Dialog / Menu の Escape と競合するため）
   const onContainerKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
+      // 浮かせた貼り付けのキーは、通常のキー操作より先に処理する
+      if (floating) {
+        // 枠のドラッグ中は、見えている位置（ずれを含む）と確定する位置が違うので、キーを扱わない。
+        // 修飾キー付きのキー（Ctrl+Enter など）も扱わない
+        if (
+          state.kind === 'paste-dragging' ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.altKey
+        ) {
+          return;
+        }
+        const delta = ARROW_DELTA[event.key];
+        if (
+          event.key === 'Escape' ||
+          event.key === 'Delete' ||
+          event.key === 'Backspace'
+        ) {
+          floating.onCancel();
+        } else if (event.key === 'Enter') {
+          floating.onCommit(false);
+        } else if (delta) {
+          floating.onMoveBy(delta);
+        } else {
+          return;
+        }
+        event.preventDefault();
+        return;
+      }
       if (event.key === 'Escape' && mode !== 'view') {
         event.preventDefault();
         onEscape?.();
@@ -363,11 +459,12 @@ export function useGridInteraction(
       }
       if (command && onModuleKey?.(command)) event.preventDefault();
     },
-    [mode, onEscape, onModuleKey]
+    [mode, onEscape, onModuleKey, floating, state.kind]
   );
 
   // --- モジュールの枠線・ラベル ---
-  const moduleInteractive = mode === 'view' || mode === 'delete';
+  // 浮かせている間は当たり判定を無効にする（クリックは確定、ダブルクリックで定義を開くなども起きない）
+  const moduleInteractive = (mode === 'view' || mode === 'delete') && !floating;
   const onModuleMouseDown = useCallback(
     (index: number, event: React.MouseEvent) => {
       if (event.button !== 0 || event.shiftKey) return;
@@ -386,6 +483,14 @@ export function useGridInteraction(
   );
   const onModuleContextMenuHandler = useCallback(
     (index: number, event: React.MouseEvent) => {
+      // バグ修正: 浮かせた貼り付けを右クリックの mousedown で取り消すと、contextmenu が届く時点では
+      // モジュールの当たり判定が有効に戻っており、取り消したうえでモジュールのメニューが開いていた。
+      // 直前の mousedown を浮かせた貼り付けが処理していれば、メニューを開かない
+      if (consumeContextMenuSuppression()) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (mode !== 'view') return;
       // コンテナのセル用メニューを開かない
       event.preventDefault();
@@ -393,12 +498,14 @@ export function useGridInteraction(
       onSelectModule?.(index);
       onModuleContextMenu?.(index, event);
     },
-    [mode, onSelectModule, onModuleContextMenu]
+    [mode, onSelectModule, onModuleContextMenu, consumeContextMenuSuppression]
   );
 
-  // ドラッグ中に SVG の外で離したら取り消す
+  // ドラッグ中に SVG の外で離したら取り消す（浮かせた貼り付けは、ドラッグだけを取り消して元の位置に残す）
   useEffect(() => {
-    if (state.kind !== 'module-dragging') return;
+    if (state.kind !== 'module-dragging' && state.kind !== 'paste-dragging') {
+      return;
+    }
     const cancel = () => dispatch({ type: 'MOUSE_UP' });
     window.addEventListener('mouseup', cancel);
     return () => window.removeEventListener('mouseup', cancel);
@@ -415,6 +522,14 @@ export function useGridInteraction(
       if (state.kind === 'module-dragging') {
         const cell = cellFromEvent(event, svgRef, cellSize);
         if (cell) dispatch({ type: 'MODULE_DRAG_MOVE', current: cell });
+        return;
+      }
+      if (state.kind === 'paste-dragging') {
+        dispatch({
+          type: 'PASTE_DRAG_MOVE',
+          clientX: event.clientX,
+          clientY: event.clientY,
+        });
         return;
       }
       if (state.kind !== 'rectangle-selecting') return;
@@ -442,6 +557,12 @@ export function useGridInteraction(
           dragEndedRef.current = true;
           onModuleDragEnd?.(state.index, delta);
         }
+        dispatch({ type: 'MOUSE_UP' });
+        return;
+      }
+      if (state.kind === 'paste-dragging') {
+        const { delta } = state;
+        if (delta.x !== 0 || delta.y !== 0) floating?.onMoveBy(delta);
         dispatch({ type: 'MOUSE_UP' });
         return;
       }
@@ -492,6 +613,7 @@ export function useGridInteraction(
       setViewSelectedCells,
       setSelectionRect,
       onModuleDragEnd,
+      floating,
     ]
   );
 
@@ -521,6 +643,8 @@ export function useGridInteraction(
       state.kind === 'module-dragging'
         ? { index: state.index, delta: moduleDragDelta(state) }
         : null,
+    pasteDrag: state.kind === 'paste-dragging' ? state.delta : null,
+    consumeContextMenuSuppression,
     containerHandlers: {
       onMouseDown: onContainerMouseDown,
       onKeyDown: onContainerKeyDown,
