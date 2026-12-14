@@ -20,6 +20,8 @@ import {
   viewSelectedCellsAtom,
 } from '../../../web/stores/selectionAtom';
 import { pasteSessionAtom } from '../../../web/stores/paste-atom';
+import { helpOpenAtom } from '../../../web/stores/help-atom';
+import { keymapPresetIdAtom } from '../../../web/stores/keymap-atom';
 import { problemsAtom } from '../../../web/stores/problem-atom';
 import type { CircuitProblem } from '../../../web/types/circuit';
 import type { CircuitJson } from 'lgcell2-core';
@@ -1244,6 +1246,250 @@ describe('CircuitContainer', () => {
       fireEvent.mouseDown(part, { button: 0 });
       expect(factory.createdSimulators[0].interactiveInputCalls).toEqual([]);
       expect(store.get(projectAtom).wires).toHaveLength(2);
+    });
+  });
+
+  describe('キー操作', () => {
+    // (1,1)→(2,1)、(5,1)→(6,1)
+    const project: CircuitJson = {
+      wires: [
+        { src: [1, 1], dst: [2, 1], kind: 'positive' },
+        { src: [5, 1], dst: [6, 1], kind: 'negative' },
+      ],
+    };
+
+    function cellEl(x: number, y: number): Element {
+      const el = document.querySelector(`[data-cell="${x},${y}"]`);
+      expect(el).not.toBeNull();
+      return el!;
+    }
+
+    function grid(): Element {
+      return cellEl(0, 0).closest('[tabindex="0"]')!;
+    }
+
+    function ghostCells(): string[] {
+      return [...document.querySelectorAll('[data-paste-cell]')].map(
+        (el) => el.getAttribute('data-paste-cell')!
+      );
+    }
+
+    function setup(mode: EditorMode = 'view') {
+      const store = withMode(createStore(), mode);
+      store.set(projectAtom, project);
+      renderContainer(store);
+      return store;
+    }
+
+    function selectFirstWire(store: ReturnType<typeof createStore>): void {
+      act(() => {
+        store.set(viewSelectedCellsAtom, [
+          { x: 1, y: 1 },
+          { x: 2, y: 1 },
+        ]);
+      });
+    }
+
+    const ctrl = (code: string) => ({
+      key: code.slice(-1).toLowerCase(),
+      code,
+      ctrlKey: true,
+    });
+
+    it('Ctrl+C → ポインタの位置で Ctrl+V で浮かせ、Enter で確定するとセルが複製される', () => {
+      const store = setup();
+      selectFirstWire(store);
+      fireEvent.keyDown(grid(), ctrl('KeyC'));
+      fireEvent.mouseMove(cellEl(3, 3));
+      fireEvent.keyDown(grid(), ctrl('KeyV'));
+      expect(ghostCells()).toEqual(['3,3', '4,3']);
+      expect(store.get(projectAtom).wires).toEqual(project.wires);
+      fireEvent.keyDown(grid(), { key: 'Enter', code: 'Enter' });
+      expect(store.get(projectAtom).wires).toContainEqual({
+        src: [3, 3],
+        dst: [4, 3],
+        kind: 'positive',
+      });
+    });
+
+    it('ポインタがグリッドの外なら、表示範囲の中央にクリップボードの中央を合わせて浮かせる', () => {
+      const store = withMode(createStore(), 'view');
+      // 幅 4 セル（(1,1)→(4,1)）。中央寄せで左に floor(3 / 2) = 1 ずれる
+      store.set(projectAtom, {
+        wires: [{ src: [1, 1], dst: [4, 1], kind: 'positive' }],
+      });
+      renderContainer(store);
+      act(() => {
+        store.set(viewSelectedCellsAtom, [
+          { x: 1, y: 1 },
+          { x: 4, y: 1 },
+        ]);
+      });
+      fireEvent.keyDown(grid(), ctrl('KeyC'));
+      fireEvent.mouseMove(cellEl(3, 3));
+      fireEvent.mouseLeave(cellEl(3, 3).closest('svg')!);
+      fireEvent.keyDown(grid(), ctrl('KeyV'));
+      // jsdom では表示範囲の大きさが 0 なので、中央は offset (0, 0) のセル
+      expect(ghostCells()).toEqual(['-1,0', '2,0']);
+    });
+
+    it('View 以外のモードでは Ctrl+V で浮かせない', () => {
+      const store = setup();
+      selectFirstWire(store);
+      fireEvent.keyDown(grid(), ctrl('KeyC'));
+      fireEvent.click(screen.getByRole('button', { name: 'Positive' }));
+      fireEvent.mouseMove(cellEl(3, 3));
+      fireEvent.keyDown(grid(), ctrl('KeyV'));
+      expect(ghostCells()).toEqual([]);
+    });
+
+    describe('Figma のキーマップの Space+ドラッグ', () => {
+      function setupFigma() {
+        const store = setup();
+        act(() => store.set(keymapPresetIdAtom, 'figma'));
+        return store;
+      }
+
+      function leftDrag(): void {
+        fireEvent.mouseDown(cellEl(3, 3), {
+          button: 0,
+          clientX: 100,
+          clientY: 100,
+        });
+        act(() => {
+          window.dispatchEvent(
+            new MouseEvent('mousemove', { clientX: 70, clientY: 100 })
+          );
+          window.dispatchEvent(new MouseEvent('mouseup'));
+        });
+      }
+
+      const offsetX = (store: ReturnType<typeof createStore>) =>
+        store.get(panelsAtom)[0].viewportOffset.x;
+
+      it('Space を押している間の左ドラッグでパンする', () => {
+        const store = setupFigma();
+        const before = offsetX(store);
+        fireEvent.keyDown(grid(), { key: ' ', code: 'Space' });
+        leftDrag();
+        expect(offsetX(store)).toBe(before + 30);
+      });
+
+      it.each([
+        ['Space を離した', (el: Element) => fireEvent.keyUp(el, { key: ' ' })],
+        ['グリッドからフォーカスが外れた', (el: Element) => fireEvent.blur(el)],
+      ])('%s後の左ドラッグはパンしない', (_, release) => {
+        const store = setupFigma();
+        const before = offsetX(store);
+        fireEvent.keyDown(grid(), { key: ' ', code: 'Space' });
+        release(grid());
+        leftDrag();
+        expect(offsetX(store)).toBe(before);
+      });
+    });
+
+    it('UI パーツのボタンの上で始めた中ボタンのドラッグもパンになる', () => {
+      const store = createStore();
+      store.set(projectAtom, {
+        wires: [],
+        components: [{ type: 'toggle_btn', target: [3, 3] }],
+      });
+      const factory = new SimulatorFactoryStub();
+      renderContainer(store, new CircuitValidatorStub(), factory);
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+      const before = store.get(panelsAtom)[0].viewportOffset;
+      fireEvent.mouseDown(
+        screen.getByRole('button', { name: 'Toggle button (3, 3)' }),
+        { button: 1, clientX: 100, clientY: 100 }
+      );
+      act(() => {
+        window.dispatchEvent(
+          new MouseEvent('mousemove', { clientX: 100, clientY: 60 })
+        );
+      });
+      expect(store.get(panelsAtom)[0].viewportOffset).toEqual({
+        x: before.x,
+        y: before.y + 40,
+      });
+    });
+
+    it('浮かせている間の Ctrl+V は、ポインタの位置に置き換える', () => {
+      const store = setup();
+      selectFirstWire(store);
+      fireEvent.keyDown(grid(), ctrl('KeyC'));
+      fireEvent.mouseMove(cellEl(3, 3));
+      fireEvent.keyDown(grid(), ctrl('KeyV'));
+      fireEvent.mouseMove(cellEl(8, 4));
+      fireEvent.keyDown(grid(), ctrl('KeyV'));
+      expect(ghostCells()).toEqual(['8,4', '9,4']);
+    });
+
+    it('Delete で選択したセルのワイヤを消す', () => {
+      const store = setup();
+      selectFirstWire(store);
+      fireEvent.keyDown(grid(), { key: 'Delete', code: 'Delete' });
+      expect(store.get(projectAtom).wires).toEqual([project.wires[1]]);
+    });
+
+    it('View の Escape で選択を解除する', () => {
+      const store = setup();
+      selectFirstWire(store);
+      fireEvent.keyDown(grid(), { key: 'Escape', code: 'Escape' });
+      expect(store.get(viewSelectedCellsAtom)).toEqual([]);
+    });
+
+    it('Ctrl+A で全セルを選択し、ページの全選択はさせない', () => {
+      const store = setup();
+      const notPrevented = fireEvent.keyDown(grid(), ctrl('KeyA'));
+      expect(notPrevented).toBe(false);
+      expect(store.get(viewSelectedCellsAtom)).toHaveLength(4);
+    });
+
+    it('? でヘルプを開く', () => {
+      const store = setup();
+      fireEvent.keyDown(grid(), { key: '?', code: 'Slash', shiftKey: true });
+      expect(store.get(helpOpenAtom)).toBe(true);
+    });
+
+    it('中ボタンのドラッグでパンし、直後の左クリックを捨てない（フラグが残っていたバグの再現）', () => {
+      const store = setup('positive');
+      const before = store.get(panelsAtom)[0].viewportOffset;
+      fireEvent.mouseDown(cellEl(3, 3), {
+        button: 1,
+        clientX: 100,
+        clientY: 100,
+      });
+      act(() => {
+        window.dispatchEvent(
+          new MouseEvent('mousemove', { clientX: 70, clientY: 100 })
+        );
+      });
+      expect(store.get(panelsAtom)[0].viewportOffset).toEqual({
+        x: before.x + 30,
+        y: before.y,
+      });
+      fireEvent.mouseUp(cellEl(3, 3), { button: 1 });
+      clickCell(5, 1);
+      clickCell(2, 1);
+      expect(store.get(projectAtom).wires).toContainEqual({
+        src: [5, 1],
+        dst: [2, 1],
+        kind: 'positive',
+      });
+    });
+
+    it('メニューの項目にショートカットを添える', () => {
+      const store = setup();
+      selectFirstWire(store);
+      fireEvent.contextMenu(cellEl(1, 1));
+      expect(screen.getByRole('menuitem', { name: 'Copy' })).toHaveAttribute(
+        'data-shortcut',
+        'Ctrl+C'
+      );
+      expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute(
+        'data-shortcut',
+        'Delete'
+      );
     });
   });
 

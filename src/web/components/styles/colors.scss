@@ -50,6 +50,7 @@ $text-on-color:         $-white;           // 色付きボタン・エラー面�
 $text-problem:          $-red-500;         // 問題の件数・メッセージ
 $text-ok:               $-green-500;       // ✓ 問題はありません
 $text-on-dark-muted:    $-silver-300;      // サイドバーのポート数・使用数、Inspector のラベル
+$text-menu-shortcut:    $-silver-300;      // メニュー項目のショートカットの表記
 $text-on-dark-error:    $-red-500;         // Inspector（暗色面）の検証エラー・帯の問題
 
 // ===== 面 =====
@@ -60,6 +61,7 @@ $surface-toolbar:       $-slate-800;       // ツールバー
 $surface-dark-sunken:   $-slate-900;       // サイドバー・タブバーの地
 $surface-tab:           $-slate-800;       // 非選択のタブ
 $surface-dark-hover:    $-slate-700;       // 暗色面の項目の hover
+$surface-header-hover:  $-slate-700;       // ヘッダーのボタンの hover
 $surface-dark-selected: $-slate-700;       // 暗色面の選択中の項目
 $surface-popover:       $-slate-800;       // コンテキストメニュー
 $surface-modal:         $-white;           // ダイアログ
@@ -88,6 +90,7 @@ $divider-on-dark:       $-slate-900;       // 暗色面どうしの境界線
 $divider-inspector:     $-slate-700;       // Inspector の表の罫線
 $scrollbar-on-dark:     $-slate-500;       // タブバーのスクロールバー
 $border-light:          $-silver-300;      // 明色面の枠線
+$divider-help-table:    $-silver-300;      // ヘルプの表の罫線
 $shadow-color:          rgba($-black, 0.3);
 
 // ==========================================================

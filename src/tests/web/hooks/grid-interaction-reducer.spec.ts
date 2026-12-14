@@ -12,6 +12,7 @@ const cellSelected: InteractionState = {
 };
 const dragging: InteractionState = {
   kind: 'dragging',
+  button: 0,
   startX: 0,
   startY: 0,
   offsetX: 0,
@@ -19,6 +20,7 @@ const dragging: InteractionState = {
 };
 const rectSelecting: InteractionState = {
   kind: 'rectangle-selecting',
+  additive: false,
   rect: { startX: 0, startY: 0, currentX: 10, currentY: 10 },
 };
 
@@ -32,7 +34,8 @@ const cellClick = (
   cellExists,
 });
 const shiftMouseDown: InteractionAction = {
-  type: 'SHIFT_MOUSE_DOWN',
+  type: 'PAN_START',
+  button: 0,
   startX: 100,
   startY: 200,
   offsetX: 10,
@@ -41,6 +44,7 @@ const shiftMouseDown: InteractionAction = {
 const rectSelectStart: InteractionAction = {
   type: 'RECT_SELECT_START',
   svgPoint: { x: 10, y: 20 },
+  additive: false,
 };
 const mouseUp: InteractionAction = { type: 'MOUSE_UP' };
 
@@ -74,13 +78,27 @@ describe('interactionReducer', () => {
       'idle → dragging: Shift+mousedown でドラッグ開始',
       idle,
       shiftMouseDown,
-      { kind: 'dragging', startX: 100, startY: 200, offsetX: 10, offsetY: 20 },
+      {
+        kind: 'dragging',
+        button: 0,
+        startX: 100,
+        startY: 200,
+        offsetX: 10,
+        offsetY: 20,
+      },
     ],
     [
       'cell-selected → dragging: 始点選択中のドラッグ開始で始点を破棄',
       cellSelected,
       shiftMouseDown,
-      { kind: 'dragging', startX: 100, startY: 200, offsetX: 10, offsetY: 20 },
+      {
+        kind: 'dragging',
+        button: 0,
+        startX: 100,
+        startY: 200,
+        offsetX: 10,
+        offsetY: 20,
+      },
     ],
     [
       'idle → rectangle-selecting: 矩形選択開始',
@@ -88,6 +106,7 @@ describe('interactionReducer', () => {
       rectSelectStart,
       {
         kind: 'rectangle-selecting',
+        additive: false,
         rect: { startX: 10, startY: 20, currentX: 10, currentY: 20 },
       },
     ],
@@ -105,12 +124,8 @@ describe('interactionReducer', () => {
   it.each<[string, InteractionState, InteractionAction]>([
     ['dragging 中の CELL_CLICK', dragging, cellClick(1, 1)],
     ['rectangle-selecting 中の CELL_CLICK', rectSelecting, cellClick(1, 1)],
-    ['dragging 中の SHIFT_MOUSE_DOWN', dragging, shiftMouseDown],
-    [
-      'rectangle-selecting 中の SHIFT_MOUSE_DOWN',
-      rectSelecting,
-      shiftMouseDown,
-    ],
+    ['dragging 中の PAN_START', dragging, shiftMouseDown],
+    ['rectangle-selecting 中の PAN_START', rectSelecting, shiftMouseDown],
     ['cell-selected 中の RECT_SELECT_START', cellSelected, rectSelectStart],
     ['idle での MOUSE_UP', idle, mouseUp],
     ['cell-selected での MOUSE_UP', cellSelected, mouseUp],

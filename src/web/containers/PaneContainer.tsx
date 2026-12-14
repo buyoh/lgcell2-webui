@@ -7,10 +7,8 @@ import { usePaneScopedAtoms } from '../hooks/usePaneScopedAtoms';
 import { GridView } from '../components/GridView';
 import { problemsAtom } from '../stores/problem-atom';
 import { usePlacementPreview } from '../hooks/use-placement-preview';
-import type {
-  FloatingPasteHandlers,
-  ModuleKeyCommand,
-} from '../hooks/useGridInteraction';
+import type { FloatingPasteHandlers } from '../hooks/useGridInteraction';
+import type { KeyCommand, Keymap } from '../utils/keymap';
 import type { InstanceError } from '../hooks/useSimulation';
 import { InstanceBreadcrumb } from '../components/InstanceBreadcrumb';
 import { resolveInstancePath } from '../utils/circuitResolver';
@@ -53,12 +51,14 @@ export interface PaneContainerProps {
   onPlaceOutputPort?: (pos: Pos) => void;
   onPlacePart?: (pos: Pos) => void;
   onEditError?: (message: string) => void;
-  onEscape?: () => void;
   onSelectModule?: (index: number) => void;
   onModuleDragEnd?: (index: number, delta: Pos) => void;
   onModuleDoubleClick?: (index: number) => void;
   onModuleContextMenu?: (index: number, event: React.MouseEvent) => void;
-  onModuleKey?: (command: ModuleKeyCommand) => boolean;
+  /** キーで起こした操作。処理したら true（useGridInteraction の onKeyCommand） */
+  onKeyCommand?: (command: KeyCommand) => boolean;
+  /** 入力と操作の対応 */
+  keymap?: Keymap;
   /** 浮かせた貼り付けへの操作（usePasteSession）。このパネルで浮かせているときに使う */
   pasteHandlers?: FloatingPasteHandlers;
   /**
@@ -111,12 +111,12 @@ function PaneInner({
   onPlaceOutputPort,
   onPlacePart,
   onEditError,
-  onEscape,
   onSelectModule,
   onModuleDragEnd,
   onModuleDoubleClick,
   onModuleContextMenu,
-  onModuleKey,
+  onKeyCommand,
+  keymap,
   pasteHandlers,
   onContextMenu,
 }: PaneInnerProps): React.ReactNode {
@@ -151,12 +151,12 @@ function PaneInner({
     onPlaceOutputPort,
     onPlacePart,
     onEditError,
-    onEscape,
     onSelectModule,
     onModuleDragEnd,
     onModuleDoubleClick,
     onModuleContextMenu,
-    onModuleKey,
+    onKeyCommand,
+    keymap,
     readOnly,
     floating: floatingSession && pasteHandlers ? pasteHandlers : null,
   });
@@ -265,6 +265,7 @@ function PaneInner({
           }
           pasteGhost={pastePlan}
           focusToken={floatingSession?.startId ?? null}
+          keymap={keymap}
           selectedModuleIndex={selectedIndex}
           draggingModuleIndex={drag?.index ?? null}
           moduleHandlers={interaction.moduleHandlers}

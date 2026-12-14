@@ -27,8 +27,11 @@ export interface UsePasteSessionParams {
 }
 
 export interface UsePasteSessionResult {
-  /** anchor（クリップボードの左上を置くセル）に浮かせる。クリップボードが空・読み取り専用・View 以外なら何もしない */
-  start: (anchor: Pos) => void;
+  /**
+   * anchor（クリップボードの左上を置くセル）に浮かせる。centered なら anchor にクリップボードの中央を合わせる。
+   * クリップボードが空・読み取り専用・View 以外なら何もせず false
+   */
+  start: (anchor: Pos, options?: { centered?: boolean }) => boolean;
   moveBy: (delta: Pos) => void;
   /** 置けたら書き込んで true。置けなければ浮かせたまま false（reportError なら理由を onEditError に出す） */
   commit: (options?: { reportError?: boolean }) => boolean;
@@ -52,11 +55,24 @@ export function usePasteSession({
   const nextStartId = useRef(0);
 
   const start = useCallback(
-    (anchor: Pos) => {
+    (anchor: Pos, options?: { centered?: boolean }) => {
       const clipboard = store.get(clipboardAtom);
-      if (!clipboard || clipboard.wires.length === 0) return;
+      if (!clipboard || clipboard.wires.length === 0) return false;
       if (readOnly || effectiveMode !== 'view' || activePanelId === null) {
-        return;
+        return false;
+      }
+      if (options?.centered) {
+        // クリップボードは左上が (0, 0) に正規化されている。幅・高さの半分だけ左上にずらす
+        let maxX = 0;
+        let maxY = 0;
+        for (const c of clipboard.cells) {
+          maxX = Math.max(maxX, c.x);
+          maxY = Math.max(maxY, c.y);
+        }
+        anchor = {
+          x: anchor.x - Math.floor(maxX / 2),
+          y: anchor.y - Math.floor(maxY / 2),
+        };
       }
       // すでに浮かせていれば置き換える
       nextStartId.current += 1;
@@ -68,6 +84,7 @@ export function usePasteSession({
       });
       store.set(viewSelectedCellsAtom, []);
       store.set(selectedModuleAtom, null);
+      return true;
     },
     [store, readOnly, effectiveMode, activePanelId, setSession]
   );

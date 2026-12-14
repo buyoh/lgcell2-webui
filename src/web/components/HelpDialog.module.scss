@@ -1,0 +1,41 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.body {
+  width: $help-dialog-width;
+  max-width: 100%;
+  max-height: $help-dialog-max-height;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.sectionTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
+  margin-bottom: $space-1;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: $font-size-sm;
+
+  th,
+  td {
+    padding: $space-1 $space-2;
+    border-bottom: $border-width solid $divider-help-table;
+    text-align: left;
+    font-weight: normal;
+  }
+
+  td {
+    width: $help-key-column-width;
+  }
+}
+
+.notes {
+  font-size: $font-size-xs;
+  color: $text-secondary;
+}

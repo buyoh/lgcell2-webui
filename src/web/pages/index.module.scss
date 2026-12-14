@@ -9,6 +9,9 @@
 }
 
 .header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   background-color: $surface-header;
   color: $text-on-header;
   padding: $space-2;

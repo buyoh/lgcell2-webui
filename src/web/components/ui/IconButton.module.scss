@@ -41,6 +41,14 @@
   }
 }
 
+.onHeader {
+  color: $text-on-header;
+
+  &:hover {
+    background-color: $surface-header-hover;
+  }
+}
+
 .onColor {
   color: $text-on-color;
 

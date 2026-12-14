@@ -38,6 +38,20 @@
     color: $text-on-dark-disabled;
     cursor: default;
   }
+
+  // ショートカットの表記。CSS で描き、ボタンの文字（getByText）に含めない。
+  // 生成コンテンツは実ブラウザではアクセシブルな名前に含まれるので、代替テキストを空にする（対応しないブラウザは 1 行目）
+  &[data-shortcut]::after {
+    content: attr(data-shortcut);
+    content: attr(data-shortcut) / '';
+    float: right;
+    margin-left: $space-4;
+    color: $text-menu-shortcut;
+  }
+
+  &:disabled[data-shortcut]::after {
+    color: $text-on-dark-disabled;
+  }
 }
 
 .separator {

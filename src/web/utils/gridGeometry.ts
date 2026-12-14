@@ -65,6 +65,21 @@ export function getVisibleGridRange(
   };
 }
 
+/** 表示範囲の中央のセル。offset は viewBox の左上（SVG 座標）、width / height は表示範囲の大きさ（px） */
+export function viewportCenterCell(
+  offset: { x: number; y: number },
+  cellSize: number,
+  width: number,
+  height: number
+): { x: number; y: number } {
+  const { gx, gy } = svgToGrid(
+    offset.x + width / 2,
+    offset.y + height / 2,
+    cellSize
+  );
+  return { x: gx, y: gy };
+}
+
 /** セルサイズを範囲内に収める。有限値でなければ null を返す（呼び出し側は更新しない） */
 export function clampCellSize(size: number): number | null {
   if (!Number.isFinite(size)) return null;

@@ -13,7 +13,21 @@ import {
   removeWire,
   validateWireAddition,
 } from '../services/circuitOperations';
-import { CELL_GAP, posKey, svgToGrid } from '../utils/gridGeometry';
+import {
+  CELL_GAP,
+  posKey,
+  svgToGrid,
+  viewportCenterCell,
+} from '../utils/gridGeometry';
+import {
+  resolveKeyCommand,
+  resolvePointerGesture,
+  toInputModifiers,
+  usesSpaceDrag,
+  type KeyCommand,
+  type Keymap,
+} from '../utils/keymap';
+import { STANDARD_KEYMAP } from '../utils/keymap-presets';
 import { interactionReducer } from './gridInteractionReducer';
 import type { InteractionState } from './gridInteractionReducer';
 
@@ -33,8 +47,6 @@ export interface UseGridInteractionParams {
   onPlacePart?: (pos: Pos) => void;
   /** 編集を拒否した理由を伝える（ErrorPopup に出す） */
   onEditError?: (message: string) => void;
-  /** Escape キー（グリッドにフォーカスがあるとき）。モードは変えられないので、親が View モードにする */
-  onEscape?: () => void;
   /** モジュールの枠線・ラベルのクリック（View・Delete モード）。選択する */
   onSelectModule?: (index: number) => void;
   /** モジュールのドラッグを離した（View モード）。動いていれば delta が 0 でない */
@@ -43,8 +55,13 @@ export interface UseGridInteractionParams {
   onModuleDoubleClick?: (index: number) => void;
   /** モジュールの右クリック（View モード） */
   onModuleContextMenu?: (index: number, event: React.MouseEvent) => void;
-  /** 選択中のモジュールへのキー操作。処理したら true を返す */
-  onModuleKey?: (command: ModuleKeyCommand) => boolean;
+  /**
+   * キーで起こした操作（グリッドにフォーカスがあるとき）。可否の判断は呼び出し側が行い、処理したら true を返す
+   * （true なら既定の動作を止める）。paste には最後にポインタがあったセル（なければ表示範囲の中央）を anchor に入れて渡す
+   */
+  onKeyCommand?: (command: KeyCommand) => boolean;
+  /** 入力と操作の対応。省略時は標準のプリセット */
+  keymap?: Keymap;
   /** 読み取り専用（インスタンスタブ）。モジュールのドラッグを始めない（選択・ダブルクリックはできる） */
   readOnly?: boolean;
   /**
@@ -75,13 +92,6 @@ export interface ModuleHandlers {
   onContextMenu: (index: number, event: React.MouseEvent) => void;
 }
 
-const ARROW_DELTA: Record<string, Pos | undefined> = {
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-};
-
 export interface UseGridInteractionResult {
   interactionState: InteractionState;
   isDragging: boolean;
@@ -105,6 +115,8 @@ export interface UseGridInteractionResult {
   containerHandlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
     onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
+    onKeyUp: (event: React.KeyboardEvent<HTMLElement>) => void;
+    onBlur: () => void;
   };
   svgHandlers: {
     onMouseDown: (event: React.MouseEvent<SVGSVGElement>) => void;
@@ -115,7 +127,7 @@ export interface UseGridInteractionResult {
 }
 
 function clientToSvg(
-  event: React.MouseEvent,
+  event: { clientX: number; clientY: number },
   svgRef: React.RefObject<SVGSVGElement | null>
 ): { x: number; y: number } | null {
   const svg = svgRef.current;
@@ -180,12 +192,12 @@ export function useGridInteraction(
     onPlaceOutputPort,
     onPlacePart,
     onEditError,
-    onEscape,
     onSelectModule,
     onModuleDragEnd,
     onModuleDoubleClick,
     onModuleContextMenu,
-    onModuleKey,
+    onKeyCommand,
+    keymap = STANDARD_KEYMAP,
     readOnly = false,
     floating = null,
   } = params;
@@ -205,6 +217,26 @@ export function useGridInteraction(
     const suppressed = suppressContextMenuRef.current;
     suppressContextMenuRef.current = false;
     return suppressed;
+  }, []);
+
+  // Space を押しているか（Space+ドラッグでパンするキーマップのため）
+  const spaceHeldRef = useRef(false);
+  // 最後にポインタがあった位置（Ctrl/⌘+V の貼り付け位置）。View のポインタ移動のたびに描き直さないよう ref で持つ。
+  // 記録したときの表示（offset・cellSize）も持ち、ホイールなどで表示が動いていたら画面の座標から求め直す
+  const lastPointerRef = useRef<{
+    clientX: number;
+    clientY: number;
+    cell: Pos | null;
+    offset: Pos;
+    cellSize: number;
+  } | null>(null);
+  // Space を押したままウィンドウからフォーカスが外れると keyup が届かないので、blur で戻す
+  useEffect(() => {
+    const release = () => {
+      spaceHeldRef.current = false;
+    };
+    window.addEventListener('blur', release);
+    return () => window.removeEventListener('blur', release);
   }, []);
 
   // 配置プレビュー用
@@ -295,20 +327,36 @@ export function useGridInteraction(
     setSelectionRect(null);
   }, [setViewSelectedCells, setSelectionRect]);
 
-  // --- コンテナ mousedown（Shift+ドラッグ開始） ---
+  /** ボタンを押したときのジェスチャ（パン・矩形選択） */
+  const gestureOf = useCallback(
+    (event: React.MouseEvent) =>
+      resolvePointerGesture(
+        keymap,
+        event.button,
+        toInputModifiers(event),
+        spaceHeldRef.current
+      ),
+    [keymap]
+  );
+
+  // --- コンテナ mousedown（パンの開始） ---
   const onContainerMouseDown = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
-      if (event.button !== 0 || !event.shiftKey) return;
+      // 前のドラッグの後に click が来なかった場合のフラグを捨てる（次の正規のクリックを捨てないように）
+      dragEndedRef.current = false;
+      if (gestureOf(event) !== 'pan') return;
+      // 中ボタンでは、ブラウザの自動スクロール（Windows）・貼り付け（Linux）も止める
       event.preventDefault();
       dispatch({
-        type: 'SHIFT_MOUSE_DOWN',
+        type: 'PAN_START',
+        button: event.button,
         startX: event.clientX,
         startY: event.clientY,
         offsetX: offset.x,
         offsetY: offset.y,
       });
     },
-    [offset.x, offset.y]
+    [offset.x, offset.y, gestureOf]
   );
 
   // --- global mousemove/mouseup（ドラッグ中） ---
@@ -324,8 +372,18 @@ export function useGridInteraction(
       });
     };
 
-    const handleMouseUp = () => {
-      dragEndedRef.current = true;
+    const handleMouseUp = (event: MouseEvent) => {
+      // バグ修正: 以前はパンの終了で常にフラグを立てていた。左ボタン以外（中ボタン）のドラッグや、
+      // グリッドの外で離した場合は後続の click が起きないのでフラグが残り、次の正規のクリック
+      // （ワイヤの始点・配置）が 1 回捨てられていた。click が続く場合（左ボタンでグリッドの中で離した）だけ立てる
+      const target = event.target;
+      if (
+        state.button === 0 &&
+        target instanceof Node &&
+        svgRef.current?.contains(target)
+      ) {
+        dragEndedRef.current = true;
+      }
       dispatch({ type: 'MOUSE_UP' });
     };
 
@@ -335,16 +393,17 @@ export function useGridInteraction(
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [state, setOffset]);
+  }, [state, setOffset, svgRef]);
 
   // --- SVG mousedown（矩形選択開始） ---
   const onSvgMouseDown = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
       suppressContextMenuRef.current = false;
+      const gesture = gestureOf(event);
       // 浮かせた貼り付け。右ボタンも扱うので、既存のモード・ボタンの判定より先に分岐する
       if (floating) {
-        // Shift+左はパン（コンテナの mousedown に任せる）。中ボタンなどは何もしない
-        if (event.button === 0 && event.shiftKey) return;
+        // パンのジェスチャはコンテナの mousedown に任せる
+        if (gesture === 'pan') return;
         if (event.button === 2 || (event.button === 0 && event.ctrlKey)) {
           // 右クリック・macOS の Ctrl+クリックは取り消し（浮かせている間に Ctrl+左の用途はない）
           suppressContextMenuRef.current = true;
@@ -371,8 +430,7 @@ export function useGridInteraction(
         return;
       }
       if (mode !== 'view') return;
-      if (event.button !== 0) return;
-      if (event.shiftKey) return;
+      if (gesture !== 'rect-select' && gesture !== 'rect-select-add') return;
       // モジュールの枠線・ラベルの mousedown は、矩形選択を始めない（選択・ドラッグ）
       if (
         event.target instanceof Element &&
@@ -384,13 +442,13 @@ export function useGridInteraction(
       const svgPoint = clientToSvg(event, svgRef);
       if (!svgPoint) return;
 
-      if (!event.ctrlKey && !event.metaKey) {
-        setViewSelectedCells([]);
-      }
+      // 追加選択かは押した時点のジェスチャで決める（プリセットごとに追加の修飾キーが違うため）
+      const additive = gesture === 'rect-select-add';
+      if (!additive) setViewSelectedCells([]);
       // セルの選択（矩形選択）を始めたら、モジュールの選択をクリアする
       setSelectedModule(null);
 
-      dispatch({ type: 'RECT_SELECT_START', svgPoint });
+      dispatch({ type: 'RECT_SELECT_START', svgPoint, additive });
       setSelectionRect({
         startX: svgPoint.x,
         startY: svgPoint.y,
@@ -406,6 +464,7 @@ export function useGridInteraction(
       setSelectedModule,
       floating,
       cellSize,
+      gestureOf,
     ]
   );
 
@@ -413,67 +472,124 @@ export function useGridInteraction(
   // document では受けない（Dialog / Menu の Escape と競合するため）
   const onContainerKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
+      // Space の押下（Space+ドラッグのパン）。UI パーツのボタンにフォーカスがあるときの Space は、ボタンを押す操作に残す
+      if (event.key === ' ' && usesSpaceDrag(keymap)) {
+        if (event.target === event.currentTarget) {
+          spaceHeldRef.current = true;
+          event.preventDefault();
+        }
+        return;
+      }
+      const command = resolveKeyCommand(
+        keymap,
+        {
+          key: event.key,
+          code: event.code,
+          isComposing: event.nativeEvent.isComposing,
+        },
+        toInputModifiers(event)
+      );
+      if (!command) return;
+      // グリッドの上ではページ全体のテキストを選択させない（全選択を無視した場合も）
+      if (command.kind === 'select-all') event.preventDefault();
+
       // 浮かせた貼り付けのキーは、通常のキー操作より先に処理する
       if (floating) {
-        // 枠のドラッグ中は、見えている位置（ずれを含む）と確定する位置が違うので、キーを扱わない。
-        // 修飾キー付きのキー（Ctrl+Enter など）も扱わない
-        if (
-          state.kind === 'paste-dragging' ||
-          event.ctrlKey ||
-          event.metaKey ||
-          event.altKey
-        ) {
-          return;
-        }
-        const delta = ARROW_DELTA[event.key];
-        if (
-          event.key === 'Escape' ||
-          event.key === 'Delete' ||
-          event.key === 'Backspace'
-        ) {
-          floating.onCancel();
-        } else if (event.key === 'Enter') {
-          floating.onCommit(false);
-        } else if (delta) {
-          floating.onMoveBy(delta);
-        } else {
-          return;
+        // 枠のドラッグ中は、見えている位置（ずれを含む）と確定する位置が違うので、キーを扱わない
+        if (state.kind === 'paste-dragging') return;
+        switch (command.kind) {
+          case 'cancel':
+          case 'delete-selection':
+            floating.onCancel();
+            break;
+          case 'confirm':
+            floating.onCommit(false);
+            break;
+          case 'move-selection':
+            floating.onMoveBy(command.delta);
+            break;
+          case 'paste':
+          case 'open-help':
+            // もう一度の貼り付け（置き換え）とヘルプは通常どおり
+            if (onKeyCommand?.(withPasteAnchor(command))) {
+              event.preventDefault();
+            }
+            return;
+          default:
+            // 全選択・選択の解除・コピーなどは無視する
+            return;
         }
         event.preventDefault();
         return;
       }
-      if (event.key === 'Escape' && mode !== 'view') {
-        event.preventDefault();
-        onEscape?.();
-        return;
+      if (onKeyCommand?.(withPasteAnchor(command))) event.preventDefault();
+
+      /** paste に、ポインタの下のセル（なければ表示範囲の中央）を入れる */
+      function withPasteAnchor(c: KeyCommand): KeyCommand {
+        if (c.kind !== 'paste') return c;
+        const pointer = pointerCell();
+        if (pointer) return { ...c, anchor: pointer };
+        const rect = svgRef.current?.getBoundingClientRect();
+        return {
+          ...c,
+          anchor: viewportCenterCell(
+            offset,
+            cellSize,
+            rect?.width ?? 0,
+            rect?.height ?? 0
+          ),
+          centered: true,
+        };
       }
-      let command: ModuleKeyCommand | null = null;
-      if (
-        (event.key === 'Delete' || event.key === 'Backspace') &&
-        (mode === 'view' || mode === 'delete')
-      ) {
-        command = { kind: 'delete' };
-      } else if (mode === 'view') {
-        const delta = ARROW_DELTA[event.key];
-        if (delta) command = { kind: 'move', delta };
-      }
-      if (command && onModuleKey?.(command)) event.preventDefault();
     },
-    [mode, onEscape, onModuleKey, floating, state.kind]
+    [keymap, floating, state.kind, onKeyCommand, svgRef, offset, cellSize]
   );
+
+  /**
+   * いまポインタの下にあるセル（グリッドの外なら null）。
+   * バグ修正（レビュー指摘）: 最後に mousemove したセルをそのまま使うと、ホイールでパン・ズームした後は
+   * ポインタの下ではない（画面外のこともある）セルを指していた。表示が動いていれば画面の座標から求め直す
+   */
+  function pointerCell(): Pos | null {
+    const last = lastPointerRef.current;
+    if (!last) return null;
+    if (
+      last.cellSize === cellSize &&
+      last.offset.x === offset.x &&
+      last.offset.y === offset.y
+    ) {
+      return last.cell;
+    }
+    const svgPoint = clientToSvg(last, svgRef);
+    if (!svgPoint) return null;
+    const { gx, gy } = svgToGrid(svgPoint.x, svgPoint.y, cellSize);
+    return { x: gx, y: gy };
+  }
+
+  const onContainerKeyUp = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) => {
+      if (event.key === ' ') spaceHeldRef.current = false;
+    },
+    []
+  );
+  // Space を押したままフォーカスが移ると keyup がコンテナに届かないので、blur で戻す
+  const onContainerBlur = useCallback(() => {
+    spaceHeldRef.current = false;
+  }, []);
 
   // --- モジュールの枠線・ラベル ---
   // 浮かせている間は当たり判定を無効にする（クリックは確定、ダブルクリックで定義を開くなども起きない）
   const moduleInteractive = (mode === 'view' || mode === 'delete') && !floating;
   const onModuleMouseDown = useCallback(
     (index: number, event: React.MouseEvent) => {
-      if (event.button !== 0 || event.shiftKey) return;
+      // パンのジェスチャならモジュールのドラッグを始めない（バブリングでコンテナのパンが始まる）
+      if (event.button !== 0 || gestureOf(event) === 'pan') return;
       onSelectModule?.(index);
       if (mode !== 'view' || readOnly) return;
       const origin = cellFromEvent(event, svgRef, cellSize);
       if (origin) dispatch({ type: 'MODULE_DRAG_START', index, origin });
     },
-    [mode, onSelectModule, svgRef, cellSize, readOnly]
+    [mode, onSelectModule, svgRef, cellSize, readOnly, gestureOf]
   );
   const onModuleDoubleClickHandler = useCallback(
     (index: number) => {
@@ -511,14 +627,23 @@ export function useGridInteraction(
     return () => window.removeEventListener('mouseup', cancel);
   }, [state.kind]);
 
-  const onSvgMouseLeave = useCallback(() => updateHover(null), [updateHover]);
+  const onSvgMouseLeave = useCallback(() => {
+    lastPointerRef.current = null;
+    updateHover(null);
+  }, [updateHover]);
 
   // --- SVG mousemove（ホバー・矩形選択更新） ---
   const onSvgMouseMove = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
-      if (mode === 'place-sub') {
-        updateHover(cellFromEvent(event, svgRef, cellSize));
-      }
+      const pointerCell = cellFromEvent(event, svgRef, cellSize);
+      lastPointerRef.current = {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        cell: pointerCell,
+        offset,
+        cellSize,
+      };
+      if (mode === 'place-sub') updateHover(pointerCell);
       if (state.kind === 'module-dragging') {
         const cell = cellFromEvent(event, svgRef, cellSize);
         if (cell) dispatch({ type: 'MODULE_DRAG_MOVE', current: cell });
@@ -544,78 +669,75 @@ export function useGridInteraction(
         currentY: svgPoint.y,
       });
     },
-    [state, svgRef, setSelectionRect, mode, cellSize, updateHover]
+    [state, svgRef, setSelectionRect, mode, cellSize, updateHover, offset]
   );
 
   // --- SVG mouseup（矩形選択確定） ---
-  const onSvgMouseUp = useCallback(
-    (event: React.MouseEvent<SVGSVGElement>) => {
-      if (state.kind === 'module-dragging') {
-        const delta = moduleDragDelta(state);
-        if (delta.x !== 0 || delta.y !== 0) {
-          // 離した後の click（SVG のセル外クリック）を抑制する
-          dragEndedRef.current = true;
-          onModuleDragEnd?.(state.index, delta);
-        }
-        dispatch({ type: 'MOUSE_UP' });
-        return;
+  const onSvgMouseUp = useCallback(() => {
+    if (state.kind === 'module-dragging') {
+      const delta = moduleDragDelta(state);
+      if (delta.x !== 0 || delta.y !== 0) {
+        // 離した後の click（SVG のセル外クリック）を抑制する
+        dragEndedRef.current = true;
+        onModuleDragEnd?.(state.index, delta);
       }
-      if (state.kind === 'paste-dragging') {
-        const { delta } = state;
-        if (delta.x !== 0 || delta.y !== 0) floating?.onMoveBy(delta);
-        dispatch({ type: 'MOUSE_UP' });
-        return;
-      }
-      if (state.kind !== 'rectangle-selecting') return;
-
-      const pitch = cellSize + CELL_GAP;
-      const { startX, startY } = state.rect;
-      const currentX = selectionRect?.currentX ?? state.rect.currentX;
-      const currentY = selectionRect?.currentY ?? state.rect.currentY;
-      const rx1 = Math.min(startX, currentX);
-      const ry1 = Math.min(startY, currentY);
-      const rx2 = Math.max(startX, currentX);
-      const ry2 = Math.max(startY, currentY);
-
-      const newCells: Pos[] = [];
-      for (const cell of circuit.cells) {
-        const cx = cell.x * pitch + cellSize / 2;
-        const cy = cell.y * pitch + cellSize / 2;
-        if (cx >= rx1 && cx <= rx2 && cy >= ry1 && cy <= ry2) {
-          newCells.push(cell);
-        }
-      }
-
-      if (event.ctrlKey || event.metaKey) {
-        const existingKeys = new Set(
-          viewSelectedCells.map((c) => posKey(c.x, c.y))
-        );
-        const merged = [...viewSelectedCells];
-        for (const c of newCells) {
-          if (!existingKeys.has(posKey(c.x, c.y))) {
-            merged.push(c);
-          }
-        }
-        setViewSelectedCells(merged);
-      } else {
-        setViewSelectedCells(newCells);
-      }
-
-      setSelectionRect(null);
       dispatch({ type: 'MOUSE_UP' });
-    },
-    [
-      state,
-      circuit,
-      cellSize,
-      selectionRect,
-      viewSelectedCells,
-      setViewSelectedCells,
-      setSelectionRect,
-      onModuleDragEnd,
-      floating,
-    ]
-  );
+      return;
+    }
+    if (state.kind === 'paste-dragging') {
+      const { delta } = state;
+      if (delta.x !== 0 || delta.y !== 0) floating?.onMoveBy(delta);
+      dispatch({ type: 'MOUSE_UP' });
+      return;
+    }
+    if (state.kind !== 'rectangle-selecting') return;
+
+    const pitch = cellSize + CELL_GAP;
+    const { startX, startY } = state.rect;
+    const currentX = selectionRect?.currentX ?? state.rect.currentX;
+    const currentY = selectionRect?.currentY ?? state.rect.currentY;
+    const rx1 = Math.min(startX, currentX);
+    const ry1 = Math.min(startY, currentY);
+    const rx2 = Math.max(startX, currentX);
+    const ry2 = Math.max(startY, currentY);
+
+    const newCells: Pos[] = [];
+    for (const cell of circuit.cells) {
+      const cx = cell.x * pitch + cellSize / 2;
+      const cy = cell.y * pitch + cellSize / 2;
+      if (cx >= rx1 && cx <= rx2 && cy >= ry1 && cy <= ry2) {
+        newCells.push(cell);
+      }
+    }
+
+    if (state.additive) {
+      const existingKeys = new Set(
+        viewSelectedCells.map((c) => posKey(c.x, c.y))
+      );
+      const merged = [...viewSelectedCells];
+      for (const c of newCells) {
+        if (!existingKeys.has(posKey(c.x, c.y))) {
+          merged.push(c);
+        }
+      }
+      setViewSelectedCells(merged);
+    } else {
+      setViewSelectedCells(newCells);
+    }
+
+    setSelectionRect(null);
+    dispatch({ type: 'MOUSE_UP' });
+  }, [
+    state,
+    circuit,
+    cellSize,
+    selectionRect,
+    viewSelectedCells,
+    setViewSelectedCells,
+    setSelectionRect,
+    onModuleDragEnd,
+    floating,
+  ]);
 
   const selectedCells: Pos[] =
     mode === 'view'
@@ -648,6 +770,8 @@ export function useGridInteraction(
     containerHandlers: {
       onMouseDown: onContainerMouseDown,
       onKeyDown: onContainerKeyDown,
+      onKeyUp: onContainerKeyUp,
+      onBlur: onContainerBlur,
     },
     svgHandlers: {
       onMouseDown: onSvgMouseDown,

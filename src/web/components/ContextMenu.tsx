@@ -8,6 +8,8 @@ export interface ContextMenuItem {
   disabled?: boolean;
   /** 無効な理由など（title） */
   title?: string;
+  /** ショートカットの表記 */
+  shortcut?: string;
 }
 
 export interface ContextMenuProps {
@@ -38,6 +40,7 @@ export function ContextMenu({
               key={item.label}
               disabled={item.disabled}
               title={item.title}
+              shortcut={item.shortcut}
               onSelect={item.onSelect}
             >
               {item.label}
@@ -55,11 +58,14 @@ export function cellMenuGroups({
   canCopy = hasSelection,
   hasClipboard,
   readOnly = false,
+  shortcuts = {},
   onCopy,
   onPaste,
   onDelete,
   onDeleteWithRelated,
 }: {
+  /** 項目に添えるショートカットの表記 */
+  shortcuts?: { copy?: string; paste?: string; delete?: string };
   hasSelection: boolean;
   /** コピーできるワイヤ（両端が選択の中）があるか。省略時は hasSelection */
   canCopy?: boolean;
@@ -79,11 +85,13 @@ export function cellMenuGroups({
         // 選択はあるがコピーできるワイヤがない（無反応に見えないよう理由を出す）
         title:
           hasSelection && !canCopy ? '選択の中にワイヤがありません' : undefined,
+        shortcut: shortcuts.copy,
         onSelect: onCopy,
       },
       {
         label: 'Paste',
         disabled: !hasClipboard || readOnly,
+        shortcut: shortcuts.paste,
         onSelect: onPaste,
       },
     ],
@@ -91,6 +99,7 @@ export function cellMenuGroups({
       {
         label: 'Delete',
         disabled: !hasSelection || readOnly,
+        shortcut: shortcuts.delete,
         onSelect: onDelete,
       },
       {
@@ -105,6 +114,7 @@ export function cellMenuGroups({
 /** モジュール用の項目の組 */
 export function moduleMenuGroups({
   readOnly = false,
+  deleteShortcut,
   openInstanceDisabledReason,
   onOpenDef,
   onOpenInstance,
@@ -113,6 +123,8 @@ export function moduleMenuGroups({
   onRemoveWithWires,
 }: {
   readOnly?: boolean;
+  /** 「削除」に添えるショートカットの表記 */
+  deleteShortcut?: string;
   /** インスタンスを開けない理由。null なら開ける */
   openInstanceDisabledReason: string | null;
   onOpenDef: () => void;
@@ -133,7 +145,12 @@ export function moduleMenuGroups({
     ],
     [
       { label: '名前を変更', disabled: readOnly, onSelect: onRename },
-      { label: '削除', disabled: readOnly, onSelect: onRemove },
+      {
+        label: '削除',
+        disabled: readOnly,
+        shortcut: deleteShortcut,
+        onSelect: onRemove,
+      },
       {
         label: 'ワイヤごと削除',
         disabled: readOnly,

@@ -3,7 +3,7 @@ import { cx } from '../../../lib/class-names';
 import styles from './IconButton.module.scss';
 
 export type IconButtonSize = 'xs' | 'sm';
-export type IconButtonTone = 'on-dark' | 'on-color';
+export type IconButtonTone = 'on-dark' | 'on-color' | 'on-header';
 
 /** size → 寸法クラス */
 export const ICON_BUTTON_SIZE_CLASS: Record<
@@ -21,6 +21,7 @@ export const ICON_BUTTON_TONE_CLASS: Record<
 > = {
   'on-dark': styles.onDark,
   'on-color': styles.onColor,
+  'on-header': styles.onHeader,
 };
 
 export interface IconButtonProps extends Omit<

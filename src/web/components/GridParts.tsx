@@ -90,9 +90,12 @@ function PartButton({
         onPointerUp: release,
         onPointerCancel: release,
         onLostPointerCapture: release,
-        // View モードの矩形選択（SVG の mousedown）・パン（コンテナの Shift+mousedown）・
-        // 選択の解除（SVG の click）に流さない
-        onMouseDown: (e) => e.stopPropagation(),
+        // 左ボタンの mousedown を、View モードの矩形選択（SVG の mousedown）・左ボタンのパン
+        // （Shift+左・Space+左など、キーマップ次第）・選択の解除（SVG の click）に流さない。
+        // 中ボタンは止めない（ボタンの上で始めた中ボタンのドラッグも、コンテナのパンに届ける）
+        onMouseDown: (e) => {
+          if (e.button === 0) e.stopPropagation();
+        },
         onClick: (e) => e.stopPropagation(),
         onKeyDown: (e) => {
           if (!isActivationKey(e.key)) return;

@@ -254,17 +254,60 @@ describe('useGridInteraction', () => {
       expect(setCircuitInput).not.toHaveBeenCalled();
     });
 
-    it('ドラッグ直後のクリックが dragEndedRef により抑制される', () => {
-      const { result, setCircuitInput, clickCell, containerMouseDown } =
-        setup('positive');
+    /** グリッドの中（SVG の子）で離す。バブリングで window の mouseup に届く */
+    function mouseUpInsideSvg(svg: SVGSVGElement): void {
+      act(() => {
+        svg.firstChild!.dispatchEvent(
+          new MouseEvent('mouseup', { bubbles: true })
+        );
+      });
+    }
+
+    function svgInDocument(): SVGSVGElement {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.appendChild(
+        document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+      );
+      document.body.appendChild(svg);
+      return svg;
+    }
+
+    it('左ボタンのパンをグリッドの中で離した直後のクリックは、dragEndedRef により抑制される', () => {
+      const svg = svgInDocument();
+      const { result, setCircuitInput, clickCell, containerMouseDown } = setup(
+        'positive',
+        { svgRef: { current: svg } }
+      );
       clickCell(0, 0);
       containerMouseDown();
-      windowMouse('mouseup');
+      mouseUpInsideSvg(svg);
 
       clickCell(2, 0);
 
       expect(setCircuitInput).not.toHaveBeenCalled();
       expect(result.current.interactionState.kind).toBe('idle');
+      svg.remove();
     });
+
+    it.each([
+      ['中ボタンでパンした', { button: 1, shiftKey: false }, true],
+      ['左ボタンのパンをグリッドの外で離した', {}, false],
+    ])(
+      '%s後は click が来ないので、次のクリックを捨てない（フラグが残っていたバグの再現）',
+      (_, init, inside) => {
+        const svg = svgInDocument();
+        const { result, clickCell, containerMouseDown } = setup('positive', {
+          svgRef: { current: svg },
+        });
+        containerMouseDown(init);
+        if (inside) mouseUpInsideSvg(svg);
+        else windowMouse('mouseup');
+
+        clickCell(2, 0);
+
+        expect(result.current.selectedCells).toEqual([{ x: 2, y: 0 }]);
+        svg.remove();
+      }
+    );
   });
 });

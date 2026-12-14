@@ -62,6 +62,9 @@ $tab-bar-height:       32px;
 $tab-bar-scrollbar:    4px;
 $menu-min-width:       200px;
 $dialog-width:         320px;
+$help-dialog-width:    640px;  // 操作方法のダイアログ
+$help-dialog-max-height: 70vh; // 同・本文の最大の高さ（超えたらスクロール）
+$help-key-column-width: 40%;  // 同・入力の列の幅
 $icon-button-size-xs:  16px;      // タブ・サイドバーの ×
 $icon-button-size-sm:  24px;      // トーストの ×
 $size-input-width:     60px;      // Toolbar の Size 入力

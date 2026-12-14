@@ -6,12 +6,15 @@ export type InteractionState =
   | { kind: 'cell-selected'; cell: Pos }
   | {
       kind: 'dragging';
+      /** パンを始めたボタン（左ボタンのときだけ、離した後の click を抑える） */
+      button: number;
       startX: number;
       startY: number;
       offsetX: number;
       offsetY: number;
     }
-  | { kind: 'rectangle-selecting'; rect: SelectionRect }
+  /** additive は押した時点で追加選択のジェスチャだったか */
+  | { kind: 'rectangle-selecting'; rect: SelectionRect; additive: boolean }
   /** モジュールの枠線・ラベルを押してドラッグ中。origin は押したセル、current はポインタの下のセル */
   | { kind: 'module-dragging'; index: number; origin: Pos; current: Pos }
   /**
@@ -30,13 +33,18 @@ export type InteractionState =
 export type InteractionAction =
   | { type: 'CELL_CLICK'; pos: Pos; cellExists: boolean }
   | {
-      type: 'SHIFT_MOUSE_DOWN';
+      type: 'PAN_START';
+      button: number;
       startX: number;
       startY: number;
       offsetX: number;
       offsetY: number;
     }
-  | { type: 'RECT_SELECT_START'; svgPoint: { x: number; y: number } }
+  | {
+      type: 'RECT_SELECT_START';
+      svgPoint: { x: number; y: number };
+      additive: boolean;
+    }
   | { type: 'MODULE_DRAG_START'; index: number; origin: Pos }
   | { type: 'MODULE_DRAG_MOVE'; current: Pos }
   | { type: 'PASTE_DRAG_START'; startX: number; startY: number; pitch: number }
@@ -69,11 +77,12 @@ export function interactionReducer(
       // cell-selected: 同じセルなら選択解除、2つ目のセルなら（副作用は呼び出し元で処理して）idle に戻す
       return { kind: 'idle' };
 
-    case 'SHIFT_MOUSE_DOWN':
+    case 'PAN_START':
       if (isAnyDrag(state)) return state;
       // cell-selected 中でも dragging に遷移（始点選択を破棄）
       return {
         kind: 'dragging',
+        button: action.button,
         startX: action.startX,
         startY: action.startY,
         offsetX: action.offsetX,
@@ -84,6 +93,7 @@ export function interactionReducer(
       if (state.kind !== 'idle') return state;
       return {
         kind: 'rectangle-selecting',
+        additive: action.additive,
         rect: {
           startX: action.svgPoint.x,
           startY: action.svgPoint.y,

@@ -9,7 +9,8 @@ import type {
   Pos,
   SelectionRect,
 } from '../types/circuit';
-import { useGridZoom } from '../hooks/useGridZoom';
+import { useGridWheel } from '../hooks/useGridWheel';
+import type { Keymap } from '../utils/keymap';
 import { focusRequestAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
 import type { ModuleHandlers } from '../hooks/useGridInteraction';
@@ -39,6 +40,8 @@ export interface GridViewProps {
   containerHandlers: {
     onMouseDown: (event: React.MouseEvent<HTMLElement>) => void;
     onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
+    onKeyUp?: (event: React.KeyboardEvent<HTMLElement>) => void;
+    onBlur?: () => void;
   };
   svgHandlers: {
     onMouseDown: (event: React.MouseEvent<SVGSVGElement>) => void;
@@ -74,6 +77,8 @@ export interface GridViewProps {
    * 浮かせた貼り付けを始めたとき、キー（Enter・Escape・矢印）がすぐ効くようにする
    */
   focusToken?: unknown;
+  /** 入力と操作の対応（ホイールのズーム・パン）。省略時は標準のプリセット */
+  keymap?: Keymap;
 }
 
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
@@ -94,6 +99,7 @@ export function GridView({
   ghost = null,
   pasteGhost = null,
   focusToken = null,
+  keymap,
   selectedModuleIndex = null,
   draggingModuleIndex = null,
   moduleHandlers = null,
@@ -110,7 +116,7 @@ export function GridView({
   const internalSvgRef = useRef<SVGSVGElement>(null);
   const svgRef = externalSvgRef ?? internalSvgRef;
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
-  useGridZoom(containerRef);
+  useGridWheel(containerRef, keymap);
   const offsetAtom = paneAtoms?.viewportOffsetAtom ?? viewportOffsetAtom;
   const [offset, setOffset] = useAtom(offsetAtom);
   const [focusRequest, setFocusRequest] = useAtom(focusRequestAtom);
@@ -180,13 +186,15 @@ export function GridView({
     <div
       className={cx(styles.view, isDragging && styles.dragging)}
       ref={containerRef}
-      // キー入力（Escape・矢印・Delete）を受けるため、フォーカスできるようにし、グリッドの mousedown でフォーカスする
+      // キー入力（Escape・矢印・Delete・Ctrl+C など）を受けるため、フォーカスできるようにし、グリッドの mousedown でフォーカスする
       tabIndex={0}
       onMouseDown={(e) => {
         containerRef.current!.focus({ preventScroll: true });
         containerHandlers.onMouseDown(e);
       }}
       onKeyDown={containerHandlers.onKeyDown}
+      onKeyUp={containerHandlers.onKeyUp}
+      onBlur={containerHandlers.onBlur}
       onContextMenu={onContextMenu ?? ((e) => e.preventDefault())}
     >
       <svg

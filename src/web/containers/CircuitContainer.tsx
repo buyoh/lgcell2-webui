@@ -1,7 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAtom, useAtomValue, useStore } from 'jotai';
 import type { CircuitJson } from 'lgcell2-core';
-import { circuitInputAtom, activeCircuitRefAtom } from '../stores/circuitAtom';
+import {
+  circuitAtom,
+  circuitInputAtom,
+  activeCircuitRefAtom,
+} from '../stores/circuitAtom';
+import { keymapAtom } from '../stores/keymap-atom';
+import { helpOpenAtom } from '../stores/help-atom';
+import type { KeyCommand } from '../utils/keymap';
+import {
+  currentKeyLabelPlatform,
+  shortcutOf,
+} from '../components/keymap-labels';
 import { cellSizeAtom } from '../stores/viewportAtom';
 import {
   editorModeAtom,
@@ -456,6 +467,82 @@ export function CircuitContainer({
     [setMode, candidates, placementTarget, setPlacementTarget]
   );
 
+  // キーで起こした操作。可否（モード・読み取り専用・選択）はここで判断する。処理したら true
+  // （浮かせた貼り付けのキーは useGridInteraction が先に処理する）
+  const keymap = useAtomValue(keymapAtom);
+  const handleKeyCommand = useCallback(
+    (command: KeyCommand): boolean => {
+      if (activePanelId === null) return false;
+      const clearSelection = () => {
+        setViewSelectedCells([]);
+        moduleOps.clear();
+      };
+      switch (command.kind) {
+        case 'cancel':
+          // 読み取り専用のタブは常に View 扱い（effectiveMode）なので、編集モードを View に戻さない
+          if (effectiveMode !== 'view') handleModeChange('view');
+          else clearSelection();
+          return true;
+        case 'clear-selection':
+          clearSelection();
+          return true;
+        case 'delete-selection':
+          if (effectiveMode !== 'view' && effectiveMode !== 'delete') {
+            return false;
+          }
+          if (moduleOps.handleKey(activePanelId, { kind: 'delete' })) {
+            return true;
+          }
+          if (
+            readOnly ||
+            effectiveMode !== 'view' ||
+            viewSelectedCells.length === 0
+          ) {
+            return false;
+          }
+          handleDelete();
+          return true;
+        case 'move-selection':
+          if (effectiveMode !== 'view') return false;
+          return moduleOps.handleKey(activePanelId, {
+            kind: 'move',
+            delta: command.delta,
+          });
+        case 'copy':
+          if (effectiveMode !== 'view') return false;
+          handleCopy();
+          return true;
+        case 'paste':
+          // 可否（クリップボード・読み取り専用・モード）と中央寄せは usePasteSession が判断する
+          if (!command.anchor) return false;
+          return paste.start(command.anchor, { centered: command.centered });
+        case 'select-all':
+          if (effectiveMode !== 'view') return false;
+          setViewSelectedCells(store.get(circuitAtom).cells);
+          moduleOps.clear();
+          return true;
+        case 'open-help':
+          store.set(helpOpenAtom, true);
+          return true;
+        case 'confirm':
+          return false;
+      }
+    },
+    [
+      activePanelId,
+      effectiveMode,
+      readOnly,
+      viewSelectedCells,
+      moduleOps,
+      handleDelete,
+      handleCopy,
+      paste.start,
+      store,
+      setViewSelectedCells,
+      handleModeChange,
+    ]
+  );
+
   return (
     <div className={styles.container}>
       <Toolbar
@@ -509,7 +596,6 @@ export function CircuitContainer({
                 onPlaceOutputPort={handlePlaceOutputPort}
                 onPlacePart={handlePlacePart}
                 onEditError={setErrorMessage}
-                onEscape={() => setMode('view')}
                 onSelectModule={(index) =>
                   moduleOps.select(activePanelId, index)
                 }
@@ -527,9 +613,8 @@ export function CircuitContainer({
                     module: { panelId: activePanelId, index },
                   })
                 }
-                onModuleKey={(command) =>
-                  moduleOps.handleKey(activePanelId, command)
-                }
+                onKeyCommand={handleKeyCommand}
+                keymap={keymap}
                 pasteHandlers={pasteHandlers}
                 onNavigateInstance={handleNavigateInstance}
                 onContextMenu={(e, cell) => {
@@ -607,6 +692,11 @@ export function CircuitContainer({
                       contextMenu.module.panelId,
                       contextMenu.module.index
                     ),
+                  deleteShortcut: shortcutOf(
+                    keymap,
+                    'delete-selection',
+                    currentKeyLabelPlatform()
+                  ),
                   onRename: moduleOps.focusName,
                   onRemove: () => moduleOps.remove(),
                   onRemoveWithWires: () =>
@@ -619,6 +709,19 @@ export function CircuitContainer({
                     collectSelectedWires(circuitInput, viewSelectedCells)
                       .length > 0,
                   hasClipboard: clipboard !== null,
+                  shortcuts: {
+                    copy: shortcutOf(keymap, 'copy', currentKeyLabelPlatform()),
+                    paste: shortcutOf(
+                      keymap,
+                      'paste',
+                      currentKeyLabelPlatform()
+                    ),
+                    delete: shortcutOf(
+                      keymap,
+                      'delete-selection',
+                      currentKeyLabelPlatform()
+                    ),
+                  },
                   onCopy: handleCopy,
                   onPaste: () => handlePasteAt(contextMenu.cell),
                   onDelete: handleDelete,

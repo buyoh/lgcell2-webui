@@ -163,6 +163,8 @@ export interface MenuItemProps {
   disabled?: boolean;
   /** 補足（無効な理由など） */
   title?: string;
+  /** ショートカットの表記（'Ctrl+C' など）。右端に CSS で描く */
+  shortcut?: string;
   /** 文字列を直接の子として描画する（テストの getByText が button を返すようにするため） */
   children: React.ReactNode;
 }
@@ -172,6 +174,7 @@ export function MenuItem({
   onSelect,
   disabled,
   title,
+  shortcut,
   children,
 }: MenuItemProps): React.ReactNode {
   const close = useContext(MenuCloseContext);
@@ -181,6 +184,7 @@ export function MenuItem({
       role="menuitem"
       disabled={disabled}
       title={title}
+      data-shortcut={shortcut}
       className={styles.item}
       onClick={() => {
         onSelect();
