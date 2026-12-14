@@ -17,6 +17,7 @@ import { cellCenter, getVisibleGridRange } from '../utils/gridGeometry';
 import { cx } from '../../lib/class-names';
 import styles from './GridView.module.scss';
 import { GridCells } from './GridCells';
+import { GridSelection } from './GridSelection';
 import { GridWires } from './GridWires';
 import { GridModules } from './GridModules';
 import { GridSubPorts } from './GridSubPorts';
@@ -140,7 +141,6 @@ export function GridView({
   ]);
 
   const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
-  const selectedSet = new Set(selectedCells.map((c) => `${c.x},${c.y}`));
 
   const { startGx, startGy, visibleCols, visibleRows } = getVisibleGridRange(
     offset,
@@ -188,7 +188,6 @@ export function GridView({
           allCoords={allCoords}
           cellSet={cellSet}
           cellStates={cellStates}
-          selectedSet={selectedSet}
           cellSize={cellSize}
           showLabels={showLabels}
           handleCellClick={handleCellClick}
@@ -237,6 +236,11 @@ export function GridView({
 
         <GridWires wires={wires} cellSize={cellSize} />
 
+        {!readOnly && <GridProblems problems={problems} cellSize={cellSize} />}
+
+        {/* 選択中のセルの枠は、ワイヤ・部品・問題の枠より前面に描く。操作中のゴーストと矩形選択はさらに前面 */}
+        <GridSelection selectedCells={selectedCells} cellSize={cellSize} />
+
         {ghost && (
           <GridModuleGhost
             {...ghost}
@@ -244,8 +248,6 @@ export function GridView({
             showLabels={showLabels}
           />
         )}
-
-        {!readOnly && <GridProblems problems={problems} cellSize={cellSize} />}
 
         {selectionRect && (
           <rect

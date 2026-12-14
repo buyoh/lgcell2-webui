@@ -3,7 +3,11 @@ import { render } from '@testing-library/react';
 import { Provider } from 'jotai';
 import { describe, it, expect, vi } from 'vitest';
 import { GridView } from '../../../web/components/GridView';
-import type { Circuit } from '../../../web/types/circuit';
+import {
+  MAIN_CIRCUIT_REF,
+  type Circuit,
+  type CircuitProblem,
+} from '../../../web/types/circuit';
 
 class StubResizeObserver {
   observe(): void {}
@@ -21,12 +25,17 @@ const circuit: Circuit = {
   parts: [],
 };
 
-function renderGrid(cellSize: number) {
+function renderGrid(
+  cellSize: number,
+  selectedCells: Circuit['cells'] = [],
+  problems: CircuitProblem[] = []
+) {
   return render(
     <GridView
       circuit={circuit}
       cellStates={new Map([['0,0', true]])}
-      selectedCells={[]}
+      selectedCells={selectedCells}
+      problems={problems}
       handleCellClick={vi.fn()}
       cellSize={cellSize}
       isDragging={false}
@@ -62,5 +71,32 @@ describe('GridView', () => {
     expect(rects.length).toBeGreaterThan(0);
     expect(rects[0].getAttribute('width')).toBe('80');
     expect(rects[0].getAttribute('height')).toBe('80');
+  });
+
+  it('選択中のセルの枠は、ワイヤ・問題の枠より後（前面）に、ポインタのイベントを受けずに描かれる', () => {
+    const { container } = renderGrid(
+      40,
+      [{ x: 0, y: 0 }],
+      [
+        {
+          circuit: MAIN_CIRCUIT_REF,
+          code: 'test',
+          message: 'm',
+          pos: { x: 0, y: 0 },
+        },
+      ]
+    );
+    const frame = container.querySelector('[data-selected-pos="0,0"]');
+    const wire = container.querySelector('line[marker-end]');
+    const problem = container.querySelector('[data-problem-pos="0,0"]');
+    for (const below of [wire, problem]) {
+      expect(below).not.toBeNull();
+      expect(frame).not.toBeNull();
+      expect(
+        below!.compareDocumentPosition(frame!) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+    expect(frame!.closest('[pointer-events="none"]')).not.toBeNull();
   });
 });

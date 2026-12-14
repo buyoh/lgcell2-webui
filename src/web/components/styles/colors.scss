@@ -110,6 +110,7 @@ $grid-sub-circuit:          $-violet-500;
 $grid-sub-circuit-fill:     rgba($-violet-500, 0.08);
 // グリッド上の選択（セル選択と矩形選択を金に統一。UI の $accent とは共有しない）
 $grid-selection:            $-gold-400;              // 選択中セルの枠
+$grid-selection-halo:       $-slate-900;             // 選択中セルの枠の縁取り（明るい地・ワイヤの上で枠を目立たせる）
 $grid-selection-stroke:     $-gold-700;              // 矩形選択の枠（明るい地の上で見えるよう濃い金）
 $grid-selection-fill:       rgba($-gold-400, 0.15);  // 矩形選択の塗り
 // 定義の帯・問題

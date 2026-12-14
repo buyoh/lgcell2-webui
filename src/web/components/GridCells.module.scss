@@ -1,7 +1,8 @@
 @use 'colors' as *;
 @use 'tokens' as *;
 
-// .active / .selected は .cell と同じ詳細度なので、後に宣言して上書きする
+// .active は .cell と同じ詳細度なので、後に宣言して上書きする
+// 選択中の枠は GridSelection が最前面に描く
 .cell {
   fill: $grid-cell-inactive;
   stroke: $grid-cell-stroke;
@@ -10,11 +11,6 @@
 
 .active {
   fill: $grid-cell-active;
-}
-
-.selected {
-  stroke: $grid-selection;
-  stroke-width: $svg-stroke-emphasis;
 }
 
 .label {

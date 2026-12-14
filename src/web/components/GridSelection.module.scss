@@ -1,0 +1,14 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.halo {
+  fill: none;
+  stroke: $grid-selection-halo;
+  stroke-width: $svg-selection-halo;
+}
+
+.frame {
+  fill: none;
+  stroke: $grid-selection;
+  stroke-width: $svg-stroke-emphasis;
+}

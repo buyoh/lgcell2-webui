@@ -12,7 +12,6 @@ export interface GridCellsProps {
   allCoords: { x: number; y: number }[];
   cellSet: Set<string>;
   cellStates: CellStateMap;
-  selectedSet: Set<string>;
   cellSize: number;
   showLabels: boolean;
   handleCellClick: (pos: Pos, cellExists: boolean) => void;
@@ -23,7 +22,6 @@ export function GridCells({
   allCoords,
   cellSet,
   cellStates,
-  selectedSet,
   cellSize,
   showLabels,
   handleCellClick,
@@ -35,7 +33,6 @@ export function GridCells({
         const exists = cellSet.has(key);
         const state = cellStates.get(key) ?? false;
         const isActive = exists && state;
-        const isSelected = selectedSet.has(key);
         const { x, y } = gridToSvg(gx, gy, cellSize);
         const { cx: centerX, cy: centerY } = cellCenter(gx, gy, cellSize);
 
@@ -46,11 +43,7 @@ export function GridCells({
               y={y}
               width={cellSize}
               height={cellSize}
-              className={cx(
-                styles.cell,
-                isActive && styles.active,
-                isSelected && styles.selected
-              )}
+              className={cx(styles.cell, isActive && styles.active)}
             />
             {showLabels && (
               <text
