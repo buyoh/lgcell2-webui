@@ -168,10 +168,10 @@ export function buildHelpSections(keymap: Keymap): HelpSection[] {
 
   return [
     { title: '表示', rows: view },
+    { title: 'モード', rows: modes },
     { title: '選択・編集', rows: select },
     { title: '貼り付け（浮かせている間）', rows: paste },
     { title: 'モジュール', rows: modules },
-    { title: 'モード', rows: modes },
     { title: 'シミュレーション', rows: simulation },
     { title: 'その他', rows: other },
   ].filter((section) => section.rows.length > 0);
