@@ -12,6 +12,8 @@ import {
   openInstanceTab,
   renameInstanceInPanels,
   isReadOnlyPanel,
+  openConsoleTab,
+  closeConsoleTabs,
 } from '../../../web/stores/panelAtom';
 import { MAIN_CIRCUIT_REF } from '../../../web/types/circuit';
 import type { PanelState, CircuitRef } from '../../../web/types/circuit';
@@ -201,5 +203,51 @@ describe('panelAtom', () => {
         )
       ).toBe(panels);
     });
+  });
+});
+
+describe('コンソールのパネル', () => {
+  const ref = { name: 'c' };
+
+  it('openConsoleTab: 同じコンソールのタブがあれば再利用し、モードは変えない', () => {
+    const initial: PanelState[] = [createDefaultPanel(() => 'p1')];
+    const first = openConsoleTab(initial, ref, 'edit', () => 'k1');
+    expect(first.panels[1]).toEqual({
+      kind: 'console',
+      id: 'k1',
+      consoleRef: ref,
+      mode: 'edit',
+    });
+    const again = openConsoleTab(first.panels, ref, 'operate', () => 'k2');
+    expect(again.panelId).toBe('k1');
+    expect(again.panels).toBe(first.panels);
+  });
+
+  it('closeConsoleTabs: そのコンソールのタブだけを閉じる', () => {
+    const opened = openConsoleTab(
+      [createDefaultPanel(() => 'p1')],
+      ref,
+      'edit',
+      () => 'k1'
+    ).panels;
+    expect(closeConsoleTabs(opened, ref).map((p) => p.id)).toEqual(['p1']);
+    expect(closeConsoleTabs(opened, { name: 'other' })).toBe(opened);
+  });
+
+  it('回路向けの関数はコンソールのパネルを無視する', () => {
+    const panels = openConsoleTab(
+      [createDefaultPanel(() => 'p1')],
+      ref,
+      'edit',
+      () => 'k1'
+    ).panels;
+    expect(isReadOnlyPanel(panels[1])).toBe(false);
+    expect(renameCircuitRefInPanels(panels, 'x', 'y')).toBe(panels);
+    expect(
+      renameInstanceInPanels(panels, { wires: [] }, MAIN_CIRCUIT_REF, 'a', 'b')
+    ).toBe(panels);
+    // 回路のタブを開くと、コンソールのタブとは別のタブになる
+    const opened = openCircuitTab(panels, MAIN_CIRCUIT_REF, () => 'p2');
+    expect(opened.panelId).toBe('p1');
   });
 });

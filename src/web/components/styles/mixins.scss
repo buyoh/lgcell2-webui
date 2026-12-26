@@ -58,3 +58,26 @@
     box-shadow: inset $border-width-active 0 0 $accent;
   }
 }
+
+/// cell_color3_light の色の番号 0〜7 の塗り。コンソールのボタン・ライトで共有する（クラス名は CSS Modules の規約どおり camelCase）
+@mixin console-color3-fills {
+  .color3Black { fill: $console-light-color3-0; }
+  .color3Blue { fill: $console-light-color3-1; }
+  .color3Green { fill: $console-light-color3-2; }
+  .color3Cyan { fill: $console-light-color3-3; }
+  .color3Red { fill: $console-light-color3-4; }
+  .color3Magenta { fill: $console-light-color3-5; }
+  .color3Yellow { fill: $console-light-color3-6; }
+  .color3White { fill: $console-light-color3-7; }
+}
+
+/// サイドバーのセクションの見出し（"CIRCUITS"・"CONSOLES"）
+@mixin sidebar-header {
+  padding: $space-2 $space-3;
+  color: $text-on-dark;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-bold;
+  text-transform: uppercase;
+  letter-spacing: $letter-spacing-caps;
+  border-bottom: $border-width solid $border-on-dark;
+}

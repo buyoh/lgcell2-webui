@@ -27,6 +27,8 @@ export interface CircuitListSidebarProps {
   defSummaries?: ReadonlyMap<string, DefSummary>;
   /** 問題のある回路か */
   hasProblem?: (ref: CircuitRef) => boolean;
+  /** 回路一覧の下に並べるセクション（ConsoleListSection） */
+  children?: React.ReactNode;
 }
 
 export function CircuitListSidebar({
@@ -38,6 +40,7 @@ export function CircuitListSidebar({
   onDeleteSubCircuit,
   defSummaries,
   hasProblem,
+  children,
 }: CircuitListSidebarProps): React.ReactNode {
   // バグ修正: 旧実装は onClick 付きの li / span（疑似ボタン）で、キーボードで回路の選択・削除ができなかった。
   // 削除ボタンは hover 時だけ display されていたため、マウス以外では到達できなかった。
@@ -50,7 +53,6 @@ export function CircuitListSidebar({
         ariaLabel="回路一覧"
         removeLabel="削除"
         revealRemoveOnHover
-        className={styles.list}
         items={circuitRefs.map((ref) => {
           const name = circuitRefDisplayName(ref);
           const isActive =
@@ -98,6 +100,7 @@ export function CircuitListSidebar({
           + 追加
         </Button>
       </div>
+      {children}
     </aside>
   );
 }

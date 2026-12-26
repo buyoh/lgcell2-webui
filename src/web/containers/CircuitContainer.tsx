@@ -50,7 +50,11 @@ import { useDefManagement } from '../hooks/use-def-management';
 import { useModuleOperations } from '../hooks/use-module-operations';
 import { usePasteSession } from '../hooks/use-paste-session';
 import { problemsAtom } from '../stores/problem-atom';
-import { Toolbar } from '../components/Toolbar';
+import { CONSOLE_TAB_REASON, Toolbar } from '../components/Toolbar';
+import { ConsoleListSection } from '../components/ConsoleListSection';
+import { DeleteConsoleDialog } from '../components/DeleteConsoleDialog';
+import { useConsoleManagement } from '../hooks/use-console-management';
+import { ConsoleContainer } from './ConsoleContainer';
 import { ExecutionPanel } from '../components/ExecutionPanel';
 import { TabBar } from '../components/TabBar';
 import { CircuitListSidebar } from '../components/CircuitListSidebar';
@@ -128,6 +132,7 @@ export function CircuitContainer({
     currentTick,
     getCellStates,
     getInstanceError,
+    getConsoleValues,
     start,
     pause,
     reset,
@@ -135,6 +140,10 @@ export function CircuitContainer({
     pressButton,
     releaseButton,
   } = useSimulation(simulatorFactory);
+  const consoleManagement = useConsoleManagement();
+  const activePanel = panels.find((p) => p.id === activePanelId);
+  const activeConsolePanel =
+    activePanel?.kind === 'console' ? activePanel : null;
   // グリッドはルートのボタンだけを扱う（キーは posKey）。インスタンスの中のボタンはコンソールから押す
   const rootButtonStates = useMemo(
     () => rootButtonStatesOf(buttonStates),
@@ -458,6 +467,7 @@ export function CircuitContainer({
       const result = closeTab(panels, id);
       if (result === null) return;
       setPanels(result);
+      consoleManagement.clearSelectionOfPanel(id);
       if (id === activePanelId) {
         if (result.length > 0) {
           const idx = panels.findIndex((p) => p.id === id);
@@ -469,7 +479,7 @@ export function CircuitContainer({
       }
       // タブを閉じても実行は続ける（シミュレータはタブと無関係に Main 回路を動かす）
     },
-    [panels, activePanelId, setPanels, setActivePanelId]
+    [panels, activePanelId, setPanels, setActivePanelId, consoleManagement]
   );
 
   const handleModeChange = useCallback(
@@ -579,6 +589,7 @@ export function CircuitContainer({
         readOnly={readOnly}
         partKind={partKind}
         onPartKindChange={setPartKind}
+        disabledReason={activeConsolePanel ? CONSOLE_TAB_REASON : undefined}
       />
       <div className={styles.body}>
         <CircuitListSidebar
@@ -590,7 +601,17 @@ export function CircuitContainer({
           onDeleteSubCircuit={defManagement.requestDelete}
           defSummaries={defSummaries}
           hasProblem={hasProblem}
-        />
+        >
+          <ConsoleListSection
+            consoles={consoleManagement.consoles}
+            activeConsoleRef={consoleManagement.activeConsoleRef}
+            openConsoleRefs={consoleManagement.openConsoleRefs}
+            onSelect={consoleManagement.open}
+            onAdd={consoleManagement.add}
+            onRemove={consoleManagement.requestRemove}
+            hasProblem={consoleManagement.hasProblem}
+          />
+        </CircuitListSidebar>
         <div className={styles.editor}>
           <TabBar
             panels={panels}
@@ -598,9 +619,23 @@ export function CircuitContainer({
             onTabSelect={setActivePanelId}
             onTabClose={handleTabClose}
             hasProblem={hasProblem}
+            consoleName={consoleManagement.displayName}
+            consoleHasProblem={consoleManagement.hasProblem}
           />
           <div className={styles.gridArea}>
-            {activePanelId !== null && (
+            {activeConsolePanel && (
+              <ConsoleContainer
+                panel={activeConsolePanel}
+                keymap={keymap}
+                simulationStatus={status}
+                getConsoleValues={getConsoleValues}
+                buttonStates={buttonStates}
+                onButtonPress={pressButton}
+                onButtonRelease={releaseButton}
+                onEditError={setErrorMessage}
+              />
+            )}
+            {activePanelId !== null && !activeConsolePanel && (
               <PaneContainer
                 activePanelId={activePanelId}
                 getCellStates={getCellStates}
@@ -689,6 +724,11 @@ export function CircuitContainer({
         target={defManagement.deleteTarget}
         onClose={defManagement.closeDelete}
         onConfirm={defManagement.confirmDelete}
+      />
+      <DeleteConsoleDialog
+        target={consoleManagement.deleteTarget}
+        onClose={consoleManagement.closeDelete}
+        onConfirm={consoleManagement.confirmDelete}
       />
       {contextMenu && (
         <ContextMenu

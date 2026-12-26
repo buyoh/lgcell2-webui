@@ -1,0 +1,57 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.row {
+  margin-bottom: $space-3;
+}
+
+.input {
+  width: 100%;
+}
+
+.pair {
+  display: flex;
+  gap: $space-2;
+  margin-bottom: $space-3;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.component {
+  padding-top: $space-3;
+  border-top: $border-width solid $divider-inspector;
+}
+
+.subheading {
+  margin-bottom: $space-2;
+  color: $text-on-dark;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+  margin-bottom: $space-3;
+}
+
+.problems {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  list-style: none;
+}
+
+.problem {
+  text-align: left;
+  white-space: normal;
+}
+
+.problemText {
+  color: $text-on-dark-error;
+  font-size: $font-size-xs;
+}

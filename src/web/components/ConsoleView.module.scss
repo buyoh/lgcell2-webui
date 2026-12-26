@@ -1,0 +1,71 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  // ドラッグ中にページのスクロール・選択を起こさない
+  touch-action: none;
+  user-select: none;
+}
+
+.viewport {
+  fill: $console-viewport;
+}
+
+.viewportEdit {
+  stroke: $console-viewport-border;
+  stroke-width: $svg-stroke-thin;
+  stroke-dasharray: $console-viewport-dash;
+  vector-effect: non-scaling-stroke;
+}
+
+.selectable {
+  cursor: move;
+}
+
+.hatch {
+  stroke: $console-dangling-hatch;
+  stroke-width: $svg-stroke-base;
+  vector-effect: non-scaling-stroke;
+}
+
+.problem {
+  fill: none;
+  stroke: $console-problem;
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $svg-problem-dash;
+  vector-effect: non-scaling-stroke;
+}
+
+.selection {
+  fill: none;
+  stroke: $console-selection;
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $console-selection-dash;
+  vector-effect: non-scaling-stroke;
+}
+
+.handle {
+  fill: $console-handle;
+  stroke: $console-selection;
+  stroke-width: $svg-stroke-thin;
+  vector-effect: non-scaling-stroke;
+}
+
+.cursorNwse {
+  cursor: nwse-resize;
+}
+
+.cursorNesw {
+  cursor: nesw-resize;
+}
+
+.cursorNs {
+  cursor: ns-resize;
+}
+
+.cursorEw {
+  cursor: ew-resize;
+}

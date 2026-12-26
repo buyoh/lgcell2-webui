@@ -178,6 +178,9 @@ $console-handle:            $-white;       // ハンドルの地
 $console-problem:           $-red-500;     // 問題のある部品の枠・「?」
 $console-dangling-hatch:    rgba($-red-500, 0.35); // 宙に浮いた参照の斜線
 $console-placeholder-text:  $-gray-600;    // 「領域が広すぎるため表示しません」
+$console-mode-edit:         $-blue-500;    // ヘッダーのモード切り替えの「編集」
+$console-mode-operate:      $-green-500;   // 同・「操作」
+$console-message-text:      $-gray-600;    // コンソールが見つからないときの文言
 
 // ==========================================================
 // 凡例（UI がグリッドの色を示す箇所）。対応するグリッドの変数を参照する

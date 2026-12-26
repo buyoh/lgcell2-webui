@@ -1,0 +1,50 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.body {
+  stroke: $console-component-stroke;
+  vector-effect: non-scaling-stroke;
+}
+
+.toggle {
+  stroke-width: $svg-stroke-base;
+}
+
+.pulse {
+  stroke-width: $svg-stroke-base;
+  stroke-dasharray: $svg-part-pulse-dash;
+}
+
+.push {
+  stroke-width: $svg-stroke-emphasis;
+}
+
+.dangling {
+  stroke-width: $svg-stroke-base;
+}
+
+.off {
+  fill: $console-button-off;
+}
+
+.on {
+  fill: $console-button-on;
+}
+
+@include console-color3-fills;
+
+.label,
+.abbreviation {
+  fill: $console-button-text;
+  font-weight: $font-weight-bold;
+  pointer-events: none;
+}
+
+.operable {
+  cursor: pointer;
+}
+
+.disabled {
+  cursor: not-allowed;
+}

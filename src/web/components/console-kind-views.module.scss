@@ -1,0 +1,7 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.error {
+  color: $text-on-dark-error;
+  font-size: $font-size-xs;
+}

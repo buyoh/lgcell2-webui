@@ -1,5 +1,6 @@
 @use 'colors' as *;
 @use 'tokens' as *;
+@use 'mixins' as *;
 
 .sidebar {
   display: flex;
@@ -12,17 +13,7 @@
 }
 
 .header {
-  padding: $space-2 $space-3;
-  color: $text-on-dark;
-  font-size: $font-size-xs;
-  font-weight: $font-weight-bold;
-  text-transform: uppercase;
-  letter-spacing: $letter-spacing-caps;
-  border-bottom: $border-width solid $border-on-dark;
-}
-
-.list {
-  flex: 1;
+  @include sidebar-header;
 }
 
 .name {

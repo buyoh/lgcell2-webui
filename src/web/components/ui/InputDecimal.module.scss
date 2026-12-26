@@ -1,0 +1,16 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+// 幅は指定しない。縦並びの Field の中では flex により幅いっぱいに伸び、
+// 横並びで使う場合は利用側の className で幅を指定する（同じ詳細度の指定を重ねないため）
+.input {
+  min-width: 0;
+}
+
+.light {
+  @include control-base(light);
+}
+
+.dark {
+  @include control-base(dark);
+}

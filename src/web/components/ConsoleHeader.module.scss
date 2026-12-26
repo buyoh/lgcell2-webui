@@ -1,0 +1,31 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: $space-4;
+  min-height: $breadcrumb-height;
+  padding: $space-1 $space-3;
+  background-color: $surface-breadcrumb;
+  border-bottom: $border-width solid $border-light;
+}
+
+.palette {
+  display: flex;
+  gap: $space-1_5;
+}
+
+.snap {
+  margin-left: auto;
+}
+
+.modeEdit {
+  --button-bg: #{$console-mode-edit};
+  --button-fg: #{$text-on-color};
+}
+
+.modeOperate {
+  --button-bg: #{$console-mode-operate};
+  --button-fg: #{$text-on-color};
+}

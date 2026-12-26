@@ -92,3 +92,8 @@ $svg-ghost-dash:      6 3;   // ゴーストの破線
 $svg-paste-dash:      6 3;   // 浮かせた貼り付けの枠・セル・ワイヤの破線
 // 帯の斜線の間隔・ラベルのタブの高さのように SVG の位置の計算に使う値は、SCSS では参照されないので
 // utils/gridGeometry.ts の定数（BAND_HATCH_SIZE・MODULE_LABEL_HEIGHT）だけに置く（二重に持つとずれに気付けない）
+
+// ===== コンソール =====
+$console-viewport-dash: 6 4;     // 編集モードのビューポートの枠
+$console-selection-dash: 4 3;    // 選択枠
+$console-padding: $space-4;      // タブの中のビューポートの周りの余白

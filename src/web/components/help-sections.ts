@@ -164,6 +164,53 @@ export function buildHelpSections(keymap: Keymap): HelpSection[] {
     },
   ];
 
+  // コンソール（タブの中の編集・操作）。キーの表示はキーマップから作る
+  const consoleKeys = (kinds: KeyCommand['kind'][]) =>
+    keymap.keys
+      .filter((b) => kinds.includes(b.command.kind))
+      .map((b) =>
+        b.command.kind === 'move-selection' ? '矢印キー' : describeKey(b)
+      )
+      .filter((input, i, all) => all.indexOf(input) === i)
+      .join(SEPARATOR);
+  const consoleRows: HelpRow[] = [
+    { label: 'コンソールの追加・削除', inputs: 'サイドバーの Consoles' },
+    {
+      label: 'モードの切り替え（編集 / 操作）',
+      inputs: 'コンソールタブのヘッダー',
+    },
+    {
+      label: '部品の追加（編集）',
+      inputs: 'ヘッダーの + ボタン・+ ライト・+ ウィンドウ',
+    },
+    { label: '部品の選択（編集）', inputs: '部品をクリック' },
+    {
+      label: '部品の移動（編集）',
+      inputs: ['ドラッグ', consoleKeys(['move-selection'])]
+        .filter(Boolean)
+        .join(SEPARATOR),
+    },
+    { label: '部品のリサイズ（編集）', inputs: '選択枠のハンドルをドラッグ' },
+    { label: 'スナップを一時的に外す', inputs: 'Alt を押しながらドラッグ' },
+    {
+      label: '部品の削除（編集）',
+      inputs: consoleKeys(['delete-selection']),
+    },
+    {
+      label: '選択の解除（編集）',
+      inputs: [
+        consoleKeys(['cancel', 'clear-selection']),
+        '何もない所をクリック',
+      ]
+        .filter(Boolean)
+        .join(SEPARATOR),
+    },
+    {
+      label: 'コンソールボタンを押す（操作・実行中）',
+      inputs: 'クリック（push は押している間）、フォーカスして Enter・Space',
+    },
+  ].filter((row) => row.inputs !== '');
+
   const other = keyRows(keymap, ['open-help']);
 
   return [
@@ -173,6 +220,7 @@ export function buildHelpSections(keymap: Keymap): HelpSection[] {
     { title: '貼り付け（浮かせている間）', rows: paste },
     { title: 'モジュール', rows: modules },
     { title: 'シミュレーション', rows: simulation },
+    { title: 'コンソール', rows: consoleRows },
     { title: 'その他', rows: other },
   ].filter((section) => section.rows.length > 0);
 }

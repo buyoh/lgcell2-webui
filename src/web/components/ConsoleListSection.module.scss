@@ -1,0 +1,28 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.header {
+  @include sidebar-header;
+  border-top: $border-width solid $border-on-dark;
+}
+
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.openIndicator {
+  margin-left: $space-1;
+  color: $open-indicator;
+  font-size: $font-size-2xs;
+}
+
+.addArea {
+  border-top: $border-width solid $border-on-dark;
+}
+
+.addButton {
+  width: 100%;
+}

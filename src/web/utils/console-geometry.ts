@@ -217,3 +217,61 @@ export function centeredRect(viewport: Vec2, size: Vec2): ConsoleRect {
     size,
   });
 }
+
+// ===== 描画の寸法（画面のピクセル）。SVG の位置の計算に使うので SCSS ではなくここに置く =====
+
+/** リサイズのハンドルの一辺（px） */
+export const CONSOLE_HANDLE_PX = 8;
+/** ラベルの文字の大きさの下限・上限（px）と、部品の高さに対する比 */
+export const CONSOLE_LABEL_MIN_PX = 10;
+export const CONSOLE_LABEL_MAX_PX = 20;
+export const CONSOLE_LABEL_RATIO = 0.3;
+/** 表示領域の大きさを測れないとき（初回の描画・jsdom）の倍率（px / コンソールの単位） */
+export const CONSOLE_FALLBACK_SCALE = 40;
+/** ボタンの角丸の、短い辺に対する比 */
+export const CONSOLE_BUTTON_RADIUS_RATIO = 0.15;
+/** ライトの円の、矩形に内接する円に対する比 */
+export const CONSOLE_LIGHT_RADIUS_RATIO = 0.9;
+/** 宙に浮いた参照の斜線の間隔（px） */
+export const CONSOLE_HATCH_PX = 8;
+
+/** 部品の高さに比例し、画面のピクセルで上限・下限を持つ文字の大きさ（コンソールの単位） */
+export function labelFontSize(height: number, scale: number): number {
+  const px = Math.min(
+    CONSOLE_LABEL_MAX_PX,
+    Math.max(CONSOLE_LABEL_MIN_PX, height * scale * CONSOLE_LABEL_RATIO)
+  );
+  return px / scale;
+}
+
+/**
+ * 線分（セルの中心どうし。グリッド座標）が、領域（含む-含む。セル単位）の外接矩形と交わるか。
+ * 両端が領域の外で横切る線分も交わるとする（Liang–Barsky のクリッピング）
+ */
+export function segmentIntersectsRegion(
+  from: Vec2,
+  to: Vec2,
+  region: { min: Vec2; max: Vec2 }
+): boolean {
+  const lo: Vec2 = [region.min[0] - 0.5, region.min[1] - 0.5];
+  const hi: Vec2 = [region.max[0] + 0.5, region.max[1] + 0.5];
+  let t0 = 0;
+  let t1 = 1;
+  for (const axis of [0, 1] as const) {
+    const d = to[axis] - from[axis];
+    for (const [p, q] of [
+      [-d, from[axis] - lo[axis]],
+      [d, hi[axis] - from[axis]],
+    ]) {
+      if (p === 0) {
+        if (q < 0) return false;
+        continue;
+      }
+      const t = q / p;
+      if (p < 0) t0 = Math.max(t0, t);
+      else t1 = Math.min(t1, t);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}

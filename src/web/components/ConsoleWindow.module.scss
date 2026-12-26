@@ -1,0 +1,28 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.frame {
+  fill: $console-window-surface;
+  stroke: $console-window-frame;
+  stroke-width: $svg-stroke-base;
+  vector-effect: non-scaling-stroke;
+}
+
+// 中のグリッドは表示だけ。クリックを部品の矩形（選択）に届ける
+.content {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.placeholder,
+.label {
+  pointer-events: none;
+}
+
+.placeholder {
+  fill: $console-placeholder-text;
+}
+
+.label {
+  fill: $console-label;
+}

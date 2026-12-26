@@ -30,6 +30,42 @@ import {
 } from '../components/InspectorDefSection';
 import { Button } from '../components/ui/Button';
 import type { UseDefManagementResult } from '../hooks/use-def-management';
+import { useConsoleEditing } from '../hooks/use-console-editing';
+import { InspectorConsoleSection } from '../components/InspectorConsoleSection';
+import { consoleDisplayName } from '../utils/console-store';
+import type { ConsolePanelState } from '../types/circuit';
+
+/** コンソールのパネルの Inspector。編集操作は ConsoleContainer と同じ useConsoleEditing を通す */
+function ConsoleInspector({
+  panel,
+}: {
+  panel: ConsolePanelState;
+}): React.ReactNode {
+  const editing = useConsoleEditing(panel);
+  const { layout } = editing;
+  if (!layout) {
+    return (
+      <InspectorPanel heading="コンソール" title={panel.consoleRef.name} />
+    );
+  }
+  return (
+    <InspectorPanel heading="コンソール" title={consoleDisplayName(layout)}>
+      <InspectorConsoleSection
+        layout={layout}
+        problems={editing.problems}
+        selectedIndex={editing.selectedIndex}
+        targets={editing.targets}
+        readOnly={panel.mode !== 'edit'}
+        onSelect={editing.select}
+        onSetTitle={editing.setTitle}
+        onSetViewport={editing.setViewport}
+        onUpdate={editing.update}
+        onReorder={editing.reorder}
+        onRemove={editing.remove}
+      />
+    </InspectorPanel>
+  );
+}
 
 export interface InspectorContainerProps {
   /** 定義の管理のハンドラ（CircuitContainer の useDefManagement の戻り値） */
@@ -101,6 +137,12 @@ export function InspectorContainer({
       ),
     }));
   }, [project, defName]);
+
+  // コンソールのパネルでは activeCircuitRefAtom が null なので、その判定より前に見る
+  const activeAny = panels.find((p) => p.id === activePanelId);
+  if (activeAny && activeAny.kind === 'console') {
+    return <ConsoleInspector panel={activeAny} />;
+  }
 
   if (ref === null) {
     return <InspectorPanel heading="Inspector" title="タブがありません" />;

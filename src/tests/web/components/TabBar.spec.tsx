@@ -130,3 +130,25 @@ describe('TabBar', () => {
     expect(document.querySelector('[aria-current]')).toBeNull();
   });
 });
+
+describe('TabBar（コンソールタブ）', () => {
+  it('コンソールタブは ▣ と表示名を出し、問題があれば ⚠ を出す', () => {
+    const panels: PanelState[] = [
+      { kind: 'console', id: 'k', consoleRef: { name: 'c' }, mode: 'edit' },
+    ];
+    render(
+      <TabBar
+        panels={panels}
+        activePanelId="k"
+        onTabSelect={vi.fn()}
+        onTabClose={vi.fn()}
+        consoleName={() => '入力パネル'}
+        consoleHasProblem={() => true}
+      />
+    );
+    const nav = screen.getByRole('navigation', { name: '開いているタブ' });
+    expect(within(nav).getByRole('img', { name: 'コンソール' })).toBeDefined();
+    expect(within(nav).getByText('入力パネル')).toBeDefined();
+    expect(within(nav).getAllByRole('img')).toHaveLength(2);
+  });
+});

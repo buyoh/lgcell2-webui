@@ -1,0 +1,29 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.lamp {
+  stroke: $console-component-stroke;
+  stroke-width: $svg-stroke-thin;
+  vector-effect: non-scaling-stroke;
+}
+
+.off {
+  fill: $console-light-off;
+}
+
+.on {
+  fill: $console-light-on;
+}
+
+@include console-color3-fills;
+
+// 部品の矩形（当たり判定と選択枠の基準）。見えない
+.area {
+  fill: transparent;
+}
+
+.label {
+  fill: $console-label;
+  pointer-events: none;
+}

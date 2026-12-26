@@ -1,7 +1,11 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { MODE_CLASS, Toolbar } from '../../../web/components/Toolbar';
+import {
+  CONSOLE_TAB_REASON,
+  MODE_CLASS,
+  Toolbar,
+} from '../../../web/components/Toolbar';
 import type { ToolbarProps } from '../../../web/components/Toolbar';
 
 function renderToolbar(props: Partial<ToolbarProps> = {}) {
@@ -141,5 +145,17 @@ describe('Toolbar', () => {
     const { onPlacementWidthChange } = renderToolbar({ mode: 'place-sub' });
     fireEvent.change(screen.getByLabelText('幅:'), { target: { value: '3' } });
     expect(onPlacementWidthChange).toHaveBeenCalledWith(3);
+  });
+});
+
+describe('Toolbar（コンソールタブ）', () => {
+  it('disabledReason があれば、モードとセルサイズを無効にして理由を title で示す', () => {
+    renderToolbar({ disabledReason: CONSOLE_TAB_REASON, mode: 'positive' });
+    for (const name of ['View', 'Positive', 'Delete']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('title', CONSOLE_TAB_REASON);
+    }
+    expect(screen.getByLabelText('Size:')).toBeDisabled();
   });
 });

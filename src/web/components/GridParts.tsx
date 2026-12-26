@@ -19,6 +19,7 @@ import {
   posKey,
 } from '../utils/gridGeometry';
 import { BUTTON_ABBREVIATION, UI_PART_LABEL } from './ui-part-labels';
+import { pressHandlers } from './press-handlers';
 import styles from './GridParts.module.scss';
 
 /** UI パーツの種類 → 配色クラス */
@@ -39,11 +40,6 @@ export interface GridPartsProps {
   /** 押す・離す。View モードのときだけ渡す。省略時はボタンを操作できない */
   onButtonPress?: (pos: Pos) => void;
   onButtonRelease?: (pos: Pos) => void;
-}
-
-/** 押す・離すのキー */
-function isActivationKey(key: string): boolean {
-  return key === 'Enter' || key === ' ';
 }
 
 interface ButtonProps {
@@ -80,36 +76,7 @@ function PartButton({
         tabIndex: 0,
         'aria-label': label,
         'aria-pressed': kind === 'pulse_btn' ? undefined : pressed,
-        onPointerDown: (e) => {
-          if (e.button !== 0) return;
-          e.stopPropagation();
-          // jsdom には setPointerCapture がない
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-          onPress(pos);
-        },
-        onPointerUp: release,
-        onPointerCancel: release,
-        onLostPointerCapture: release,
-        // 左ボタンの mousedown を、View モードの矩形選択（SVG の mousedown）・左ボタンのパン
-        // （Shift+左・Space+左など、キーマップ次第）・選択の解除（SVG の click）に流さない。
-        // 中ボタンは止めない（ボタンの上で始めた中ボタンのドラッグも、コンテナのパンに届ける）
-        onMouseDown: (e) => {
-          if (e.button === 0) e.stopPropagation();
-        },
-        onClick: (e) => e.stopPropagation(),
-        onKeyDown: (e) => {
-          if (!isActivationKey(e.key)) return;
-          e.preventDefault(); // Space によるスクロールを防ぐ
-          e.stopPropagation();
-          if (!e.repeat) onPress(pos);
-        },
-        onKeyUp: (e) => {
-          if (!isActivationKey(e.key)) return;
-          e.stopPropagation();
-          release();
-        },
-        // キーを押したままフォーカスが移ると keyup が届かず、push が true のまま残るため
-        onBlur: release,
+        ...pressHandlers(() => onPress(pos), release),
       }
     : { pointerEvents: 'none' };
 

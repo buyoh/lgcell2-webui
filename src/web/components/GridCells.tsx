@@ -14,7 +14,12 @@ export interface GridCellsProps {
   cellStates: CellStateMap;
   cellSize: number;
   showLabels: boolean;
-  handleCellClick: (pos: Pos, cellExists: boolean) => void;
+  /**
+   * 当たり判定の矩形を描いてクリックを受けるか（既定 true）。false なら描かず、クリックは下へ透過する
+   * （コンソールのウィンドウのように、表示だけに使う場合）
+   */
+  interactive?: boolean;
+  handleCellClick?: (pos: Pos, cellExists: boolean) => void;
 }
 
 /** GridCells — グリッド上のセルを描画するコンポーネント */
@@ -24,6 +29,7 @@ export function GridCells({
   cellStates,
   cellSize,
   showLabels,
+  interactive = true,
   handleCellClick,
 }: GridCellsProps): React.ReactNode {
   return (
@@ -56,18 +62,20 @@ export function GridCells({
               </text>
             )}
             {/* 座標ラベルなどの子要素のクリックを拾うための透明な当たり判定レイヤー */}
-            <rect
-              x={x}
-              y={y}
-              width={cellSize}
-              height={cellSize}
-              className={styles.hit}
-              data-cell={key}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleCellClick({ x: gx, y: gy }, true);
-              }}
-            />
+            {interactive && (
+              <rect
+                x={x}
+                y={y}
+                width={cellSize}
+                height={cellSize}
+                className={styles.hit}
+                data-cell={key}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCellClick?.({ x: gx, y: gy }, true);
+                }}
+              />
+            )}
           </g>
         );
       })}

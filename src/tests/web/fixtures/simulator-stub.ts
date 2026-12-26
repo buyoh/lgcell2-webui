@@ -115,6 +115,7 @@ export class SimulatorFactoryStub implements ISimulatorFactory {
   readonly createdInputs: CircuitJson[] = [];
   private readonly statesPerInput = new Map<string, WasmCellState[]>();
   private instanceCells = new Map<string, Map<string, boolean>>();
+  private instanceButtons: WasmInteractiveInput[] = [];
   private failure: SimulatorError | null = null;
 
   private keyOf(input: CircuitJson): string {
@@ -138,6 +139,15 @@ export class SimulatorFactoryStub implements ISimulatorFactory {
         new Map(Object.entries(values)),
       ])
     );
+    return this;
+  }
+
+  /**
+   * 生成するシミュレータに足す、インスタンスの中のボタン（instance が空でないもの）。
+   * create は input.components（ルート）からしかボタンを作らないため、インスタンスのボタンはここで与える
+   */
+  withInstanceButtons(buttons: WasmInteractiveInput[]): this {
+    this.instanceButtons = buttons.map((b) => ({ ...b }));
     return this;
   }
 
@@ -165,7 +175,11 @@ export class SimulatorFactoryStub implements ISimulatorFactory {
             ]
           : []
     );
-    const sim = new SimulatorStub(states, buttons, this.instanceCells);
+    const sim = new SimulatorStub(
+      states,
+      [...buttons, ...this.instanceButtons.map((b) => ({ ...b }))],
+      this.instanceCells
+    );
     this.createdSimulators.push(sim);
     return { ok: true, simulator: sim };
   }
