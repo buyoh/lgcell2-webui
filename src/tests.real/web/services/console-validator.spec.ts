@@ -25,8 +25,17 @@ const circuit: CircuitJson = {
     { type: 'cell_light', target: [2, 0] },
     { type: 'cell_color3_light', target: [4, 4] },
   ],
-  modules: [{ name: 'p', def: 'panel', in: [[10, 0]], out: [[13, 0]] }],
+  modules: [
+    { name: 'p', def: 'panel', in: [[10, 0]], out: [[13, 0]] },
+    // 名前のないモジュール（パスで指せない）
+    { def: 'plain', in: [[20, 0]], out: [[23, 0]] },
+  ],
   defs: {
+    plain: {
+      wires: [{ s: [0, 0], d: [3, 0], k: 'n' }],
+      in: [[0, 0]],
+      out: [[3, 0]],
+    },
     panel: {
       wires: [{ s: [0, 0], d: [3, 0], k: 'p' }],
       in: [[0, 0]],
@@ -43,11 +52,18 @@ function withConsoles(...consoles: ConsoleJson[]): CircuitJson {
   return { ...circuit, consoles };
 }
 
-/** core で構築する。throw された値のコードを返し、構築できれば null と getConsoles() の結果 */
+/** core のエラーのうち、webui の問題と比べる部分 */
+interface CoreError {
+  code: string;
+  consoleName: string | null;
+  componentIndex: number | null;
+}
+
+/** core で構築する。throw されたらエラー、構築できればシミュレータ */
 function build(
   project: CircuitJson,
   typed = false
-): { code: string | null; sim: WasmSimulator | null } {
+): { error: CoreError | null; sim: WasmSimulator | null } {
   const input = {
     ...resolveSimulationInput(project),
     consoles: project.consoles,
@@ -63,9 +79,20 @@ function build(
           consoles: project.consoles,
         })
       : WasmSimulator.fromJson(JSON.stringify(input));
-    return { code: null, sim };
+    return { error: null, sim };
   } catch (e) {
-    return { code: toSimulatorError(e).code, sim: null };
+    const info = e as {
+      console_name?: string | null;
+      console_component_index?: number | null;
+    };
+    return {
+      error: {
+        code: toSimulatorError(e).code,
+        consoleName: info.console_name ?? null,
+        componentIndex: info.console_component_index ?? null,
+      },
+      sim: null,
+    };
   }
 }
 
@@ -93,14 +120,25 @@ function light(
   } as ConsoleComponentJson;
 }
 
-/** webui の最初の問題のコードと、core のエラーのコードが一致する */
+/**
+ * webui の最初の問題と core のエラーが一致する（コード・コンソール名・部品の添字）。
+ * invalid-console-name は core がコンソール名を持たない（null）ので、名前は比べない
+ */
 function expectSameFirstProblem(project: CircuitJson, typed = false): string {
   const problems = validateConsoles(project);
   const core = build(project, typed);
   core.sim?.free();
-  expect(problems.length > 0).toBe(core.code !== null);
-  expect(problems[0]?.code ?? null).toBe(core.code);
-  return core.code ?? '';
+  const first = problems[0];
+  const fromWebui = first
+    ? {
+        code: first.code,
+        consoleName:
+          first.code === 'invalid-console-name' ? null : first.console.name,
+        componentIndex: first.componentIndex,
+      }
+    : null;
+  expect(fromWebui).toEqual(core.error);
+  return core.error?.code ?? '';
 }
 
 describe('コンソールの検証（実際の WASM）', () => {
@@ -124,8 +162,8 @@ describe('コンソールの検証（実際の WASM）', () => {
       { name: 'empty', viewport: [4, 3] }
     );
     expect(validateConsoles(project)).toEqual([]);
-    const { code, sim } = build(project);
-    expect(code).toBeNull();
+    const { error, sim } = build(project);
+    expect(error).toBeNull();
     const consoles = sim!.getConsoles();
     sim!.free();
     expect(consoles.map((c) => c.name)).toEqual(['main', 'empty']);
@@ -251,6 +289,52 @@ describe('コンソールの検証（実際の WASM）', () => {
           name: 'a',
           viewport: [4, 4],
           components: [button({ light: { target: [0, 0] } })],
+        },
+      ],
+    ],
+    [
+      // ε の境界: ちょうど端（0.1 + 0.2 > 0.3 の丸め誤差を含む）は収まる。わずかに超えるとはみ出し
+      'console-component-out-of-viewport',
+      [
+        {
+          name: 'a',
+          viewport: [0.3, 4],
+          components: [button({ pos: [0.1, 0], size: [0.2, 1] })],
+        },
+        {
+          name: 'b',
+          viewport: [16, 4],
+          components: [button({ pos: [14, 0], size: [2 + 16 * 1e-8, 1] })],
+        },
+      ],
+    ],
+    [
+      // 報告順: 名前の問題（2 つ目のコンソール）は幾何（1 つ目のコンソール）より先
+      'invalid-console-name',
+      [
+        { name: 'a', viewport: [0, 4] },
+        { name: '', viewport: [4, 4] },
+      ],
+    ],
+    [
+      // 名前のないモジュールはパスで指せない（plain の名前はないので、定義名でも指せない）
+      'instance-not-found',
+      [
+        {
+          name: 'a',
+          viewport: [4, 4],
+          components: [button({ instance: 'plain', target: [1, 1] })],
+        },
+      ],
+    ],
+    [
+      // cell_color3_light は G 端子では指せない
+      'console-target-not-light',
+      [
+        {
+          name: 'a',
+          viewport: [4, 4],
+          components: [light({ target: [5, 4] })],
         },
       ],
     ],

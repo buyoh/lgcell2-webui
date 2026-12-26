@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react';
 import { useAtomValue, useStore } from 'jotai';
 import type { ConsoleComponentJson, ConsoleJson } from 'lgcell2-core';
 import type { Circuit, ConsoleMode, ConsolePanelState } from '../types/circuit';
-import { MAIN_CIRCUIT_REF } from '../types/circuit';
 import type {
   ConsoleComponentType,
   ConsoleProblem,
@@ -13,7 +12,6 @@ import { projectAtom } from '../stores/projectAtom';
 import { panelsAtom } from '../stores/panelAtom';
 import { consoleProblemsAtom } from '../stores/console-problem-atom';
 import { consoleSelectionAtom } from '../stores/console-selection-atom';
-import { parseCircuit } from '../services/circuitParser';
 import {
   addComponent,
   removeComponent,
@@ -23,9 +21,12 @@ import {
   updateComponent,
   type ReorderTarget,
 } from '../services/console-operations';
-import { resolveCircuitInput } from '../utils/circuitResolver';
 import { getConsole, setConsole } from '../utils/console-store';
-import { listTargets, type TargetRole } from '../utils/console-targets';
+import type { TargetRole } from '../utils/console-targets';
+import {
+  consoleTargetsAtom,
+  rootCircuitAtom,
+} from '../stores/console-derived-atoms';
 import {
   CONSOLE_KIND_DEFS,
   type ConsoleKindContext,
@@ -58,8 +59,15 @@ export interface UseConsoleEditingResult {
   add: (type: ConsoleComponentType) => void;
   /** 部品を置き換える（Inspector の確定）。拒否なら理由 */
   update: (index: number, next: ConsoleComponentJson) => string | null;
-  /** 部品の矩形を変える（ドラッグの確定）。拒否なら理由 */
-  setRect: (index: number, rect: ConsoleRect) => string | null;
+  /**
+   * 部品の矩形を変える（ドラッグの確定）。拒否なら理由。
+   * expected はドラッグを始めたときの部品で、その添字に同じ部品がなければ（削除・並べ替え・矢印キーで変わった）書かない
+   */
+  setRect: (
+    index: number,
+    expected: ConsoleComponentJson,
+    rect: ConsoleRect
+  ) => string | null;
   /** 部品を delta だけ動かす（矢印キー）。ビューポートの端で止める */
   moveBy: (index: number, delta: Vec2) => void;
   remove: (index: number) => void;
@@ -82,7 +90,7 @@ export function useConsoleEditing(
   const selection = useAtomValue(consoleSelectionAtom);
   const ref = panel.consoleRef;
   const layout = getConsole(project, ref);
-  const components = layout?.components ?? [];
+  const componentCount = layout?.components?.length ?? 0;
 
   const problems = useMemo(
     () => allProblems.filter((p) => consoleRefEquals(p.console, ref)),
@@ -91,21 +99,12 @@ export function useConsoleEditing(
   const selectedIndex =
     selection &&
     selection.panelId === panel.id &&
-    selection.index < components.length
+    selection.index < componentCount
       ? selection.index
       : null;
 
-  const targets = useMemo(
-    () => ({
-      button: listTargets(project, 'button'),
-      light: listTargets(project, 'light'),
-    }),
-    [project]
-  );
-  const rootCircuit = useMemo(
-    () => parseCircuit(resolveCircuitInput(project, MAIN_CIRCUIT_REF)),
-    [project]
-  );
+  const targets = useAtomValue(consoleTargetsAtom);
+  const rootCircuit = useAtomValue(rootCircuitAtom);
 
   const kindContext = useMemo((): ConsoleKindContext | null => {
     if (!layout) return null;
@@ -190,12 +189,32 @@ export function useConsoleEditing(
   );
 
   const setRect = useCallback(
-    (index: number, rect: ConsoleRect): string | null => {
-      const c = components[index];
-      if (!c) return null;
-      return update(index, { ...c, pos: rect.pos, size: rect.size });
+    (
+      index: number,
+      expected: ConsoleComponentJson,
+      rect: ConsoleRect
+    ): string | null => {
+      let reason: string | null = null;
+      write((current) => {
+        // バグ修正: 描画時点の添字の部品を丸ごと置き換えていたため、ドラッグ中に部品を消す・並べ替える・矢印キーで動かすと、
+        // ポインタを離したときに別の部品（または古い状態）へ矩形を書き込んでいた。最新の project で同じ部品かを確かめ、
+        // pos と size だけを書き換える
+        const c = current.components?.[index];
+        if (c !== expected) return null;
+        const result = updateComponent(current, index, {
+          ...c,
+          pos: rect.pos,
+          size: rect.size,
+        });
+        if (!result.ok) {
+          reason = result.reason;
+          return null;
+        }
+        return result.layout;
+      });
+      return reason;
     },
-    [components, update]
+    [write]
   );
 
   const moveBy = useCallback(

@@ -37,13 +37,15 @@ export type ConsoleLightKind = 'cell_light' | 'cell_color3_light';
 /** 参照先の種類。light は core の WasmOutputKind のうち tester を除いたもの */
 export type ConsoleTargetKind = ButtonKind | ConsoleLightKind;
 
-/** 参照先（回路のボタン・表示コンポーネント） */
-export interface ConsoleTarget {
+/** 参照先（回路のボタン・表示コンポーネント）。K で種類を絞れる（ボタンの参照先は ButtonKind） */
+export interface ConsoleTarget<
+  K extends ConsoleTargetKind = ConsoleTargetKind,
+> {
   /** インスタンスパス（'/' 区切り）。空文字列はルート */
   instance: string;
   /** 定義のローカル座標（cell_color3_light は左上 = R 端子） */
   target: [number, number];
-  kind: ConsoleTargetKind;
+  kind: K;
 }
 
 /** コンソールの問題 1 件 */

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type React from 'react';
+import type { ConsoleComponentJson } from 'lgcell2-core';
 import {
   clientToConsole,
   moveRect,
@@ -9,9 +10,29 @@ import {
   type Vec2,
 } from '../utils/console-geometry';
 
+/**
+ * ドラッグを始めるまでのポインタの移動量（画面のピクセル）。選択のためのクリックの揺れで部品が刻みにスナップして
+ * 動き、確定されないようにする
+ */
+export const CONSOLE_DRAG_THRESHOLD_PX = 3;
+
+/** ポインタが開始点から閾値を超えて動いたか（画面の座標） */
+export function exceedsDragThreshold(startClient: Vec2, client: Vec2): boolean {
+  return (
+    Math.hypot(client[0] - startClient[0], client[1] - startClient[1]) >=
+    CONSOLE_DRAG_THRESHOLD_PX
+  );
+}
+
 /** ドラッグ中の状態（移動・リサイズ） */
 export interface ConsoleDrag {
   index: number;
+  /** ドラッグを始めたときの部品。確定の時点で同じ部品がその添字にあるかを確かめる */
+  component: ConsoleComponentJson;
+  /** ポインタを押した位置（画面の座標）。閾値を超えるまではプレビューを動かさない */
+  startClient: Vec2;
+  /** 閾値を超えて動いたか */
+  moved: boolean;
   /** null なら移動、あればそのハンドルのリサイズ */
   handle: ResizeHandle | null;
   /** ポインタを押した位置（コンソールの座標） */
@@ -53,8 +74,15 @@ export interface UseConsoleDragParams {
   viewport: Vec2;
   /** スナップの刻み（null ならなし）。ドラッグ中に Alt を押している間はスナップしない */
   snapStep: number | null;
-  /** ポインタを離したときに 1 回だけ呼ぶ。動いていなければ呼ばない */
-  onCommit: (index: number, rect: ConsoleRect) => void;
+  /**
+   * ポインタを離したときに 1 回だけ呼ぶ。動いていなければ呼ばない。
+   * component はドラッグを始めたときの部品（呼び出し側が同じ部品かを確かめる）
+   */
+  onCommit: (
+    index: number,
+    component: ConsoleComponentJson,
+    rect: ConsoleRect
+  ) => void;
 }
 
 /**
@@ -71,11 +99,12 @@ export function useConsoleDrag({
   begin: (
     index: number,
     handle: ResizeHandle | null,
-    origin: ConsoleRect,
+    component: ConsoleComponentJson,
     e: React.PointerEvent
   ) => void;
   onPointerMove: (e: React.PointerEvent) => void;
   onPointerUp: (e: React.PointerEvent) => void;
+  /** ドラッグをやめる（確定しない）。pointercancel・lostpointercapture・部品の削除などで呼ぶ */
   cancel: () => void;
 } {
   const [drag, setDrag] = useState<ConsoleDrag | null>(null);
@@ -98,7 +127,7 @@ export function useConsoleDrag({
     (
       index: number,
       handle: ResizeHandle | null,
-      origin: ConsoleRect,
+      component: ConsoleComponentJson,
       e: React.PointerEvent
     ) => {
       const start = pointOf(e);
@@ -106,7 +135,17 @@ export function useConsoleDrag({
       if (!start) return;
       // jsdom には setPointerCapture がない
       svgRef.current?.setPointerCapture?.(e.pointerId);
-      setDrag({ index, handle, start, origin, preview: origin });
+      const origin = { pos: component.pos, size: component.size };
+      setDrag({
+        index,
+        component,
+        startClient: [e.clientX, e.clientY],
+        moved: false,
+        handle,
+        start,
+        origin,
+        preview: origin,
+      });
     },
     [pointOf, svgRef]
   );
@@ -114,6 +153,17 @@ export function useConsoleDrag({
   const onPointerMove = useCallback(
     (e: React.PointerEvent) => {
       if (!drag) return;
+      // ボタンを離した後の移動（pointerup を取りこぼした）ではドラッグを続けない
+      if (e.buttons === 0) {
+        setDrag(null);
+        return;
+      }
+      if (
+        !drag.moved &&
+        !exceedsDragThreshold(drag.startClient, [e.clientX, e.clientY])
+      ) {
+        return;
+      }
       const point = pointOf(e);
       if (!point) return;
       const preview = dragPreview(
@@ -122,7 +172,7 @@ export function useConsoleDrag({
         viewport,
         e.altKey ? null : snapStep
       );
-      setDrag((prev) => (prev ? { ...prev, preview } : prev));
+      setDrag((prev) => (prev ? { ...prev, moved: true, preview } : prev));
     },
     [drag, pointOf, viewport, snapStep]
   );
@@ -130,8 +180,8 @@ export function useConsoleDrag({
   const onPointerUp = useCallback(() => {
     if (!drag) return;
     setDrag(null);
-    if (!sameRect(drag.preview, drag.origin)) {
-      onCommit(drag.index, drag.preview);
+    if (drag.moved && !sameRect(drag.preview, drag.origin)) {
+      onCommit(drag.index, drag.component, drag.preview);
     }
   }, [drag, onCommit]);
 

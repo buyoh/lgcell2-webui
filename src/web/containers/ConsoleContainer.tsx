@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
+import type { ConsoleComponentJson } from 'lgcell2-core';
 import type {
   ButtonRef,
   ButtonStateMap,
@@ -67,12 +68,17 @@ export function ConsoleContainer({
   const [snapStep, setSnapStep] = useState<SnapStep>(DEFAULT_SNAP_STEP);
   const edit = panel.mode === 'edit';
 
+  const { setRect, select, remove, moveBy, setMode, add } = editing;
   const commitRect = useCallback(
-    (index: number, rect: Parameters<typeof editing.setRect>[1]) => {
-      const reason = editing.setRect(index, rect);
+    (
+      index: number,
+      component: ConsoleComponentJson,
+      rect: Parameters<typeof setRect>[2]
+    ) => {
+      const reason = setRect(index, component, rect);
       if (reason) onEditError(reason);
     },
-    [editing, onEditError]
+    [setRect, onEditError]
   );
   const drag = useConsoleDrag({
     svgRef,
@@ -122,16 +128,18 @@ export function ConsoleContainer({
         case 'cancel':
         case 'clear-selection':
           drag.cancel();
-          editing.select(null);
+          select(null);
           break;
         case 'delete-selection':
           if (selectedIndex === null) return;
-          editing.remove(selectedIndex);
+          drag.cancel();
+          remove(selectedIndex);
           break;
         case 'move-selection': {
           if (selectedIndex === null) return;
+          drag.cancel();
           const step = keyStep(snapStep);
-          editing.moveBy(selectedIndex, [
+          moveBy(selectedIndex, [
             command.delta.x * step,
             command.delta.y * step,
           ]);
@@ -143,7 +151,17 @@ export function ConsoleContainer({
       }
       e.preventDefault();
     },
-    [keymap, openHelp, edit, drag, editing, selectedIndex, snapStep]
+    [
+      keymap,
+      openHelp,
+      edit,
+      drag,
+      select,
+      remove,
+      moveBy,
+      selectedIndex,
+      snapStep,
+    ]
   );
 
   if (!layout) {
@@ -160,10 +178,10 @@ export function ConsoleContainer({
         mode={panel.mode}
         onModeChange={(mode) => {
           drag.cancel();
-          editing.setMode(mode);
+          setMode(mode);
         }}
         addDisabledReasons={editing.addDisabledReasons}
-        onAdd={editing.add}
+        onAdd={add}
         snapStep={snapStep}
         onSnapStepChange={setSnapStep}
       />
@@ -194,22 +212,23 @@ export function ConsoleContainer({
           onComponentPointerDown={(index, e) => {
             if (!edit || e.button !== 0) return;
             e.stopPropagation();
-            editing.select(index);
+            select(index);
             const c = layout.components?.[index];
-            if (c) drag.begin(index, null, { pos: c.pos, size: c.size }, e);
+            if (c) drag.begin(index, null, c, e);
           }}
           onHandlePointerDown={(index, handle, e) => {
             if (!edit || e.button !== 0) return;
             e.stopPropagation();
             const c = layout.components?.[index];
-            if (c) drag.begin(index, handle, { pos: c.pos, size: c.size }, e);
+            if (c) drag.begin(index, handle, c, e);
           }}
           onBackgroundPointerDown={(e) => {
             if (!edit || e.button !== 0) return;
-            editing.select(null);
+            select(null);
           }}
           onPointerMove={drag.onPointerMove}
           onPointerUp={drag.onPointerUp}
+          onPointerCancel={drag.cancel}
           onPress={onButtonPress}
           onRelease={onButtonRelease}
         />

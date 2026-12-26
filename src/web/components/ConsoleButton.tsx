@@ -9,7 +9,12 @@ import {
 } from '../utils/console-geometry';
 import { pressHandlers } from './press-handlers';
 import { BUTTON_ABBREVIATION, UI_PART_LABEL } from './ui-part-labels';
-import { color3Classes, lampClass, type LampClasses } from './console-lamp';
+import {
+  color3Classes,
+  lampClass,
+  lampData,
+  type LampClasses,
+} from './console-lamp';
 import styles from './ConsoleButton.module.scss';
 
 /** 参照先のボタンの種類 → 枠線のクラス（グリッドの UI パーツと同じく実線 / 破線 / 太線で区別する） */
@@ -93,7 +98,7 @@ export function ConsoleButton({
   }
 
   return (
-    <g {...frameProps} {...interaction}>
+    <g {...frameProps} {...interaction} data-lamp={lampData(display.lamp)}>
       <title>{title}</title>
       <rect
         x={x}

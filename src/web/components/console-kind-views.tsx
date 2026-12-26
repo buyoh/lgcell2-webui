@@ -244,6 +244,56 @@ function RegionFields({
   );
 }
 
+/** 参照先の欄。選び直しを拒否されたら理由を欄のエラーに出す */
+function TargetField({
+  label,
+  candidates,
+  instance,
+  target,
+  readOnly,
+  noneLabel,
+  isNone,
+  onChange,
+}: {
+  label: string;
+  candidates: ConsoleTarget[];
+  instance: string;
+  target: readonly [number, number];
+  readOnly: boolean;
+  noneLabel?: string;
+  isNone?: boolean;
+  onChange: (next: ConsoleTarget | null) => string | null;
+}): React.ReactNode {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Field label={label} tone="dark" error={error}>
+      {({ id, describedBy }) => (
+        <TargetSelect
+          id={id}
+          describedBy={describedBy}
+          candidates={candidates}
+          instance={instance}
+          target={target}
+          disabled={readOnly}
+          noneLabel={noneLabel}
+          isNone={isNone}
+          onChange={(t) => setError(onChange(t))}
+        />
+      )}
+    </Field>
+  );
+}
+
+/** 参照先を t に変えた部品（instance が空ならキーを消す） */
+function withTarget<T extends { target: [number, number]; instance?: string }>(
+  component: T,
+  t: ConsoleTarget
+): T {
+  const next = { ...component, ...targetFields(t) };
+  if (t.instance === '') delete next.instance;
+  return next;
+}
+
 /** Inspector の種類固有の項目（参照先・表示に使うライト・領域） */
 export function ConsoleKindFields({
   component,
@@ -255,66 +305,41 @@ export function ConsoleKindFields({
     case 'button':
       return (
         <>
-          <Field label="参照先" tone="dark">
-            {({ id, describedBy }) => (
-              <TargetSelect
-                id={id}
-                describedBy={describedBy}
-                candidates={targets.button}
-                instance={component.instance ?? ''}
-                target={component.target}
-                disabled={readOnly}
-                onChange={(t) => {
-                  if (!t) return;
-                  const next = { ...component, ...targetFields(t) };
-                  if (t.instance === '') delete next.instance;
-                  onChange(next);
-                }}
-              />
-            )}
-          </Field>
-          <Field label="表示に使うライト" tone="dark">
-            {({ id, describedBy }) => (
-              <TargetSelect
-                id={id}
-                describedBy={describedBy}
-                candidates={targets.light}
-                instance={component.light?.instance ?? ''}
-                target={component.light?.target ?? [0, 0]}
-                disabled={readOnly}
-                noneLabel="なし（ボタンの値で表示）"
-                isNone={!component.light}
-                onChange={(t) => {
-                  const next = { ...component };
-                  if (t) next.light = targetFields(t);
-                  else delete next.light;
-                  onChange(next);
-                }}
-              />
-            )}
-          </Field>
+          <TargetField
+            label="参照先"
+            candidates={targets.button}
+            instance={component.instance ?? ''}
+            target={component.target}
+            readOnly={readOnly}
+            onChange={(t) => (t ? onChange(withTarget(component, t)) : null)}
+          />
+          <TargetField
+            label="表示に使うライト"
+            candidates={targets.light}
+            instance={component.light?.instance ?? ''}
+            target={component.light?.target ?? [0, 0]}
+            readOnly={readOnly}
+            noneLabel="なし（ボタンの値で表示）"
+            isNone={!component.light}
+            onChange={(t) => {
+              const next = { ...component };
+              if (t) next.light = targetFields(t);
+              else delete next.light;
+              return onChange(next);
+            }}
+          />
         </>
       );
     case 'light':
       return (
-        <Field label="参照先" tone="dark">
-          {({ id, describedBy }) => (
-            <TargetSelect
-              id={id}
-              describedBy={describedBy}
-              candidates={targets.light}
-              instance={component.instance ?? ''}
-              target={component.target}
-              disabled={readOnly}
-              onChange={(t) => {
-                if (!t) return;
-                const next = { ...component, ...targetFields(t) };
-                if (t.instance === '') delete next.instance;
-                onChange(next);
-              }}
-            />
-          )}
-        </Field>
+        <TargetField
+          label="参照先"
+          candidates={targets.light}
+          instance={component.instance ?? ''}
+          target={component.target}
+          readOnly={readOnly}
+          onChange={(t) => (t ? onChange(withTarget(component, t)) : null)}
+        />
       );
     case 'window':
       return (

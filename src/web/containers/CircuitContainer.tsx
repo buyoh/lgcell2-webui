@@ -625,6 +625,8 @@ export function CircuitContainer({
           <div className={styles.gridArea}>
             {activeConsolePanel && (
               <ConsoleContainer
+                // タブごとに状態（スナップの刻み・ドラッグ）を分ける
+                key={activeConsolePanel.id}
                 panel={activeConsolePanel}
                 keymap={keymap}
                 simulationStatus={status}

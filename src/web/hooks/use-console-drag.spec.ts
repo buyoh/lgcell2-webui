@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dragPreview } from './use-console-drag';
+import { dragPreview, exceedsDragThreshold } from './use-console-drag';
 
 const origin = {
   pos: [2, 2] as [number, number],
@@ -30,5 +30,12 @@ describe('dragPreview', () => {
       pos: [2, 2],
       size: [14, 7],
     });
+  });
+});
+
+describe('exceedsDragThreshold', () => {
+  it('閾値（3px）未満の揺れはドラッグにしない（クリックで部品をスナップさせない）', () => {
+    expect(exceedsDragThreshold([10, 10], [11, 11])).toBe(false);
+    expect(exceedsDragThreshold([10, 10], [13, 10])).toBe(true);
   });
 });

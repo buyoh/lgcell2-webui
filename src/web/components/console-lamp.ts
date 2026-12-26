@@ -34,3 +34,11 @@ export function color3Classes(
     7: styles.color3White,
   };
 }
+
+/** 灯りの状態のデータ属性の値（テスト・デバッグ用）。on / off / none（値なし）/ color3-N */
+export function lampData(lamp: ConsoleLamp): string {
+  if (lamp.type === 'color3') {
+    return lamp.index === null ? 'none' : `color3-${lamp.index}`;
+  }
+  return lamp.on === null ? 'none' : lamp.on ? 'on' : 'off';
+}

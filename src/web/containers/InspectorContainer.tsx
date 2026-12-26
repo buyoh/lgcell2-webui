@@ -141,7 +141,7 @@ export function InspectorContainer({
   // コンソールのパネルでは activeCircuitRefAtom が null なので、その判定より前に見る
   const activeAny = panels.find((p) => p.id === activePanelId);
   if (activeAny && activeAny.kind === 'console') {
-    return <ConsoleInspector panel={activeAny} />;
+    return <ConsoleInspector key={activeAny.id} panel={activeAny} />;
   }
 
   if (ref === null) {

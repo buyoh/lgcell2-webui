@@ -431,10 +431,22 @@ describe('操作モード', () => {
         size: [6, 4],
         region: { min: [0, 0], max: [3, 3] },
       },
+      { type: 'light', pos: [0, 5], size: [1, 1], target: [4, 4] },
+      {
+        type: 'button',
+        pos: [3, 5],
+        size: [2, 2],
+        target: [0, 2],
+        light: { target: [2, 0] },
+      },
     ],
   };
   const project: CircuitJson = {
     ...withButtons,
+    components: [
+      ...withButtons.components!,
+      { type: 'cell_color3_light', target: [4, 4] },
+    ],
     modules: [{ name: 'p', def: 'panel', in: [[10, 0]], out: [[13, 0]] }],
     defs: {
       panel: {
@@ -447,7 +459,10 @@ describe('操作モード', () => {
     consoles: [consoleLayout],
   };
 
-  function setupOperate(): { store: Store; factory: SimulatorFactoryStub } {
+  function setupOperate(startBeforeOpen = false): {
+    store: Store;
+    factory: SimulatorFactoryStub;
+  } {
     const store = storeWith(project);
     const factory = new SimulatorFactoryStub()
       .withStates(
@@ -459,12 +474,20 @@ describe('操作モード', () => {
         [
           { x: 0, y: 0, value: true },
           { x: 2, y: 0, value: true },
+          { x: 0, y: 2, value: false },
+          // color3: R=1, G=0, B=1 → 5（マゼンタ）
+          { x: 4, y: 4, value: true },
+          { x: 5, y: 4, value: false },
+          { x: 4, y: 5, value: true },
         ]
       )
       .withInstanceButtons([
         { instance: 'p', x: 1, y: 0, kind: 'toggle_btn', value: false },
       ]);
     renderApp(store, factory);
+    if (startBeforeOpen) {
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+    }
     openConsoleFromSidebar('c');
     return { store, factory };
   }
@@ -476,13 +499,13 @@ describe('操作モード', () => {
     expect(button.querySelector('title')!.textContent).toContain(
       PRESS_REASON.stopped
     );
-    expect(componentEl(2)).toHaveAttribute('data-lit', 'false');
+    expect(componentEl(2)).toHaveAttribute('data-lamp', 'none');
   });
 
   it('開始するとルートとインスタンスのボタンを押せ、ライトは参照先のセルの値で点灯する', () => {
     const { factory } = setupOperate();
     fireEvent.click(screen.getByRole('button', { name: 'play' }));
-    expect(componentEl(2)).toHaveAttribute('data-lit', 'true');
+    expect(componentEl(2)).toHaveAttribute('data-lamp', 'on');
     // ウィンドウはルートの領域を描く
     expect(
       componentEl(4).querySelector('[data-console-window-content]')
@@ -535,5 +558,72 @@ describe('操作モード', () => {
       document.querySelector('[data-console-selection="0"]')
     ).not.toBeNull();
     expect(store.get(activePanelIdAtom)).not.toBeNull();
+  });
+
+  it('cell_color3_light は 3 端子の値の色、ボタンの light はそのライトの表示で光る', () => {
+    setupOperate();
+    fireEvent.click(screen.getByRole('button', { name: 'play' }));
+    expect(componentEl(5)).toHaveAttribute('data-lamp', 'color3-5');
+    expect(componentEl(5)).toHaveAccessibleName('#5 ライト: マゼンタ');
+    // #1 は push（セルは false）、#6 は同じボタンを指すが light（(2, 0) は true）で光る
+    expect(componentEl(1)).toHaveAttribute('data-lamp', 'off');
+    expect(componentEl(6)).toHaveAttribute('data-lamp', 'on');
+  });
+
+  it('開始した後にコンソールタブを開いても、tick を待たずに値が出る', () => {
+    setupOperate(true);
+    expect(componentEl(2)).toHaveAttribute('data-lamp', 'on');
+  });
+
+  it('操作モードでは light と window はクリックを受けない（下の部品へ透過する）', () => {
+    setupOperate();
+    expect(componentEl(2)).toHaveAttribute('pointer-events', 'none');
+    expect(componentEl(4)).toHaveAttribute('pointer-events', 'none');
+    expect(componentEl(0)).not.toHaveAttribute('pointer-events');
+  });
+
+  it('開始後にモジュールを改名すると、コンソールの参照は追従するが、シミュレータにないボタンとして押せない', () => {
+    const { store, factory } = setupOperate();
+    fireEvent.click(screen.getByRole('button', { name: 'play' }));
+    act(() => {
+      store.set(
+        projectAtom,
+        renameModule(store.get(projectAtom), MAIN_CIRCUIT_REF, 0, 'renamed')
+      );
+    });
+    expect(layoutOf(store, 'c')!.components![3]).toMatchObject({
+      instance: 'renamed',
+    });
+    const button = screen.getByRole('button', { name: /^#3 ボタン/ });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button.querySelector('title')!.textContent).toContain(
+      PRESS_REASON.stale
+    );
+    fireEvent.pointerDown(button, { button: 0 });
+    expect(factory.createdSimulators[0].interactiveInputCalls).toEqual([]);
+  });
+});
+
+describe('表示名', () => {
+  it('Inspector で表示名を変えると、タブとサイドバーの名前が変わる。空にすると title のキーを消す', () => {
+    const store = storeWith({ wires: [] });
+    renderApp(store);
+    const add = screen.getByRole('button', { name: '+ コンソールを追加' });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    const inspector = screen.getByRole('complementary', { name: 'Inspector' });
+    const title = within(inspector).getByLabelText('表示名');
+    fireEvent.change(title, { target: { value: '入力パネル' } });
+    fireEvent.blur(title);
+    expect(layoutOf(store, 'console-2')!.title).toBe('入力パネル');
+    const tabs = screen.getByRole('navigation', { name: '開いているタブ' });
+    expect(within(tabs).getByText('入力パネル')).toBeDefined();
+    expect(
+      within(consoleList()).getByRole('button', { name: '入力パネル を削除' })
+    ).toBeDefined();
+
+    fireEvent.change(title, { target: { value: '' } });
+    fireEvent.blur(title);
+    expect(layoutOf(store, 'console-2')).not.toHaveProperty('title');
   });
 });

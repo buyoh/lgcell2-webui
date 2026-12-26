@@ -7,7 +7,12 @@ import {
   CONSOLE_LIGHT_RADIUS_RATIO,
   labelFontSize,
 } from '../utils/console-geometry';
-import { color3Classes, lampClass, type LampClasses } from './console-lamp';
+import {
+  color3Classes,
+  lampClass,
+  lampData,
+  type LampClasses,
+} from './console-lamp';
 import styles from './ConsoleLight.module.scss';
 
 /** ライトの灯りの配色クラス */
@@ -53,22 +58,12 @@ export function ConsoleLight({
   const fontSize = labelFontSize(h, scale);
   const text = `${name}: ${lampText(display)}`;
   const outside = y >= fontSize;
-  const lit =
-    display.lamp.type === 'binary' && display.lamp.on === true
-      ? 'true'
-      : 'false';
-
   return (
     <g
       {...frameProps}
       role="img"
       aria-label={text}
-      data-lit={lit}
-      data-color3={
-        display.lamp.type === 'color3' && display.lamp.index !== null
-          ? display.lamp.index
-          : undefined
-      }
+      data-lamp={lampData(display.lamp)}
     >
       <title>{[text, ...display.problems].join('\n')}</title>
       <rect x={x} y={y} width={w} height={h} className={styles.area} />

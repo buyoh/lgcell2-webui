@@ -661,7 +661,9 @@ export function renameModule(
   });
   // コンソールの参照（instance）も同じ 1 回の書き込みで追従させる（パスだけが新しい瞬間を作らない）。
   // 名前を消す改名（name === null）では書き換えず、参照は宙に浮く（問題として表示する）
-  if (old === undefined || name === null || name === '') return next;
+  if (old === undefined || name === null || name === '' || name === old) {
+    return next;
+  }
   return renameInstanceInConsoles(next, project, host, old, name);
 }
 

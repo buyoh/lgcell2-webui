@@ -115,9 +115,23 @@ export function setViewport(layout: ConsoleJson, size: Vec2): EditResult {
   if (!size.every(isPositiveFinite)) {
     return { ok: false, reason: '幅・高さは正の数にしてください' };
   }
-  const outside = componentsOf(layout).flatMap((c, i) =>
-    checkComponentRect(size, c.pos, c.size) ? [describeComponent(i, c)] : []
-  );
+  const outside: string[] = [];
+  const invalid: string[] = [];
+  componentsOf(layout).forEach((c, i) => {
+    const problem = checkComponentRect(size, c.pos, c.size);
+    if (problem === 'console-component-out-of-viewport') {
+      outside.push(describeComponent(i, c));
+    } else if (problem === 'invalid-console-component-rect') {
+      invalid.push(describeComponent(i, c));
+    }
+  });
+  // 位置・大きさがもともと不正な部品は、ビューポートを変えても直らないので別の文言にする
+  if (invalid.length > 0) {
+    return {
+      ok: false,
+      reason: `位置・大きさが不正な部品があります: ${invalid.join('、')}`,
+    };
+  }
   if (outside.length > 0) {
     return {
       ok: false,

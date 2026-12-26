@@ -32,8 +32,10 @@ export type ResolveTargetFailure =
   | 'console-target-not-button'
   | 'console-target-not-light';
 
-export type ResolveTargetResult =
-  | { ok: true; target: ConsoleTarget }
+export type ResolveTargetResult<
+  K extends ConsoleTargetKind = ConsoleTargetKind,
+> =
+  | { ok: true; target: ConsoleTarget<K> }
   | { ok: false; code: ResolveTargetFailure };
 
 type AnyComponent = ComponentJson | DefComponentJson;
@@ -101,6 +103,24 @@ const NOT_FOUND: Record<TargetRole, ResolveTargetFailure> = {
  * 空の要素を含むパス・名前のないモジュール・存在しないインスタンスは instance-not-found。
  * cell_color3_light は左上（R 端子）でだけ指せる
  */
+export function resolveTarget(
+  project: CircuitJson,
+  role: 'button',
+  instance: string,
+  target: readonly [number, number]
+): ResolveTargetResult<ButtonKind>;
+export function resolveTarget(
+  project: CircuitJson,
+  role: 'light',
+  instance: string,
+  target: readonly [number, number]
+): ResolveTargetResult<ConsoleLightKind>;
+export function resolveTarget(
+  project: CircuitJson,
+  role: TargetRole,
+  instance: string,
+  target: readonly [number, number]
+): ResolveTargetResult;
 export function resolveTarget(
   project: CircuitJson,
   role: TargetRole,

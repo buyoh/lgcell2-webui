@@ -159,7 +159,7 @@ export function consoleDisplays(
     }
     return {
       type: 'button',
-      buttonKind: target ? (target.kind as ButtonKind) : null,
+      buttonKind: target ? target.kind : null,
       lamp,
       press: pressOf(target, mode, sim),
       problems: own,

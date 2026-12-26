@@ -67,6 +67,8 @@ export interface ConsoleViewProps {
   onBackgroundPointerDown?: (e: React.PointerEvent) => void;
   onPointerMove?: (e: React.PointerEvent) => void;
   onPointerUp?: (e: React.PointerEvent) => void;
+  /** ポインタのキャンセル・pointer capture の喪失（ドラッグをやめ、確定しない） */
+  onPointerCancel?: () => void;
   /** 操作モード: コンソールボタンを押す・離す */
   onPress?: (ref: ButtonRef) => void;
   onRelease?: (ref: ButtonRef) => void;
@@ -91,6 +93,7 @@ export function ConsoleView({
   onBackgroundPointerDown,
   onPointerMove,
   onPointerUp,
+  onPointerCancel,
   onPress,
   onRelease,
 }: ConsoleViewProps): React.ReactNode {
@@ -144,7 +147,8 @@ export function ConsoleView({
       data-console-view={mode}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onLostPointerCapture={onPointerCancel}
     >
       <defs>
         <pattern

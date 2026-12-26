@@ -348,6 +348,54 @@ describe('useSimulation', () => {
       expect(result.current.buttonStates.size).toBe(0);
     });
 
+    it('インスタンスの中のボタン: 同じ座標でもインスタンスごとに区別し、push の離す予約もインスタンスで行う', () => {
+      const factory = new SimulatorFactoryStub().withInstanceButtons([
+        { instance: 'p', x: 1, y: 0, kind: 'toggle_btn', value: false },
+        { instance: 'q', x: 1, y: 0, kind: 'push_btn', value: false },
+      ]);
+      const { result } = renderSimulation(
+        factory,
+        setupStore([makePanel('p1')], withButtons)
+      );
+      act(() => {
+        result.current.start();
+      });
+      const sim = factory.createdSimulators[0];
+      act(() =>
+        result.current.pressButton({ instance: 'p', pos: { x: 1, y: 0 } })
+      );
+      act(() =>
+        result.current.pressButton({ instance: 'q', pos: { x: 1, y: 0 } })
+      );
+      act(() =>
+        result.current.releaseButton({ instance: 'q', pos: { x: 1, y: 0 } })
+      );
+      expect(sim.interactiveInputCalls).toEqual([
+        { path: 'p', x: 1, y: 0, value: true },
+        { path: 'q', x: 1, y: 0, value: true },
+      ]);
+      expect(result.current.buttonStates.get(buttonKey('p', 1, 0))).toEqual({
+        kind: 'toggle_btn',
+        value: true,
+      });
+      // ルートの (1, 0)（pulse）は変わらない
+      expect(result.current.buttonStates.get(buttonKey('', 1, 0))?.value).toBe(
+        false
+      );
+      tick();
+      expect(sim.interactiveInputCalls.at(-1)).toEqual({
+        path: 'q',
+        x: 1,
+        y: 0,
+        value: false,
+      });
+      // シミュレータにないインスタンスのボタンは何もしない
+      act(() =>
+        result.current.pressButton({ instance: 'zz', pos: { x: 1, y: 0 } })
+      );
+      expect(sim.interactiveInputCalls).toHaveLength(3);
+    });
+
     it('toggle: 2 回押すと true → false の順に設定する', () => {
       const { result, sim } = startWithButtons();
       act(() =>
