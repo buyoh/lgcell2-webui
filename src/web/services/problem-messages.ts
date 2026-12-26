@@ -30,6 +30,18 @@ const PROBLEM_MESSAGES: Readonly<Record<string, string>> = {
   'button-on-def-port': '定義のポートにボタンは置けません',
   'unnamed-instance-with-ui-component':
     'UI パーツを持つ定義のモジュールには名前が必要です',
+  // コンソール（webui の console-validator が使う。instance-not-found は回路のエラーと同じコードなので、
+  // コンソール用の文言は console-validator が組み立てる）
+  'invalid-console-name': 'コンソール名が空です',
+  'duplicate-console-name': '同じ名前のコンソールがあります',
+  'invalid-console-viewport': 'ビューポートの幅・高さが正の数ではありません',
+  'invalid-console-component-rect':
+    '位置が 0 未満か、大きさが正の数ではありません',
+  'console-component-out-of-viewport': 'ビューポートからはみ出しています',
+  'invalid-console-window-region': '領域の min が max を超えています',
+  'console-target-not-button': '参照先がボタンではありません',
+  'console-target-not-light': '参照先がライトではありません',
+  'console-button-light-not-light': '表示に使うライトがライトではありません',
 };
 
 /** コードから表示用のメッセージを作る。表にないコードは core のメッセージをそのまま使う */

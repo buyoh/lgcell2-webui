@@ -7,6 +7,7 @@ import type {
   Pos,
   SelectionRect,
 } from '../types/circuit';
+import { isCircuitPanel } from '../types/circuit';
 import { resolveCircuitInput } from '../utils/circuitResolver';
 import { panelsAtom } from './panelAtom';
 import { projectAtom } from './projectAtom';
@@ -50,7 +51,7 @@ export const selectedModuleViewAtom = atom<SelectedModuleView | null>((get) => {
   const selection = get(selectedModuleAtom);
   if (!selection) return null;
   const panel = get(panelsAtom).find((p) => p.id === selection.panelId);
-  if (!panel) return null;
+  if (!panel || !isCircuitPanel(panel)) return null;
   const body = resolveCircuitInput(get(projectAtom), panel.circuitRef);
   if (body.modules?.[selection.index] !== selection.module) return null;
   return { ...selection, host: panel.circuitRef };

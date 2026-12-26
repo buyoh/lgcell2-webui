@@ -1,4 +1,9 @@
-import type { CircuitJson, ModuleJson, WireJson } from 'lgcell2-core';
+import type {
+  CircuitJson,
+  ConsoleComponentJson,
+  ModuleJson,
+  WireJson,
+} from 'lgcell2-core';
 import type {
   CircuitRef,
   ClipboardData,
@@ -9,9 +14,12 @@ import { posKey } from '../utils/gridGeometry';
 import { getDef, hasCircularDependency } from '../utils/circuitDefs';
 import {
   applyCircuitInput,
+  parseInstancePath,
+  renameInstanceInPath,
   resolveCircuitInput,
   resolveSubPorts,
 } from '../utils/circuitResolver';
+import { mapConsoles } from '../utils/console-store';
 import {
   bandOf,
   isInsideBand,
@@ -646,9 +654,57 @@ export function renameModule(
       return c;
     });
   }
-  return applyCircuitInput(project, host, {
+  const next = applyCircuitInput(project, host, {
     ...body,
     ...(components !== undefined && { components }),
     modules: modules.map((other, i) => (i === index ? renamed : other)),
+  });
+  // コンソールの参照（instance）も同じ 1 回の書き込みで追従させる（パスだけが新しい瞬間を作らない）。
+  // 名前を消す改名（name === null）では書き換えず、参照は宙に浮く（問題として表示する）
+  if (old === undefined || name === null || name === '') return next;
+  return renameInstanceInConsoles(next, project, host, old, name);
+}
+
+/**
+ * モジュールの改名に、コンソールのボタン・ライト（ボタンの light を含む）の instance を追従させる。
+ * before は改名前の project（パスをたどるのに古い名前が要る）。宙に浮いた参照・関係のないパスは変えない
+ */
+function renameInstanceInConsoles(
+  project: CircuitJson,
+  before: CircuitJson,
+  host: CircuitRef,
+  oldName: string,
+  newName: string
+): CircuitJson {
+  const rename = (instance: string | undefined): string | undefined => {
+    if (!instance) return undefined;
+    const path = parseInstancePath(instance);
+    if (path === null) return undefined;
+    return renameInstanceInPath(path, before, host, oldName, newName)?.join(
+      '/'
+    );
+  };
+  return mapConsoles(project, (layout) => {
+    let changed = false;
+    const components = (layout.components ?? []).map(
+      (c): ConsoleComponentJson => {
+        if (c.type === 'window') return c;
+        let next = c;
+        const instance = rename(c.instance);
+        if (instance !== undefined) next = { ...next, instance };
+        if (next.type === 'button' && next.light) {
+          const lightInstance = rename(next.light.instance);
+          if (lightInstance !== undefined) {
+            next = {
+              ...next,
+              light: { ...next.light, instance: lightInstance },
+            };
+          }
+        }
+        if (next !== c) changed = true;
+        return next;
+      }
+    );
+    return changed ? { ...layout, components } : layout;
   });
 }

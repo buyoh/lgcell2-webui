@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { atom, createStore, Provider } from 'jotai';
 import React from 'react';
 import { describe, it, expect } from 'vitest';
+import { asCircuitPanel } from '../fixtures/panels';
 import type { CircuitJson } from 'lgcell2-core';
 import { usePaneScopedAtoms } from '../../../web/hooks/usePaneScopedAtoms';
 import type { PanelState } from '../../../web/types/circuit';
@@ -26,6 +27,7 @@ describe('usePaneScopedAtoms', () => {
   it('viewportOffsetAtom / cellSizeAtom の読み書きが panelAtom に反映される', () => {
     const store = createStore();
     const panelAtom = atom<PanelState>({
+      kind: 'circuit',
       id: 'panel-1',
       circuitRef: { main: true },
       viewportOffset: { x: 0, y: 0 },
@@ -45,7 +47,10 @@ describe('usePaneScopedAtoms', () => {
     act(() => {
       store.set(result.current.viewportOffsetAtom, { x: 10, y: 20 });
     });
-    expect(store.get(panelAtom).viewportOffset).toEqual({ x: 10, y: 20 });
+    expect(asCircuitPanel(store.get(panelAtom)).viewportOffset).toEqual({
+      x: 10,
+      y: 20,
+    });
 
     act(() => {
       store.set(result.current.viewportOffsetAtom, (prev) => ({
@@ -53,22 +58,25 @@ describe('usePaneScopedAtoms', () => {
         y: prev.y - 3,
       }));
     });
-    expect(store.get(panelAtom).viewportOffset).toEqual({ x: 15, y: 17 });
+    expect(asCircuitPanel(store.get(panelAtom)).viewportOffset).toEqual({
+      x: 15,
+      y: 17,
+    });
 
     act(() => {
       store.set(result.current.cellSizeAtom, 72);
     });
-    expect(store.get(panelAtom).cellSize).toBe(72);
+    expect(asCircuitPanel(store.get(panelAtom)).cellSize).toBe(72);
 
     // NaN は無視し、範囲外の値は範囲内に収める
     act(() => {
       store.set(result.current.cellSizeAtom, NaN);
     });
-    expect(store.get(panelAtom).cellSize).toBe(72);
+    expect(asCircuitPanel(store.get(panelAtom)).cellSize).toBe(72);
     act(() => {
       store.set(result.current.cellSizeAtom, 1000);
     });
-    expect(store.get(panelAtom).cellSize).toBe(256);
+    expect(asCircuitPanel(store.get(panelAtom)).cellSize).toBe(256);
   });
 
   it('circuitInputAtom / circuitAtom はアクティブパネルではなく自身の circuitRef の回路を読み書きする', () => {
@@ -120,6 +128,7 @@ describe('usePaneScopedAtoms', () => {
     };
     store.set(projectAtom, project);
     const panelAtom = atom<PanelState>({
+      kind: 'circuit',
       id: 'inst',
       circuitRef: { main: false, id: 'inv' },
       instancePath: ['inv0'],

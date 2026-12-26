@@ -3,7 +3,11 @@ import { useAtom, useAtomValue } from 'jotai';
 import type { DefJson } from 'lgcell2-core';
 import type { CellStateMap, CircuitRef, PanelId } from '../types/circuit';
 import { InspectorInstanceSection } from '../components/InspectorInstanceSection';
-import { activePanelIdAtom, panelsAtom } from '../stores/panelAtom';
+import {
+  activePanelIdAtom,
+  findCircuitPanel,
+  panelsAtom,
+} from '../stores/panelAtom';
 import { posKey } from '../utils/gridGeometry';
 import { activeCircuitRefAtom, circuitAtom } from '../stores/circuitAtom';
 import { projectAtom } from '../stores/projectAtom';
@@ -103,7 +107,10 @@ export function InspectorContainer({
   }
 
   // インスタンスタブは読み取り専用のインスタンスのセクションだけを出す
-  const activePanel = panels.find((p) => p.id === activePanelId);
+  const activePanel =
+    activePanelId === null
+      ? undefined
+      : findCircuitPanel(panels, activePanelId);
   const instancePath = activePanel?.instancePath;
   if (activePanel && instancePath && !ref.main) {
     const def = getDef(project, ref.id);

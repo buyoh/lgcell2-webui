@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   applyCircuitInput,
+  parseInstancePath,
+  renameInstanceInPath,
   resolveCircuitInput,
   resolveSimulationInput,
   resolveSubPorts,
@@ -208,5 +210,60 @@ describe('resolveSubPorts', () => {
     expect(
       resolveSubPorts(project, { main: false, id: 'none' })
     ).toBeUndefined();
+  });
+});
+
+describe('parseInstancePath', () => {
+  it("'' はルート、空の要素を含むパスは null", () => {
+    expect(parseInstancePath('')).toEqual([]);
+    expect(parseInstancePath('a/b')).toEqual(['a', 'b']);
+    for (const bad of ['/a', 'a/', 'a//b']) {
+      expect(parseInstancePath(bad)).toBeNull();
+    }
+  });
+});
+
+describe('renameInstanceInPath', () => {
+  // Main に top（定義 outer）、outer の中に mid（定義 inner）と other（定義 inner）
+  const project: CircuitJson = {
+    wires: [],
+    modules: [{ name: 'top', def: 'outer', in: [[0, 0]], out: [[3, 0]] }],
+    defs: {
+      outer: {
+        wires: [],
+        in: [[0, 0]],
+        out: [[5, 0]],
+        modules: [
+          { name: 'mid', def: 'inner', in: [[1, 0]], out: [[4, 0]] },
+          { name: 'other', def: 'inner', in: [[1, 1]], out: [[4, 1]] },
+        ],
+      },
+      inner: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+    },
+  };
+  const outer: CircuitRef = { main: false, id: 'outer' };
+
+  it('ルートのモジュールの改名で、パスの先頭を書き換える', () => {
+    expect(
+      renameInstanceInPath(['top', 'mid'], project, { main: true }, 'top', 'T')
+    ).toEqual(['T', 'mid']);
+  });
+
+  it('定義の中のモジュールの改名で、その定義を通るパスの途中・末尾を書き換える', () => {
+    expect(
+      renameInstanceInPath(['top', 'mid'], project, outer, 'mid', 'M')
+    ).toEqual(['top', 'M']);
+  });
+
+  it('改名したモジュールを通らないパスは null（同じ名前でも別の本体なら書き換えない）', () => {
+    expect(
+      renameInstanceInPath(['top', 'other'], project, outer, 'mid', 'M')
+    ).toBeNull();
+    expect(
+      renameInstanceInPath(['top'], project, { main: true }, 'mid', 'M')
+    ).toBeNull();
+    expect(
+      renameInstanceInPath(['nope', 'mid'], project, outer, 'mid', 'M')
+    ).toBeNull();
   });
 });

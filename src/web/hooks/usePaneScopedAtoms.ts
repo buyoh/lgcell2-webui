@@ -4,29 +4,32 @@ import type { CircuitJson } from 'lgcell2-core';
 import type { Pos, PanelState } from '../types/circuit';
 import type { PaneAtoms } from './PaneAtomsContext';
 import { projectAtom } from '../stores/projectAtom';
-import { isReadOnlyPanel } from '../stores/panelAtom';
+import { circuitPanelAtom, isReadOnlyPanel } from '../stores/panelAtom';
 import { parseCircuit } from '../services/circuitParser';
 import {
   applyCircuitInput,
   resolveCircuitInput,
   resolveSubPorts,
 } from '../utils/circuitResolver';
-import { clampCellSize } from '../utils/gridGeometry';
+import { DEFAULT_CELL_SIZE, clampCellSize } from '../utils/gridGeometry';
 
 /**
  * パネル状態Atomから、ペイン内で使う派生Atom群を生成する。
  * 回路入力は panel.circuitRef を起点に projectAtom から読み書きするため、
- * アクティブかどうかに関わらずペイン自身の回路を扱う
+ * アクティブかどうかに関わらずペイン自身の回路を扱う。
+ * 回路のパネルだけを対象にする（circuitPanelAtom で絞る）。コンソールのパネルなら、読み取りは既定値・書き込みは無視
  */
 export function usePaneScopedAtoms(
   panelAtom: PrimitiveAtom<PanelState>
 ): PaneAtoms {
+  const circuitPanel = useMemo(() => circuitPanelAtom(panelAtom), [panelAtom]);
+
   const viewportOffsetAtom = useMemo(
     () =>
       atom(
-        (get) => get(panelAtom).viewportOffset,
+        (get) => get(circuitPanel)?.viewportOffset ?? { x: 0, y: 0 },
         (_get, set, update: Pos | ((prev: Pos) => Pos)) => {
-          set(panelAtom, (prev) => ({
+          set(circuitPanel, (prev) => ({
             ...prev,
             viewportOffset:
               typeof update === 'function'
@@ -35,50 +38,57 @@ export function usePaneScopedAtoms(
           }));
         }
       ),
-    [panelAtom]
+    [circuitPanel]
   );
 
   const cellSizeAtom = useMemo(
     () =>
       atom(
-        (get) => get(panelAtom).cellSize,
+        (get) => get(circuitPanel)?.cellSize ?? DEFAULT_CELL_SIZE,
         (_get, set, update: number) => {
           // バグ修正: NaN や範囲外の値がそのまま cellSize に入りえた。有限値だけを受け付け、範囲内に収める
           const size = clampCellSize(update);
           if (size === null) return;
-          set(panelAtom, (prev) => ({ ...prev, cellSize: size }));
+          set(circuitPanel, (prev) => ({ ...prev, cellSize: size }));
         }
       ),
-    [panelAtom]
+    [circuitPanel]
   );
 
   const circuitInputAtom = useMemo(
     () =>
       atom(
-        (get) =>
-          resolveCircuitInput(get(projectAtom), get(panelAtom).circuitRef),
+        (get): CircuitJson => {
+          const panel = get(circuitPanel);
+          return panel
+            ? resolveCircuitInput(get(projectAtom), panel.circuitRef)
+            : { wires: [] };
+        },
         (get, set, update: CircuitJson) => {
           // 最後の砦: インスタンスタブの circuitRef は定義を指すので、そのままでは定義に書けてしまう
-          const panel = get(panelAtom);
-          if (isReadOnlyPanel(panel)) return;
+          const panel = get(circuitPanel);
+          if (!panel || isReadOnlyPanel(panel)) return;
           set(
             projectAtom,
             applyCircuitInput(get(projectAtom), panel.circuitRef, update)
           );
         }
       ),
-    [panelAtom]
+    [circuitPanel]
   );
 
   const circuitAtom = useMemo(
     () =>
-      atom((get) =>
-        parseCircuit(
+      atom((get) => {
+        const panel = get(circuitPanel);
+        return parseCircuit(
           get(circuitInputAtom),
-          resolveSubPorts(get(projectAtom), get(panelAtom).circuitRef)
-        )
-      ),
-    [panelAtom, circuitInputAtom]
+          panel
+            ? resolveSubPorts(get(projectAtom), panel.circuitRef)
+            : undefined
+        );
+      }),
+    [circuitPanel, circuitInputAtom]
   );
 
   return useMemo(

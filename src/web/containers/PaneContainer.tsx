@@ -21,9 +21,10 @@ import {
   planPaste,
 } from '../services/circuitOperations';
 import { pasteSessionAtom } from '../stores/paste-atom';
-import { circuitRefEquals } from '../types/circuit';
+import { circuitRefEquals, isCircuitPanel } from '../types/circuit';
 import type {
   ButtonStateMap,
+  CircuitPanelState,
   PanelId,
   PanelState,
   Pos,
@@ -82,20 +83,25 @@ export function PaneContainer(props: PaneContainerProps): React.ReactNode {
   const panelAtomsList = useAtomValue(panelAtomsAtom);
   const panelIndex = panels.findIndex((p) => p.id === props.activePanelId);
   const panelAtom = panelIndex >= 0 ? panelAtomsList[panelIndex] : null;
+  const panel = panelIndex >= 0 ? panels[panelIndex] : null;
 
-  if (!panelAtom) {
+  // 回路のパネルだけを描く（コンソールのパネルは ConsoleContainer が描く）
+  if (!panelAtom || !panel || !isCircuitPanel(panel)) {
     return null;
   }
-  return <PaneInner {...props} panelAtom={panelAtom} />;
+  return <PaneInner {...props} panelAtom={panelAtom} panel={panel} />;
 }
 
 interface PaneInnerProps extends PaneContainerProps {
   panelAtom: PrimitiveAtom<PanelState>;
+  /** panelAtom の今の値（外側が回路のパネルであることを確かめたもの） */
+  panel: CircuitPanelState;
 }
 
 /** 1 ペイン分の描画。回路入力は panel.circuitRef を起点にペインスコープ Atom から取得する */
 function PaneInner({
   panelAtom,
+  panel,
   activePanelId,
   getCellStates,
   mode,
@@ -120,7 +126,6 @@ function PaneInner({
   pasteHandlers,
   onContextMenu,
 }: PaneInnerProps): React.ReactNode {
-  const panel = useAtomValue(panelAtom);
   const paneAtoms = usePaneScopedAtoms(panelAtom);
   const [offset, setOffset] = useAtom(paneAtoms.viewportOffsetAtom);
   const [circuitInput, setCircuitInput] = useAtom(paneAtoms.circuitInputAtom);

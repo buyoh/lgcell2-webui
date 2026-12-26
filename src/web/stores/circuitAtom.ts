@@ -2,6 +2,7 @@ import { atom } from 'jotai';
 import type { CircuitJson } from 'lgcell2-core';
 import { parseCircuit } from '../services/circuitParser';
 import type { Circuit, CircuitRef } from '../types/circuit';
+import { isCircuitPanel } from '../types/circuit';
 import {
   applyCircuitInput,
   resolveCircuitInput,
@@ -10,11 +11,15 @@ import {
 import { activePanelAtom, activePanelReadOnlyAtom } from './panelAtom';
 import { projectAtom } from './projectAtom';
 
-/** アクティブパネルの回路参照（タブが無い場合は null） */
+/**
+ * アクティブパネルの回路参照。タブが無い場合と、コンソールのパネルでは null
+ * （ツールバーの操作・circuitInputAtom の書き込みは無視される）
+ */
 export const activeCircuitRefAtom = atom<CircuitRef | null>((get) => {
   const panelAtom = get(activePanelAtom);
   if (!panelAtom) return null;
-  return get(panelAtom).circuitRef;
+  const panel = get(panelAtom);
+  return isCircuitPanel(panel) ? panel.circuitRef : null;
 });
 
 /**

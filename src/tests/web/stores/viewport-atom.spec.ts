@@ -1,5 +1,6 @@
 import { createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
+import { asCircuitPanel } from '../fixtures/panels';
 import {
   cellSizeAtom,
   viewportOffsetAtom,
@@ -16,7 +17,10 @@ describe('viewportAtom', () => {
     const store = createStore();
     store.set(viewportOffsetAtom, { x: 50, y: 75 });
     expect(store.get(viewportOffsetAtom)).toEqual({ x: 50, y: 75 });
-    expect(activePanel(store).viewportOffset).toEqual({ x: 50, y: 75 });
+    expect(asCircuitPanel(activePanel(store)).viewportOffset).toEqual({
+      x: 50,
+      y: 75,
+    });
   });
 
   it('タブ 0 件時に get してもクラッシュしない', () => {
@@ -42,7 +46,7 @@ describe('viewportAtom', () => {
       const store = createStore();
       store.set(cellSizeAtom, 120);
       expect(store.get(cellSizeAtom)).toBe(120);
-      expect(activePanel(store).cellSize).toBe(120);
+      expect(asCircuitPanel(activePanel(store)).cellSize).toBe(120);
     });
 
     it('NaN を set しても cellSize は変わらない（Size 入力を空にしたときのバグの再現）', () => {

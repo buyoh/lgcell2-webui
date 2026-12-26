@@ -7,7 +7,7 @@ import type {
   PanelState,
   SubCircuitRef,
 } from '../types/circuit';
-import { circuitRefEquals } from '../types/circuit';
+import { circuitRefEquals, isCircuitPanel } from '../types/circuit';
 import {
   activePanelIdAtom,
   openCircuitTab,
@@ -70,7 +70,9 @@ function closePanelsOf(
   activeId: PanelId | null,
   ref: CircuitRef
 ): { panels: PanelState[]; activeId: PanelId | null } {
-  const remaining = panels.filter((p) => !circuitRefEquals(p.circuitRef, ref));
+  const remaining = panels.filter(
+    (p) => !(isCircuitPanel(p) && circuitRefEquals(p.circuitRef, ref))
+  );
   if (remaining.length === panels.length) return { panels, activeId };
   const activeRemains = remaining.some((p) => p.id === activeId);
   return {

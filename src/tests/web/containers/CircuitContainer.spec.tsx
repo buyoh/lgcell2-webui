@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
+import { asCircuitPanel } from '../fixtures/panels';
 import { CircuitContainer } from '../../../web/containers/CircuitContainer';
 import {
   panelsAtom,
@@ -422,7 +423,7 @@ describe('CircuitContainer', () => {
       const result = store.get(projectAtom);
       expect(Object.keys(result.defs!)).toEqual(['not', 'unused']);
       expect(result.modules![0].def).toBe('not');
-      expect(store.get(panelsAtom)[1].circuitRef).toEqual({
+      expect(asCircuitPanel(store.get(panelsAtom)[1]).circuitRef).toEqual({
         main: false,
         id: 'not',
       });
@@ -525,7 +526,10 @@ describe('CircuitContainer', () => {
 
       const panels = store.get(panelsAtom);
       const active = panels.find((p) => p.id === store.get(activePanelIdAtom));
-      expect(active!.circuitRef).toEqual({ main: false, id: 'Sub1' });
+      expect(asCircuitPanel(active).circuitRef).toEqual({
+        main: false,
+        id: 'Sub1',
+      });
       expect(document.querySelector('[data-problem-pos="5,1"]')).not.toBeNull();
       // 定義のタブでは帯の外を網掛けする
       expect(document.querySelector('[data-band-outside]')).not.toBeNull();
@@ -870,7 +874,7 @@ describe('CircuitContainer', () => {
       const active = store
         .get(panelsAtom)
         .find((p) => p.id === store.get(activePanelIdAtom))!;
-      expect(active.instancePath).toEqual(['inv0']);
+      expect(asCircuitPanel(active).instancePath).toEqual(['inv0']);
       const breadcrumb = screen.getByRole('navigation', {
         name: 'インスタンスの階層',
       });
@@ -888,8 +892,8 @@ describe('CircuitContainer', () => {
       const back = store
         .get(panelsAtom)
         .find((p) => p.id === store.get(activePanelIdAtom))!;
-      expect(back.circuitRef).toEqual({ main: true });
-      expect(back.instancePath ?? null).toBeNull();
+      expect(asCircuitPanel(back).circuitRef).toEqual({ main: true });
+      expect(asCircuitPanel(back).instancePath ?? null).toBeNull();
     });
 
     it('実行中にインスタンスタブを閉じてもリセットしない', () => {
@@ -1363,7 +1367,7 @@ describe('CircuitContainer', () => {
       }
 
       const offsetX = (store: ReturnType<typeof createStore>) =>
-        store.get(panelsAtom)[0].viewportOffset.x;
+        asCircuitPanel(store.get(panelsAtom)[0]).viewportOffset.x;
 
       it('Space を押している間の左ドラッグでパンする', () => {
         const store = setupFigma();
@@ -1395,7 +1399,7 @@ describe('CircuitContainer', () => {
       const factory = new SimulatorFactoryStub();
       renderContainer(store, new CircuitValidatorStub(), factory);
       fireEvent.click(screen.getByRole('button', { name: 'play' }));
-      const before = store.get(panelsAtom)[0].viewportOffset;
+      const before = asCircuitPanel(store.get(panelsAtom)[0]).viewportOffset;
       fireEvent.mouseDown(
         screen.getByRole('button', { name: 'Toggle button (3, 3)' }),
         { button: 1, clientX: 100, clientY: 100 }
@@ -1405,7 +1409,7 @@ describe('CircuitContainer', () => {
           new MouseEvent('mousemove', { clientX: 100, clientY: 60 })
         );
       });
-      expect(store.get(panelsAtom)[0].viewportOffset).toEqual({
+      expect(asCircuitPanel(store.get(panelsAtom)[0]).viewportOffset).toEqual({
         x: before.x,
         y: before.y + 40,
       });
@@ -1451,7 +1455,7 @@ describe('CircuitContainer', () => {
 
     it('中ボタンのドラッグでパンし、直後の左クリックを捨てない（フラグが残っていたバグの再現）', () => {
       const store = setup('positive');
-      const before = store.get(panelsAtom)[0].viewportOffset;
+      const before = asCircuitPanel(store.get(panelsAtom)[0]).viewportOffset;
       fireEvent.mouseDown(cellEl(3, 3), {
         button: 1,
         clientX: 100,
@@ -1462,7 +1466,7 @@ describe('CircuitContainer', () => {
           new MouseEvent('mousemove', { clientX: 70, clientY: 100 })
         );
       });
-      expect(store.get(panelsAtom)[0].viewportOffset).toEqual({
+      expect(asCircuitPanel(store.get(panelsAtom)[0]).viewportOffset).toEqual({
         x: before.x + 30,
         y: before.y,
       });

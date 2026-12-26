@@ -1,5 +1,6 @@
 import { atom } from 'jotai';
 import type { PanelId, Pos } from '../types/circuit';
+import { isCircuitPanel } from '../types/circuit';
 import { activePanelAtom } from './panelAtom';
 import { DEFAULT_CELL_SIZE, clampCellSize } from '../utils/gridGeometry';
 
@@ -8,7 +9,9 @@ export const cellSizeAtom = atom(
   (get) => {
     const panelAtom = get(activePanelAtom);
     if (!panelAtom) return DEFAULT_CELL_SIZE;
-    return get(panelAtom).cellSize;
+    // コンソールのパネルはセルサイズを持たない（ツールバーの欄は無効になる）
+    const panel = get(panelAtom);
+    return isCircuitPanel(panel) ? panel.cellSize : DEFAULT_CELL_SIZE;
   },
   (get, set, update: number) => {
     const panelAtom = get(activePanelAtom);
@@ -16,7 +19,9 @@ export const cellSizeAtom = atom(
     // バグ修正: Size 入力を空にすると NaN が渡り、cellSize が NaN になっていた。有限値だけを受け付け、範囲内に収める
     const size = clampCellSize(update);
     if (size === null) return;
-    set(panelAtom, (prev) => ({ ...prev, cellSize: size }));
+    set(panelAtom, (prev) =>
+      isCircuitPanel(prev) ? { ...prev, cellSize: size } : prev
+    );
   }
 );
 
@@ -26,16 +31,23 @@ export const viewportOffsetAtom = atom(
     const panelAtom = get(activePanelAtom);
     // バグ修正: タブ 0 件で activePanelAtom が undefined になり、get(undefined) でクラッシュしていた
     if (!panelAtom) return { x: 0, y: 0 };
-    return get(panelAtom).viewportOffset;
+    const panel = get(panelAtom);
+    return isCircuitPanel(panel) ? panel.viewportOffset : { x: 0, y: 0 };
   },
   (get, set, update: Pos | ((prev: Pos) => Pos)) => {
     const panelAtom = get(activePanelAtom);
     if (!panelAtom) return;
-    set(panelAtom, (prev) => ({
-      ...prev,
-      viewportOffset:
-        typeof update === 'function' ? update(prev.viewportOffset) : update,
-    }));
+    set(panelAtom, (prev) =>
+      isCircuitPanel(prev)
+        ? {
+            ...prev,
+            viewportOffset:
+              typeof update === 'function'
+                ? update(prev.viewportOffset)
+                : update,
+          }
+        : prev
+    );
   }
 );
 

@@ -76,7 +76,11 @@ import {
 } from '../services/circuitOperations';
 import { placeUiPart, removeUiPartsAt } from '../services/ui-part-operations';
 import type { CircuitRef, Pos } from '../types/circuit';
-import { MAIN_CIRCUIT_REF } from '../types/circuit';
+import {
+  MAIN_CIRCUIT_REF,
+  isCircuitPanel,
+  rootButtonStatesOf,
+} from '../types/circuit';
 import {
   defNames,
   findDefUsages,
@@ -131,6 +135,19 @@ export function CircuitContainer({
     pressButton,
     releaseButton,
   } = useSimulation(simulatorFactory);
+  // グリッドはルートのボタンだけを扱う（キーは posKey）。インスタンスの中のボタンはコンソールから押す
+  const rootButtonStates = useMemo(
+    () => rootButtonStatesOf(buttonStates),
+    [buttonStates]
+  );
+  const pressRootButton = useCallback(
+    (pos: Pos) => pressButton({ instance: '', pos }),
+    [pressButton]
+  );
+  const releaseRootButton = useCallback(
+    (pos: Pos) => releaseButton({ instance: '', pos }),
+    [releaseButton]
+  );
   // インスタンスタブは読み取り専用。編集のハンドラは入口で拒否し、モードを View として扱う
   const readOnly = useAtomValue(activePanelReadOnlyAtom);
   const effectiveMode = readOnly ? 'view' : mode;
@@ -402,7 +419,10 @@ export function CircuitContainer({
 
   // サイドバーの「開いている」印は編集タブだけを数える（インスタンスタブは定義を編集しない）
   const openCircuitRefs = useMemo(
-    () => panels.filter((p) => !isInstancePanel(p)).map((p) => p.circuitRef),
+    () =>
+      panels.flatMap((p) =>
+        isCircuitPanel(p) && !isInstancePanel(p) ? [p.circuitRef] : []
+      ),
     [panels]
   );
 
@@ -588,9 +608,9 @@ export function CircuitContainer({
                 readOnly={readOnly}
                 getInstanceError={getInstanceError}
                 simulationStatus={status}
-                buttonStates={buttonStates}
-                onButtonPress={pressButton}
-                onButtonRelease={releaseButton}
+                buttonStates={rootButtonStates}
+                onButtonPress={pressRootButton}
+                onButtonRelease={releaseRootButton}
                 onPlaceModule={handlePlaceModule}
                 onPlaceInputPort={handlePlaceInputPort}
                 onPlaceOutputPort={handlePlaceOutputPort}

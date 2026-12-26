@@ -3,8 +3,10 @@ import type {
   ComponentJson,
   DefComponentJson,
   DefJson,
+  ModuleJson,
 } from 'lgcell2-core';
 import type { CircuitRef, SubPorts } from '../types/circuit';
+import { MAIN_CIRCUIT_REF, circuitRefEquals } from '../types/circuit';
 import { getDef, reachableDefNames, setDef } from './circuitDefs';
 
 /**
@@ -138,4 +140,44 @@ export function resolveInstancePath(
     modules = def.modules ?? [];
   }
   return defName;
+}
+
+/**
+ * インスタンスパスの文字列（core の表現。'/' 区切り）を名前の列にする。
+ * '' はルート（[]）。空の要素を含むパス（"/a"・"a//b"・"a/"）は、どのインスタンスも指さないので null。
+ * コンソールの参照の解釈はすべてこの関数を通す（split('/') を各所に書かない）
+ */
+export function parseInstancePath(s: string): string[] | null {
+  if (s === '') return [];
+  const names = s.split('/');
+  return names.some((name) => name === '') ? null : names;
+}
+
+/**
+ * モジュールの改名に、インスタンスパスを追従させる。
+ * パスを先頭からたどり、host の本体の oldName のモジュール（改名したモジュール）を通る段の名前を newName にした
+ * 新しいパスを返す。通らなければ null。project は改名前のもの（たどるのに古い名前が要る）。
+ * 定義は循環しない（循環は core が拒否する）ので、host の本体を通るのはパスの中で高々 1 段
+ */
+export function renameInstanceInPath(
+  path: readonly string[],
+  project: CircuitJson,
+  host: CircuitRef,
+  oldName: string,
+  newName: string
+): string[] | null {
+  let current: CircuitRef = MAIN_CIRCUIT_REF;
+  for (const [i, name] of path.entries()) {
+    if (circuitRefEquals(current, host) && name === oldName) {
+      const renamed = [...path];
+      renamed[i] = newName;
+      return renamed;
+    }
+    const modules: ModuleJson[] =
+      resolveCircuitInput(project, current).modules ?? [];
+    const m = modules.find((mod) => mod.name === name);
+    if (!m) return null;
+    current = { main: false, id: m.def };
+  }
+  return null;
 }

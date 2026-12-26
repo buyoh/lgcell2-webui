@@ -6,6 +6,7 @@ import type { PanelState, CircuitRef } from '../../../web/types/circuit';
 
 const makePanels = (count: number): PanelState[] =>
   Array.from({ length: count }, (_, i) => ({
+    kind: 'circuit' as const,
     id: `panel-${i + 1}`,
     circuitRef:
       i === 0

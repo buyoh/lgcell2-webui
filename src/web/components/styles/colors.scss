@@ -26,6 +26,8 @@ $-violet-500:   #8b5cf6;
 $-gold-400:     #ffd700;
 $-gold-700:     #b8860b;   // 明るい背景の上で見える濃い金（矩形選択の枠）
 $-lemon-300:    #f4ff81;   // 点灯したライト（選択の金と見分けられる、緑寄りの明るい黄）
+$-cyan-500:     #00bcd4;   // cell_color3_light の 3（シアン）
+$-magenta-500:  #e040fb;   // cell_color3_light の 5（マゼンタ）
 
 // ===== 状態色（UI 全般） =====
 $accent:          $-blue-500;              // フォーカス・アクティブ表示・主ボタン
@@ -148,6 +150,36 @@ $grid-light-on:                 $-lemon-300;   // 点灯のライト
 $grid-light-stroke:             $-slate-800;   // ライトの縁
 
 // ==========================================================
+// コンソール（GUI 向けの操作画面）。グリッドの UI パーツの色（$grid-*）を参照せず、別に定義する
+// ==========================================================
+$console-area:              $-gray-300;    // タブの地（ビューポートの外）
+$console-viewport:          $-white;       // ビューポートの地
+$console-viewport-border:   $-gray-600;    // 編集モードのビューポートの枠（破線）
+$console-component-stroke:  $-slate-800;   // ボタン・ライトの枠
+$console-button-off:        $-silver-300;  // 参照先のセルが false のボタン
+$console-button-on:         $-orange-500;  // 参照先のセルが true のボタン
+$console-button-text:       $-slate-900;   // ボタンのラベル・種類の略号（T / P / H）
+$console-light-off:         $-gray-600;    // cell_light の消灯
+$console-light-on:          $-lemon-300;   // cell_light の点灯
+// cell_color3_light の色の番号 0〜7（R*4 + G*2 + B。core の推奨の表示色）
+$console-light-color3-0:    $-black;
+$console-light-color3-1:    $-blue-500;
+$console-light-color3-2:    $-green-500;
+$console-light-color3-3:    $-cyan-500;
+$console-light-color3-4:    $-red-500;
+$console-light-color3-5:    $-magenta-500;
+$console-light-color3-6:    $-gold-400;
+$console-light-color3-7:    $-white;
+$console-window-frame:      $-slate-500;   // ウィンドウの枠
+$console-window-surface:    $-gray-100;    // ウィンドウの地
+$console-label:             $-gray-800;    // ライト・ウィンドウの外側のラベル
+$console-selection:         $-blue-500;    // 選択枠・ハンドルの枠
+$console-handle:            $-white;       // ハンドルの地
+$console-problem:           $-red-500;     // 問題のある部品の枠・「?」
+$console-dangling-hatch:    rgba($-red-500, 0.35); // 宙に浮いた参照の斜線
+$console-placeholder-text:  $-gray-600;    // 「領域が広すぎるため表示しません」
+
+// ==========================================================
 // 凡例（UI がグリッドの色を示す箇所）。対応するグリッドの変数を参照する
 // ==========================================================
 $mode-positive:    $grid-wire-positive;
@@ -159,5 +191,6 @@ $mode-output-port: $grid-sub-port-output;
 $mode-delete:      $-orange-500;     // グリッドに対応する色がない
 $mode-view:        $-bluegray-500;   // 同上
 $legend-instance:    $grid-sub-circuit;      // インスタンスタブの ◉
+$legend-console:     $console-selection;     // コンソールタブの ▣
 $legend-input-port:  $grid-sub-port-input;   // Inspector のポート表の in0
 $legend-output-port: $grid-sub-port-output;  // Inspector のポート表の out0

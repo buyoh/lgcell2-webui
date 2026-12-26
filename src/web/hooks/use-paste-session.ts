@@ -10,7 +10,11 @@ import {
   selectedModuleAtom,
   viewSelectedCellsAtom,
 } from '../stores/selectionAtom';
-import { isReadOnlyPanel, panelsAtom } from '../stores/panelAtom';
+import {
+  findCircuitPanel,
+  isReadOnlyPanel,
+  panelsAtom,
+} from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { applyPaste, planPaste } from '../services/circuitOperations';
 import {
@@ -109,7 +113,7 @@ export function usePasteSession({
       const current = store.get(pasteSessionAtom);
       if (!current) return false;
       // 書き込み先は浮かせ始めたパネルの回路（アクティブなパネルとの一致を取り消しの effect に任せない）
-      const panel = store.get(panelsAtom).find((p) => p.id === current.panelId);
+      const panel = findCircuitPanel(store.get(panelsAtom), current.panelId);
       if (!panel || isReadOnlyPanel(panel)) return false;
       const project = store.get(projectAtom);
       const plan = planPaste(

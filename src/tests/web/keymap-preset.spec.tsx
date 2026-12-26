@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
+import { asCircuitPanel } from './fixtures/panels';
 import { CircuitContainer } from '../../web/containers/CircuitContainer';
 import { HelpContainer } from '../../web/containers/HelpContainer';
 import { PreferenceSync } from '../../web/containers/PreferenceSync';
@@ -61,7 +62,8 @@ function wheel(init: WheelEventInit): void {
 /** アクティブなパネルのセルサイズ・オフセット */
 function view(store: ReturnType<typeof createStore>) {
   const [panel] = store.get(panelsAtom);
-  return { cellSize: panel.cellSize, offset: panel.viewportOffset };
+  const circuit = asCircuitPanel(panel);
+  return { cellSize: circuit.cellSize, offset: circuit.viewportOffset };
 }
 
 describe('キーマップのプリセット', () => {

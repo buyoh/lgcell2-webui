@@ -1,5 +1,6 @@
 import { createStore } from 'jotai';
 import { describe, it, expect } from 'vitest';
+import { asCircuitPanel } from '../fixtures/panels';
 import {
   activePanelAtom,
   activePanelIdAtom,
@@ -23,7 +24,10 @@ describe('panelAtom', () => {
       const { panels, panelId } = openCircuitTab(initial, subRef, () => 'p2');
       expect(panels).toHaveLength(2);
       expect(panelId).toBe('p2');
-      expect(panels[1].circuitRef).toEqual({ main: false, id: 'inv' });
+      expect(asCircuitPanel(panels[1]).circuitRef).toEqual({
+        main: false,
+        id: 'inv',
+      });
     });
 
     it('既に同じ回路が開いている場合はそのIDを返す', () => {
@@ -106,7 +110,7 @@ describe('panelAtom', () => {
         },
       ];
       const result = renameCircuitRefInPanels(panels, 'a', 'z');
-      expect(result.map((p) => p.circuitRef)).toEqual([
+      expect(result.map((p) => asCircuitPanel(p).circuitRef)).toEqual([
         { main: true },
         { main: false, id: 'z' },
         { main: false, id: 'b' },
@@ -142,7 +146,10 @@ describe('panelAtom', () => {
       const first = openInstanceTab([], 'x', ['a0'], gen);
       const reopened = openInstanceTab(first.panels, 'y', ['a0'], gen);
       expect(reopened.panels).toHaveLength(2);
-      expect(reopened.panels[1].circuitRef).toEqual({ main: false, id: 'y' });
+      expect(asCircuitPanel(reopened.panels[1]).circuitRef).toEqual({
+        main: false,
+        id: 'y',
+      });
     });
 
     it('openCircuitTab は同じ定義のインスタンスタブを編集タブと同一視しない', () => {
@@ -150,7 +157,7 @@ describe('panelAtom', () => {
       const { panels } = openInstanceTab([], 'ha', ['ha0'], gen);
       const opened = openCircuitTab(panels, { main: false, id: 'ha' }, gen);
       expect(opened.panels).toHaveLength(2);
-      expect(opened.panels[1].instancePath).toBeNull();
+      expect(asCircuitPanel(opened.panels[1]).instancePath).toBeNull();
       expect(isReadOnlyPanel(opened.panels[1])).toBe(false);
     });
 
@@ -179,7 +186,7 @@ describe('panelAtom', () => {
         'ha1',
         'half'
       );
-      expect(result.map((p) => p.instancePath)).toEqual([
+      expect(result.map((p) => asCircuitPanel(p).instancePath)).toEqual([
         ['adder0', 'half'],
         ['adder0'],
       ]);

@@ -1,5 +1,6 @@
 import type { ComponentJson, WireKindJson } from 'lgcell2-core';
 import type { Assert, Equal } from '../../lib/type-assert';
+import type { ConsoleRef } from './console';
 
 /** ワイヤの極性（'p' = positive、'n' = negative）。lgcell2-core の WireKindJson そのもの */
 export type WireKind = WireKindJson;
@@ -113,8 +114,32 @@ export interface Circuit {
 /** セル座標をキーとした状態マップ。キーは "x,y" 形式の文字列 */
 export type CellStateMap = Map<string, boolean>;
 
-/** シミュレータが持つボタンの状態。キーは posKey。値は現在の値（次の tick で書き込まれる値） */
+/** シミュレータが持つボタンの状態。値は現在の値（次の tick で書き込まれる値）。キーは用途ごとに決める（下記） */
 export type ButtonStateMap = Map<string, { kind: ButtonKind; value: boolean }>;
+
+/** 操作するボタン。instance は空文字列（ルート）またはインスタンスパス（'/' 区切り） */
+export interface ButtonRef {
+  instance: string;
+  pos: Pos;
+}
+
+/**
+ * シミュレータのボタンを識別するキー。`${instance}|${x},${y}`（instance に '|' は現れない前提をここに閉じ込める）。
+ * useSimulation の buttonStates はこのキーで持つ（グリッドに渡すときはルートのボタンだけを posKey にする）
+ */
+export function buttonKey(instance: string, x: number, y: number): string {
+  return `${instance}|${x},${y}`;
+}
+
+/** buttonKey で持つボタンの状態から、ルートのボタンだけを posKey（"x,y"）のキーで取り出す（グリッド用） */
+export function rootButtonStatesOf(states: ButtonStateMap): ButtonStateMap {
+  const root: ButtonStateMap = new Map();
+  for (const [key, state] of states) {
+    // ルートの buttonKey は '|x,y'。'|' の後ろが posKey と同じ形
+    if (key.startsWith('|')) root.set(key.slice(1), state);
+  }
+  return root;
+}
 
 /** シミュレーションの実行状態 */
 export type SimulationStatus = 'stopped' | 'running' | 'paused';
@@ -149,8 +174,9 @@ export function circuitRefEquals(a: CircuitRef, b: CircuitRef): boolean {
   return a.main ? b.main : !b.main && a.id === b.id;
 }
 
-/** パネルの全状態（回路参照 + ビュー状態） */
-export interface PanelState {
+/** 回路（グリッド）を表示するパネルの状態（回路参照 + ビュー状態） */
+export interface CircuitPanelState {
+  kind: 'circuit';
   id: PanelId;
   circuitRef: CircuitRef;
   /**
@@ -162,6 +188,33 @@ export interface PanelState {
   viewportOffset: Pos;
   /** 1 セルあたりの描画サイズ（px） */
   cellSize: number;
+}
+
+/** コンソールタブのモード。レイアウトの編集と、シミュレーション中の操作 */
+export type ConsoleMode = 'edit' | 'operate';
+
+/** コンソールを表示するパネルの状態 */
+export interface ConsolePanelState {
+  kind: 'console';
+  id: PanelId;
+  consoleRef: ConsoleRef;
+  mode: ConsoleMode;
+}
+
+/**
+ * パネル（タブ）の状態。回路のパネルとコンソールのパネルの判別共用体。
+ * kind は必須（省略を回路とみなさない。型で漏れに気付けるようにする）
+ */
+export type PanelState = CircuitPanelState | ConsolePanelState;
+
+/** 回路（グリッド）のパネルか */
+export function isCircuitPanel(p: PanelState): p is CircuitPanelState {
+  return p.kind === 'circuit';
+}
+
+/** コンソールのパネルか */
+export function isConsolePanel(p: PanelState): p is ConsolePanelState {
+  return p.kind === 'console';
 }
 
 /** 回路の問題 1 件。どの回路の、どのセルか */

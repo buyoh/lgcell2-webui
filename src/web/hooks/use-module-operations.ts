@@ -15,6 +15,7 @@ import {
   activePanelIdAtom,
   isInstancePanel,
   openInstanceTab,
+  findCircuitPanel,
   panelsAtom,
   renameInstanceInPanels,
 } from '../stores/panelAtom';
@@ -93,7 +94,7 @@ export function useModuleOperations({
 
   const hostOf = useCallback(
     (panelId: PanelId): CircuitRef | null =>
-      store.get(panelsAtom).find((p) => p.id === panelId)?.circuitRef ?? null,
+      findCircuitPanel(store.get(panelsAtom), panelId)?.circuitRef ?? null,
     [store]
   );
 
@@ -274,7 +275,7 @@ export function useModuleOperations({
 
   const openInstanceDisabledReason = useCallback(
     (panelId: PanelId, index: number): string | null => {
-      const panel = store.get(panelsAtom).find((p) => p.id === panelId);
+      const panel = findCircuitPanel(store.get(panelsAtom), panelId);
       if (!panel) return 'タブがありません';
       // 定義の編集タブの中のモジュールは、ルートからのパスが決まらない（その定義は複数の場所で使われうる）
       if (!panel.circuitRef.main && !isInstancePanel(panel)) {
@@ -292,7 +293,7 @@ export function useModuleOperations({
   const openInstanceAt = useCallback(
     (panelId: PanelId, index: number) => {
       if (openInstanceDisabledReason(panelId, index) !== null) return;
-      const panel = store.get(panelsAtom).find((p) => p.id === panelId)!;
+      const panel = findCircuitPanel(store.get(panelsAtom), panelId)!;
       const m = resolveCircuitInput(store.get(projectAtom), panel.circuitRef)
         .modules![index];
       const { panels, panelId: opened } = openInstanceTab(
@@ -308,7 +309,7 @@ export function useModuleOperations({
 
   const activateAt = useCallback(
     (panelId: PanelId, index: number) => {
-      const panel = store.get(panelsAtom).find((p) => p.id === panelId);
+      const panel = findCircuitPanel(store.get(panelsAtom), panelId);
       if (panel && isInstancePanel(panel)) openInstanceAt(panelId, index);
       else openDefAt(panelId, index);
     },
