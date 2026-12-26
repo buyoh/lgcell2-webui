@@ -31,7 +31,7 @@ function createOk(input: CircuitJson): ISimulator {
 describe('WasmSimulatorFactory（実際の WASM）', () => {
   it('ワイヤだけの回路を生成し、tick を bigint で進められる', () => {
     const sim = createOk({
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'n' }],
     });
     // run() の tick と currentTick は「完了した tick 数」（tick 番号ではない）
     const result = sim.run(2n);
@@ -48,15 +48,13 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
       project,
       { main: false, id: 'inverter' },
       {
-        wires: [
-          { src: inverter.in[0], dst: inverter.out[0], kind: 'negative' },
-        ],
+        wires: [{ s: inverter.in[0], d: inverter.out[0], k: 'n' }],
       }
     );
     // Main: generator (0,0) → (1,0) → モジュール入力 (1,0)、出力 (2,0)
     const main = addModule(
       {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+        wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
         components: [{ type: 'generator', target: [0, 0], pattern: '1' }],
       },
       'inverter',
@@ -75,7 +73,7 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
 
   it('値が undefined のキーを含む回路も生成できる（型付きコンストラクタでは json エラーになっていた）', () => {
     const sim = createOk({
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'n' }],
       components: undefined,
       modules: undefined,
       defs: undefined,
@@ -87,7 +85,7 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
   it('core に拒否される定義があっても、Main が参照していなければシミュレーションできる', () => {
     // 入力ポート列より左にワイヤがある（帯制約 sub-cell-outside-band に反する）編集途中のサブ回路
     let project: CircuitJson = addSubCircuit(
-      { wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }] },
+      { wires: [{ s: [0, 0], d: [1, 0], k: 'n' }] },
       'wip',
       1,
       1
@@ -96,7 +94,7 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
     project = applyCircuitInput(
       project,
       { main: false, id: 'wip' },
-      { wires: [{ src: [0, 3], dst: [1, 3], kind: 'positive' }] }
+      { wires: [{ s: [0, 3], d: [1, 3], k: 'p' }] }
     );
     // 前提: 定義をそのまま渡すと core に拒否される
     expect(new WasmSimulatorFactory().create(project).ok).toBe(false);
@@ -122,7 +120,7 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
       wires: [],
       defs: {
         wip: {
-          wires: [{ src: [0, 3], dst: [6, 3], kind: 'positive' }],
+          wires: [{ s: [0, 3], d: [6, 3], k: 'p' }],
           in: [[5, 0]],
           out: [[8, 0]],
         },
@@ -138,7 +136,7 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
 
   it('placeUiPart で置いた toggle_btn と cell_light を core が受け付け、ボタンの値がライトのセルに届く', () => {
     let circuit: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
     };
     for (const [kind, pos] of [
       ['toggle_btn', { x: 0, y: 0 }],
@@ -169,7 +167,7 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
       ],
       defs: {
         inverter: {
-          wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+          wires: [{ s: [0, 0], d: [1, 0], k: 'n' }],
           in: [[0, 0]],
           out: [[1, 0]],
         },

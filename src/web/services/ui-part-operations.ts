@@ -133,9 +133,7 @@ export function placeUiPart(
     if (components.some((c) => c.type === 'generator' && isAt(c, pos))) {
       return { success: false, error: 'このセルにはジェネレータがあります' };
     }
-    if (
-      circuitInput.wires.some((w) => w.dst[0] === pos.x && w.dst[1] === pos.y)
-    ) {
+    if (circuitInput.wires.some((w) => w.d[0] === pos.x && w.d[1] === pos.y)) {
       return {
         success: false,
         error: 'ボタンのセルにはワイヤを入力できません',

@@ -2,7 +2,13 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import type React from 'react';
 import type { CircuitJson } from 'lgcell2-core';
-import type { Circuit, EditorMode, Pos, SelectionRect } from '../types/circuit';
+import type {
+  Circuit,
+  EditorMode,
+  Pos,
+  SelectionRect,
+  WireKind,
+} from '../types/circuit';
 import {
   viewSelectedCellsAtom,
   selectionRectAtom,
@@ -30,6 +36,15 @@ import {
 import { STANDARD_KEYMAP } from '../utils/keymap-presets';
 import { interactionReducer } from './gridInteractionReducer';
 import type { InteractionState } from './gridInteractionReducer';
+
+/** ワイヤを引くモード → 回路 JSON のワイヤの極性（k の値） */
+const WIRE_KIND_OF_MODE: Record<
+  Extract<EditorMode, 'positive' | 'negative'>,
+  WireKind
+> = {
+  positive: 'p',
+  negative: 'n',
+};
 
 export interface UseGridInteractionParams {
   mode: EditorMode;
@@ -293,7 +308,12 @@ export function useGridInteraction(
             if (error !== null) {
               onEditError?.(error);
             } else {
-              const updated = addWire(circuitInput, src, dst, mode);
+              const updated = addWire(
+                circuitInput,
+                src,
+                dst,
+                WIRE_KIND_OF_MODE[mode]
+              );
               if (updated !== null) setCircuitInput(updated);
             }
           } else if (mode === 'delete') {

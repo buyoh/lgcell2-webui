@@ -5,8 +5,8 @@ import { GridWires, WIRE_CLASS } from '../../../web/components/GridWires';
 import type { Wire } from '../../../web/types/circuit';
 
 const wires: Wire[] = [
-  { src: { x: 0, y: 0 }, dst: { x: 1, y: 0 }, kind: 'positive' },
-  { src: { x: 0, y: 1 }, dst: { x: 1, y: 1 }, kind: 'negative' },
+  { src: { x: 0, y: 0 }, dst: { x: 1, y: 0 }, kind: 'p' },
+  { src: { x: 0, y: 1 }, dst: { x: 1, y: 1 }, kind: 'n' },
 ];
 
 function renderTwoGrids() {
@@ -44,7 +44,10 @@ describe('GridWires', () => {
         expect(id).toBeDefined();
         const marker = svg.querySelector(`marker[id="${id}"]`);
         expect(marker).not.toBeNull();
-        expect(id).toContain(wires[i].kind);
+        // 極性の値は 1 文字（p / n）なので、部分一致ではなく末尾の名前で確かめる
+        expect(id).toMatch(
+          wires[i].kind === 'p' ? /-arrow-positive$/ : /-arrow-negative$/
+        );
       });
     }
   });

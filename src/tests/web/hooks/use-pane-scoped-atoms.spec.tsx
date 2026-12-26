@@ -74,7 +74,7 @@ describe('usePaneScopedAtoms', () => {
   it('circuitInputAtom / circuitAtom はアクティブパネルではなく自身の circuitRef の回路を読み書きする', () => {
     const store = createStore();
     store.set(projectAtom, {
-      wires: [{ src: [9, 9], dst: [9, 8], kind: 'positive' }],
+      wires: [{ s: [9, 9], d: [9, 8], k: 'p' }],
       defs: { Sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
     });
     // アクティブパネルは Main
@@ -98,9 +98,9 @@ describe('usePaneScopedAtoms', () => {
 
     const newWires = [
       {
-        src: [0, 0] as [number, number],
-        dst: [1, 0] as [number, number],
-        kind: 'positive' as const,
+        s: [0, 0] as [number, number],
+        d: [1, 0] as [number, number],
+        k: 'p' as const,
       },
     ];
     act(() => {
@@ -109,9 +109,7 @@ describe('usePaneScopedAtoms', () => {
     const project = store.get(projectAtom);
     expect(project.defs?.Sub1?.wires).toEqual(newWires);
     // Main 回路は変更されない
-    expect(project.wires).toEqual([
-      { src: [9, 9], dst: [9, 8], kind: 'positive' },
-    ]);
+    expect(project.wires).toEqual([{ s: [9, 9], d: [9, 8], k: 'p' }]);
   });
 
   it('インスタンスタブ（読み取り専用）のパネルでは、circuitInputAtom に書いても project が変わらない', () => {
@@ -134,7 +132,7 @@ describe('usePaneScopedAtoms', () => {
 
     act(() => {
       store.set(result.current.circuitInputAtom, {
-        wires: [{ src: [1, 0], dst: [2, 0], kind: 'positive' }],
+        wires: [{ s: [1, 0], d: [2, 0], k: 'p' }],
       });
     });
 

@@ -27,42 +27,37 @@ const emptyCircuit: CircuitJson = { wires: [] };
 /** セルA(0,0)->B(1,0), B(1,0)->C(2,0), A(0,0)->D(0,1) の回路 */
 const threeWireCircuit: CircuitJson = {
   wires: [
-    { src: [0, 0], dst: [1, 0], kind: 'positive' },
-    { src: [1, 0], dst: [2, 0], kind: 'negative' },
-    { src: [0, 0], dst: [0, 1], kind: 'positive' },
+    { s: [0, 0], d: [1, 0], k: 'p' },
+    { s: [1, 0], d: [2, 0], k: 'n' },
+    { s: [0, 0], d: [0, 1], k: 'p' },
   ],
 };
 
 describe('addWire', () => {
   it('新しいワイヤを追加する', () => {
-    const result = addWire(
-      emptyCircuit,
-      { x: 0, y: 0 },
-      { x: 1, y: 0 },
-      'positive'
-    );
+    const result = addWire(emptyCircuit, { x: 0, y: 0 }, { x: 1, y: 0 }, 'p');
     expect(result).not.toBeNull();
     expect(result!.wires).toHaveLength(1);
     expect(result!.wires[0]).toEqual({
-      src: [0, 0],
-      dst: [1, 0],
-      kind: 'positive',
+      s: [0, 0],
+      d: [1, 0],
+      k: 'p',
     });
   });
 
   it('同一 src/dst/kind が存在する場合は null を返す', () => {
     const circuit: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
     };
-    const result = addWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 }, 'positive');
+    const result = addWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 }, 'p');
     expect(result).toBeNull();
   });
 
   it('同一 src/dst でも kind が異なれば追加できる', () => {
     const circuit: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
     };
-    const result = addWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 }, 'negative');
+    const result = addWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 }, 'n');
     expect(result).not.toBeNull();
     expect(result!.wires).toHaveLength(2);
   });
@@ -71,7 +66,7 @@ describe('addWire', () => {
 describe('removeWire', () => {
   it('既存のワイヤを削除する', () => {
     const circuit: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
     };
     const result = removeWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 });
     expect(result).not.toBeNull();
@@ -86,8 +81,8 @@ describe('removeWire', () => {
   it('kind にかかわらず src/dst が一致するワイヤをすべて削除する', () => {
     const circuit: CircuitJson = {
       wires: [
-        { src: [0, 0], dst: [1, 0], kind: 'positive' },
-        { src: [0, 0], dst: [1, 0], kind: 'negative' },
+        { s: [0, 0], d: [1, 0], k: 'p' },
+        { s: [0, 0], d: [1, 0], k: 'n' },
       ],
     };
     const result = removeWire(circuit, { x: 0, y: 0 }, { x: 1, y: 0 });
@@ -128,7 +123,7 @@ describe('collectSelectedWires', () => {
     ];
     const result = collectSelectedWires(threeWireCircuit, selected);
     expect(result).toHaveLength(1);
-    expect(result[0]).toEqual({ src: [0, 0], dst: [1, 0], kind: 'positive' });
+    expect(result[0]).toEqual({ s: [0, 0], d: [1, 0], k: 'p' });
   });
 
   it('片方のみ選択の場合は含まない', () => {
@@ -169,16 +164,14 @@ describe('copySelection', () => {
       { x: 4, y: 5 },
     ];
     const circuit: CircuitJson = {
-      wires: [{ src: [3, 5], dst: [4, 5], kind: 'positive' }],
+      wires: [{ s: [3, 5], d: [4, 5], k: 'p' }],
     };
     const result = copySelection(circuit, selected);
     expect(result.cells).toEqual([
       { x: 0, y: 0 },
       { x: 1, y: 0 },
     ]);
-    expect(result.wires).toEqual([
-      { src: [0, 0], dst: [1, 0], kind: 'positive' },
-    ]);
+    expect(result.wires).toEqual([{ s: [0, 0], d: [1, 0], k: 'p' }]);
   });
 
   it('選択ワイヤのみがコピーされる', () => {
@@ -189,7 +182,7 @@ describe('copySelection', () => {
     // threeWireCircuit には (0,0)->(0,1) もあるが、(0,1)は未選択なのでコピーされない
     const result = copySelection(threeWireCircuit, selected);
     expect(result.wires).toHaveLength(1);
-    expect(result.wires[0].kind).toBe('positive');
+    expect(result.wires[0].k).toBe('p');
   });
 
   it('空の選択でも空の ClipboardData を返す', () => {
@@ -200,7 +193,7 @@ describe('copySelection', () => {
 
   it('ワイヤのない選択セルは cells に入らず、左上はワイヤの端点から求める（存在しないセルを貼っていたバグの再現）', () => {
     const circuit: CircuitJson = {
-      wires: [{ src: [3, 5], dst: [4, 5], kind: 'positive' }],
+      wires: [{ s: [3, 5], d: [4, 5], k: 'p' }],
     };
     // (1, 1) はワイヤのないセル。旧実装では cells に入り、左上が (1, 1) になっていた
     const result = copySelection(circuit, [
@@ -212,9 +205,7 @@ describe('copySelection', () => {
       { x: 0, y: 0 },
       { x: 1, y: 0 },
     ]);
-    expect(result.wires).toEqual([
-      { src: [0, 0], dst: [1, 0], kind: 'positive' },
-    ]);
+    expect(result.wires).toEqual([{ s: [0, 0], d: [1, 0], k: 'p' }]);
   });
 
   it('コピーするワイヤがなければ空の ClipboardData を返す', () => {
@@ -232,9 +223,9 @@ describe('planPaste / applyPaste', () => {
     ],
     wires: [
       {
-        src: [0, 0] as [number, number],
-        dst: [1, 0] as [number, number],
-        kind: 'positive' as const,
+        s: [0, 0] as [number, number],
+        d: [1, 0] as [number, number],
+        k: 'p' as const,
       },
     ],
   };
@@ -249,9 +240,9 @@ describe('planPaste / applyPaste', () => {
     const result = applyPaste(threeWireCircuit, plan);
     expect(result.wires).toHaveLength(threeWireCircuit.wires.length + 1);
     expect(result.wires[result.wires.length - 1]).toEqual({
-      src: [10, 10],
-      dst: [11, 10],
-      kind: 'positive',
+      s: [10, 10],
+      d: [11, 10],
+      k: 'p',
     });
   });
 
@@ -441,7 +432,7 @@ describe('validateModulePlacement', () => {
 
   it('#4 出力ポートのセルにワイヤが入っていれば拒否し、そのセルを返す', () => {
     const p = project({
-      wires: [{ src: [5, 5], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [5, 5], d: [1, 0], k: 'p' }],
     });
     const check = validateModulePlacement(p, MAIN, 'inv', ports(0, 1));
     expect(check).toEqual({
@@ -569,8 +560,8 @@ describe('validateModulePlacement', () => {
   describe('許可される重なり', () => {
     const existing = project({
       wires: [
-        { src: [-3, 0], dst: [0, 0], kind: 'positive' },
-        { src: [1, 0], dst: [5, 0], kind: 'positive' },
+        { s: [-3, 0], d: [0, 0], k: 'p' },
+        { s: [1, 0], d: [5, 0], k: 'p' },
       ],
       modules: [{ def: 'inv', in: [[0, 0]], out: [[1, 0]] }],
     });
@@ -590,8 +581,8 @@ describe('validateModulePlacement', () => {
     it('入力ポートに入るワイヤ・出力ポートから出るワイヤ', () => {
       const p = project({
         wires: [
-          { src: [-1, 0], dst: [10, 0], kind: 'positive' },
-          { src: [11, 0], dst: [12, 0], kind: 'positive' },
+          { s: [-1, 0], d: [10, 0], k: 'p' },
+          { s: [11, 0], d: [12, 0], k: 'p' },
         ],
       });
       expect(validateModulePlacement(p, MAIN, 'inv', ports(10, 11))).toEqual({
@@ -677,8 +668,8 @@ describe('モジュールの移動・形の変更・削除', () => {
   function single(): CircuitJson {
     return {
       wires: [
-        { src: [0, 0], dst: [2, 0], kind: 'positive' },
-        { src: [3, 0], dst: [5, 0], kind: 'negative' },
+        { s: [0, 0], d: [2, 0], k: 'p' },
+        { s: [3, 0], d: [5, 0], k: 'n' },
       ],
       modules: [{ name: 'inv0', def: 'inv', in: [[2, 0]], out: [[3, 0]] }],
       defs,
@@ -695,17 +686,17 @@ describe('モジュールの移動・形の変更・削除', () => {
     const result = moveModule(single(), MAIN, 0, { x: 0, y: 2 });
     expect(result.modules![0]).toMatchObject({ in: [[2, 2]], out: [[3, 2]] });
     expect(result.wires).toEqual([
-      { src: [0, 0], dst: [2, 2], kind: 'positive' },
-      { src: [3, 2], dst: [5, 0], kind: 'negative' },
+      { s: [0, 0], d: [2, 2], k: 'p' },
+      { s: [3, 2], d: [5, 0], k: 'n' },
     ]);
   });
 
   it('moveModule: 連鎖・入力の共有・generator の target のセルのワイヤは追従しない', () => {
     const p: CircuitJson = {
       wires: [
-        { src: [0, 0], dst: [2, 0], kind: 'positive' },
-        { src: [3, 0], dst: [5, 0], kind: 'positive' },
-        { src: [0, 1], dst: [2, 1], kind: 'positive' },
+        { s: [0, 0], d: [2, 0], k: 'p' },
+        { s: [3, 0], d: [5, 0], k: 'p' },
+        { s: [0, 1], d: [2, 1], k: 'p' },
       ],
       components: [{ type: 'generator', target: [2, 1], pattern: '1' }],
       modules: [
@@ -732,7 +723,7 @@ describe('モジュールの移動・形の変更・削除', () => {
       defs: {
         ...defs,
         host: {
-          wires: [{ src: [0, 0], dst: [5, 0], kind: 'positive' }],
+          wires: [{ s: [0, 0], d: [5, 0], k: 'p' }],
           in: [[0, 0]],
           out: [[9, 0]],
           modules: [{ name: 'i0', def: 'inv', in: [[0, 0]], out: [[1, 0]] }],
@@ -758,8 +749,8 @@ describe('モジュールの移動・形の変更・削除', () => {
     const dup: CircuitJson = {
       ...single(),
       wires: [
-        { src: [0, 0], dst: [2, 0], kind: 'positive' },
-        { src: [0, 0], dst: [2, 3], kind: 'positive' },
+        { s: [0, 0], d: [2, 0], k: 'p' },
+        { s: [0, 0], d: [2, 3], k: 'p' },
       ],
     };
     const check = checkModuleEdit(dup, MAIN, 0, {
@@ -777,9 +768,9 @@ describe('モジュールの移動・形の変更・削除', () => {
     });
     expect(result.modules![0]).toMatchObject({ in: [[2, 0]], out: [[4, 1]] });
     expect(result.wires[1]).toEqual({
-      src: [4, 1],
-      dst: [5, 0],
-      kind: 'negative',
+      s: [4, 1],
+      d: [5, 0],
+      k: 'n',
     });
   });
 

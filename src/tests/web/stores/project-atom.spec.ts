@@ -1,6 +1,6 @@
 import { createStore } from 'jotai';
 import { assert, describe, it, expect } from 'vitest';
-import type { CircuitJson } from 'lgcell2-core';
+import type { CircuitJson, WireJson } from 'lgcell2-core';
 import {
   projectAtom,
   circuitRefsAtom,
@@ -64,7 +64,7 @@ describe('projectAtom', () => {
 
     it('既存のワイヤやサブ回路は保持される', () => {
       const base: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+        wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       };
       const project = addSubCircuit(base, 'inv', 1, 1);
       expect(project.wires).toHaveLength(1);
@@ -78,7 +78,7 @@ describe('projectAtom', () => {
         wires: [],
         defs: {
           inv: {
-            wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+            wires: [{ s: [0, 0], d: [1, 0], k: 'n' }],
             in: [],
             out: [],
           },
@@ -228,15 +228,15 @@ describe('projectAtom', () => {
           S: {
             wires: [
               // 入力ポート0 → 内部セル
-              { src: [0, 0], dst: [1, 0], kind: 'positive' },
+              { s: [0, 0], d: [1, 0], k: 'p' },
               // 入力ポート1 → 入力ポート0（同一列内の接続）
-              { src: [0, 1], dst: [0, 0], kind: 'negative' },
+              { s: [0, 1], d: [0, 0], k: 'n' },
               // 内部セル → 出力ポート0
-              { src: [1, 0], dst: [3, 0], kind: 'positive' },
+              { s: [1, 0], d: [3, 0], k: 'p' },
               // ポートと無関係
-              { src: [1, 5], dst: [2, 5], kind: 'positive' },
+              { s: [1, 5], d: [2, 5], k: 'p' },
               // 入力ポート1 → 出力ポート0（直結）
-              { src: [0, 1], dst: [3, 0], kind: 'negative' },
+              { s: [0, 1], d: [3, 0], k: 'n' },
             ],
             in: [
               [0, 0],
@@ -257,11 +257,11 @@ describe('projectAtom', () => {
         [0, 2],
       ]);
       expect(sub.wires).toEqual([
-        { src: [0, 1], dst: [1, 0], kind: 'positive' },
-        { src: [0, 2], dst: [0, 1], kind: 'negative' },
-        { src: [1, 0], dst: [3, 0], kind: 'positive' },
-        { src: [1, 5], dst: [2, 5], kind: 'positive' },
-        { src: [0, 2], dst: [3, 0], kind: 'negative' },
+        { s: [0, 1], d: [1, 0], k: 'p' },
+        { s: [0, 2], d: [0, 1], k: 'n' },
+        { s: [1, 0], d: [3, 0], k: 'p' },
+        { s: [1, 5], d: [2, 5], k: 'p' },
+        { s: [0, 2], d: [3, 0], k: 'n' },
       ]);
     });
 
@@ -270,11 +270,11 @@ describe('projectAtom', () => {
       const sub = result.defs!.S;
       expect(sub.out).toEqual([[6, 4]]);
       expect(sub.wires).toEqual([
-        { src: [0, 0], dst: [1, 0], kind: 'positive' },
-        { src: [0, 1], dst: [0, 0], kind: 'negative' },
-        { src: [1, 0], dst: [6, 4], kind: 'positive' },
-        { src: [1, 5], dst: [2, 5], kind: 'positive' },
-        { src: [0, 1], dst: [6, 4], kind: 'negative' },
+        { s: [0, 0], d: [1, 0], k: 'p' },
+        { s: [0, 1], d: [0, 0], k: 'n' },
+        { s: [1, 0], d: [6, 4], k: 'p' },
+        { s: [1, 5], d: [2, 5], k: 'p' },
+        { s: [0, 1], d: [6, 4], k: 'n' },
       ]);
     });
   });
@@ -325,10 +325,10 @@ describe('projectAtom', () => {
   describe('validatePortRelocation（既存ワイヤとの重複）', () => {
     const sub = {
       wires: [
-        { src: [0, 0], dst: [2, 0], kind: 'positive' as const },
-        { src: [1, 0], dst: [2, 0], kind: 'positive' as const },
-        { src: [0, 1], dst: [0, 0], kind: 'negative' as const },
-      ] as { src: [number, number]; dst: [number, number]; kind: 'positive' }[],
+        { s: [0, 0], d: [2, 0], k: 'p' },
+        { s: [1, 0], d: [2, 0], k: 'p' },
+        { s: [0, 1], d: [0, 0], k: 'n' },
+      ] as WireJson[],
       in: [
         [0, 0],
         [0, 1],
@@ -390,7 +390,7 @@ describe('projectAtom', () => {
     // full_adder の ha0 の形: 中のモジュール ha0 の入力列が、定義の入力 in0〜in1 と重なる
     function fullAdder(): CircuitJson {
       return {
-        wires: [{ src: [0, 2], dst: [1, 2], kind: 'positive' }],
+        wires: [{ s: [0, 2], d: [1, 2], k: 'p' }],
         defs: {
           half_adder: {
             wires: [],
@@ -404,7 +404,7 @@ describe('projectAtom', () => {
             ],
           },
           full_adder: {
-            wires: [{ src: [0, 2], dst: [4, 2], kind: 'positive' }],
+            wires: [{ s: [0, 2], d: [4, 2], k: 'p' }],
             in: [
               [0, 0],
               [0, 1],
@@ -452,9 +452,7 @@ describe('projectAtom', () => {
         [2, 0],
         [2, 1],
       ]);
-      expect(moved.wires).toEqual([
-        { src: [0, 5], dst: [4, 2], kind: 'positive' },
-      ]);
+      expect(moved.wires).toEqual([{ s: [0, 5], d: [4, 2], k: 'p' }]);
     });
 
     it('追従で中のモジュールの出力列が入力列より右でなくなる移動は拒否する', () => {
@@ -485,7 +483,7 @@ describe('projectAtom', () => {
     /** inv（1→1）を Main と定義 host の中で使う */
     function project(): CircuitJson {
       return {
-        wires: [{ src: [9, 9], dst: [1, 0], kind: 'positive' }],
+        wires: [{ s: [9, 9], d: [1, 0], k: 'p' }],
         modules: [{ name: 'inv0', def: 'inv', in: [[1, 0]], out: [[2, 0]] }],
         defs: {
           inv: { wires: [], in: [[0, 0]], out: [[3, 0]] },
@@ -537,7 +535,7 @@ describe('projectAtom', () => {
       const p = project();
       p.defs!.inv = {
         ...p.defs!.inv,
-        wires: [{ src: [0, 1], dst: [1, 1], kind: 'positive' }],
+        wires: [{ s: [0, 1], d: [1, 1], k: 'p' }],
       };
       const result = setDefPortCount(p, 'inv', 'in', 2);
       assert(!result.ok);
@@ -548,7 +546,7 @@ describe('projectAtom', () => {
 
     it('モジュールの追加先にセルがあれば拒否し、該当するモジュールを列挙する', () => {
       const p = project();
-      p.wires = [{ src: [9, 9], dst: [2, 1], kind: 'positive' }];
+      p.wires = [{ s: [9, 9], d: [2, 1], k: 'p' }];
       const result = setDefPortCount(p, 'inv', 'out', 2);
       assert(!result.ok);
       expect(result.reasons).toEqual([
@@ -621,7 +619,7 @@ describe('projectAtom', () => {
 
   describe('removeDefWithModules / findDefUsages', () => {
     const p: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       modules: [
         { def: 'a', in: [[1, 0]], out: [[2, 0]] },
         { def: 'b', in: [[5, 0]], out: [[6, 0]] },

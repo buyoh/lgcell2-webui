@@ -4,10 +4,10 @@ import { cx } from '../../lib/class-names';
 import { ARROW_MARKER, cellCenter } from '../utils/gridGeometry';
 import styles from './GridWires.module.scss';
 
-/** ワイヤの極性 → 線・矢頭の配色クラス */
+/** ワイヤの極性（p = positive、n = negative）→ 線・矢頭の配色クラス */
 export const WIRE_CLASS = {
-  positive: { line: styles.positive, arrow: styles.arrowPositive },
-  negative: { line: styles.negative, arrow: styles.arrowNegative },
+  p: { line: styles.positive, arrow: styles.arrowPositive },
+  n: { line: styles.negative, arrow: styles.arrowNegative },
 } satisfies Record<
   WireKind,
   { line: string | undefined; arrow: string | undefined }
@@ -55,21 +55,15 @@ export function GridWires({
   // useId を接頭辞にして一意にする。useId の戻り値に含まれる ':' などは url(#…) 参照で問題を起こしうるため除去する。
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const markerId: Record<WireKind, string> = {
-    positive: `${uid}-arrow-positive`,
-    negative: `${uid}-arrow-negative`,
+    p: `${uid}-arrow-positive`,
+    n: `${uid}-arrow-negative`,
   };
 
   return (
     <>
       <defs>
-        <ArrowMarker
-          id={markerId.positive}
-          className={WIRE_CLASS.positive.arrow}
-        />
-        <ArrowMarker
-          id={markerId.negative}
-          className={WIRE_CLASS.negative.arrow}
-        />
+        <ArrowMarker id={markerId.p} className={WIRE_CLASS.p.arrow} />
+        <ArrowMarker id={markerId.n} className={WIRE_CLASS.n.arrow} />
       </defs>
       {wires.map((wire, i) => {
         const src = cellCenter(wire.src.x, wire.src.y, cellSize);

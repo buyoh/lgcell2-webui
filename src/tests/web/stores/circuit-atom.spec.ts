@@ -20,7 +20,7 @@ describe('circuitAtom', () => {
     it('set でアクティブパネルの回路（Main）が更新される', () => {
       const store = createStore();
       const newInput: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+        wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       };
       store.set(circuitInputAtom, newInput);
       expect(store.get(circuitInputAtom)).toEqual(newInput);
@@ -32,7 +32,7 @@ describe('circuitAtom', () => {
     it('circuitInputAtom が更新されると circuitAtom も更新される', () => {
       const store = createStore();
       const newInput: CircuitJson = {
-        wires: [{ src: [5, 5], dst: [6, 5], kind: 'negative' }],
+        wires: [{ s: [5, 5], d: [6, 5], k: 'n' }],
       };
       store.set(circuitInputAtom, newInput);
       const circuit = store.get(circuitAtom);

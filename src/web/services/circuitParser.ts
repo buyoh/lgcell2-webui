@@ -22,8 +22,8 @@ export function existingCellKeys(
 ): Set<string> {
   const cellSet = new Set<string>();
   for (const w of input.wires) {
-    cellSet.add(posKey(w.src[0], w.src[1]));
-    cellSet.add(posKey(w.dst[0], w.dst[1]));
+    cellSet.add(posKey(w.s[0], w.s[1]));
+    cellSet.add(posKey(w.d[0], w.d[1]));
   }
   for (const m of input.modules ?? []) {
     for (const [x, y] of [...m.in, ...m.out]) cellSet.add(posKey(x, y));
@@ -48,9 +48,9 @@ export function existingCellKeys(
 export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
   const cellSet = existingCellKeys(input, subPorts);
   const wires: Wire[] = input.wires.map((w) => ({
-    src: { x: w.src[0], y: w.src[1] },
-    dst: { x: w.dst[0], y: w.dst[1] },
-    kind: w.kind,
+    src: { x: w.s[0], y: w.s[1] },
+    dst: { x: w.d[0], y: w.d[1] },
+    kind: w.k,
   }));
 
   const modules: ModuleView[] = (input.modules ?? []).map((m, index) => ({

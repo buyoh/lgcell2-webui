@@ -25,7 +25,7 @@ import { existingCellKeys } from './circuitParser';
 
 export type { ClipboardData };
 
-/** Wire を追加する。同一 src/dst/kind が既に存在する場合は null を返す。 */
+/** Wire を追加する。同一 src/dst/kind のワイヤが既に存在する場合は null を返す。 */
 export function addWire(
   circuitInput: CircuitJson,
   src: Pos,
@@ -34,11 +34,11 @@ export function addWire(
 ): CircuitJson | null {
   const exists = circuitInput.wires.some(
     (w) =>
-      w.src[0] === src.x &&
-      w.src[1] === src.y &&
-      w.dst[0] === dst.x &&
-      w.dst[1] === dst.y &&
-      w.kind === kind
+      w.s[0] === src.x &&
+      w.s[1] === src.y &&
+      w.d[0] === dst.x &&
+      w.d[1] === dst.y &&
+      w.k === kind
   );
   if (exists) return null;
 
@@ -46,7 +46,7 @@ export function addWire(
     ...circuitInput,
     wires: [
       ...circuitInput.wires,
-      { src: [src.x, src.y], dst: [dst.x, dst.y], kind },
+      { s: [src.x, src.y], d: [dst.x, dst.y], k: kind },
     ],
   };
 }
@@ -74,10 +74,10 @@ export function removeWire(
   const filtered = circuitInput.wires.filter(
     (w) =>
       !(
-        w.src[0] === src.x &&
-        w.src[1] === src.y &&
-        w.dst[0] === dst.x &&
-        w.dst[1] === dst.y
+        w.s[0] === src.x &&
+        w.s[1] === src.y &&
+        w.d[0] === dst.x &&
+        w.d[1] === dst.y
       )
   );
   if (filtered.length === circuitInput.wires.length) return null;
@@ -93,8 +93,8 @@ export function collectSelectedWires(
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   return circuitInput.wires.filter(
     (w) =>
-      selectedSet.has(posKey(w.src[0], w.src[1])) &&
-      selectedSet.has(posKey(w.dst[0], w.dst[1]))
+      selectedSet.has(posKey(w.s[0], w.s[1])) &&
+      selectedSet.has(posKey(w.d[0], w.d[1]))
   );
 }
 
@@ -106,8 +106,8 @@ export function collectRelatedWires(
   const selectedSet = new Set(selectedCells.map((c) => posKey(c.x, c.y)));
   return circuitInput.wires.filter(
     (w) =>
-      selectedSet.has(posKey(w.src[0], w.src[1])) ||
-      selectedSet.has(posKey(w.dst[0], w.dst[1]))
+      selectedSet.has(posKey(w.s[0], w.s[1])) ||
+      selectedSet.has(posKey(w.d[0], w.d[1]))
   );
 }
 
@@ -129,7 +129,7 @@ export function copySelection(
   const keys = new Set<string>();
   const endpoints: Pos[] = [];
   for (const w of selectedWires) {
-    for (const [x, y] of [w.src, w.dst]) {
+    for (const [x, y] of [w.s, w.d]) {
       const key = posKey(x, y);
       if (keys.has(key)) continue;
       keys.add(key);
@@ -141,9 +141,9 @@ export function copySelection(
 
   const cells = endpoints.map((c) => ({ x: c.x - minX, y: c.y - minY }));
   const wires = selectedWires.map((w) => ({
-    src: [w.src[0] - minX, w.src[1] - minY] as [number, number],
-    dst: [w.dst[0] - minX, w.dst[1] - minY] as [number, number],
-    kind: w.kind as WireKind,
+    s: [w.s[0] - minX, w.s[1] - minY] as [number, number],
+    d: [w.d[0] - minX, w.d[1] - minY] as [number, number],
+    k: w.k,
   }));
 
   return { cells, wires };
@@ -173,9 +173,9 @@ export function planPaste(
     y: c.y + anchor.y,
   }));
   const wires: WireJson[] = clipboard.wires.map((w) => ({
-    src: [w.src[0] + anchor.x, w.src[1] + anchor.y],
-    dst: [w.dst[0] + anchor.x, w.dst[1] + anchor.y],
-    kind: w.kind,
+    s: [w.s[0] + anchor.x, w.s[1] + anchor.y],
+    d: [w.d[0] + anchor.x, w.d[1] + anchor.y],
+    k: w.k,
   }));
   const xs = cells.map((c) => c.x);
   const ys = cells.map((c) => c.y);
@@ -250,8 +250,8 @@ export function deleteSelectedWires(
   const filtered = circuitInput.wires.filter(
     (w) =>
       !(
-        selectedSet.has(posKey(w.src[0], w.src[1])) &&
-        selectedSet.has(posKey(w.dst[0], w.dst[1]))
+        selectedSet.has(posKey(w.s[0], w.s[1])) &&
+        selectedSet.has(posKey(w.d[0], w.d[1]))
       )
   );
   if (filtered.length === circuitInput.wires.length) return null;
@@ -267,8 +267,8 @@ export function deleteRelatedWires(
   const filtered = circuitInput.wires.filter(
     (w) =>
       !(
-        selectedSet.has(posKey(w.src[0], w.src[1])) ||
-        selectedSet.has(posKey(w.dst[0], w.dst[1]))
+        selectedSet.has(posKey(w.s[0], w.s[1])) ||
+        selectedSet.has(posKey(w.d[0], w.d[1]))
       )
   );
   if (filtered.length === circuitInput.wires.length) return null;
@@ -319,7 +319,7 @@ export function validateModulePlacement(
   const outKeys = ports.out.map(([x, y]) => posKey(x, y));
 
   // #4 出力ポートへの入力ワイヤ（module-output-has-incoming-wires）
-  const wireDsts = new Set(body.wires.map((w) => posKey(w.dst[0], w.dst[1])));
+  const wireDsts = new Set(body.wires.map((w) => posKey(w.d[0], w.d[1])));
   for (const [i, key] of outKeys.entries()) {
     if (wireDsts.has(key)) {
       return rejected(
@@ -475,7 +475,7 @@ function followModulePorts(
     body: {
       ...body,
       wires: body.wires.map((w) =>
-        moveMap.size === 0 ? w : { ...w, src: move(w.src), dst: move(w.dst) }
+        moveMap.size === 0 ? w : { ...w, s: move(w.s), d: move(w.d) }
       ),
       modules: modules.map((other, i) => (i === index ? module : other)),
     },
@@ -509,17 +509,17 @@ export function checkModuleEdit(
 
   const seen = new Set<string>();
   for (const w of followed.body.wires) {
-    if (w.src[0] === w.dst[0] && w.src[1] === w.dst[1]) {
+    if (w.s[0] === w.d[0] && w.s[1] === w.d[1]) {
       return rejected(
-        `ワイヤの追従で ${formatPos(w.src)} に自分自身へのワイヤができます`,
-        [toPos(w.src)]
+        `ワイヤの追従で ${formatPos(w.s)} に自分自身へのワイヤができます`,
+        [toPos(w.s)]
       );
     }
-    const key = `${posKey(w.src[0], w.src[1])}>${posKey(w.dst[0], w.dst[1])}`;
+    const key = `${posKey(w.s[0], w.s[1])}>${posKey(w.d[0], w.d[1])}`;
     if (seen.has(key)) {
       return rejected(
-        `ワイヤの追従で ${formatPos(w.src)} → ${formatPos(w.dst)} のワイヤが重複します`,
-        [toPos(w.src), toPos(w.dst)]
+        `ワイヤの追従で ${formatPos(w.s)} → ${formatPos(w.d)} のワイヤが重複します`,
+        [toPos(w.s), toPos(w.d)]
       );
     }
     seen.add(key);
@@ -606,8 +606,7 @@ export function removeModule(
     );
     wires = wires.filter(
       (w) =>
-        !own.has(posKey(w.src[0], w.src[1])) &&
-        !own.has(posKey(w.dst[0], w.dst[1]))
+        !own.has(posKey(w.s[0], w.s[1])) && !own.has(posKey(w.d[0], w.d[1]))
     );
   }
   return applyCircuitInput(project, host, {

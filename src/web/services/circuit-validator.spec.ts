@@ -52,7 +52,7 @@ const leaf: DefJson = { wires: [], in: [[0, 0]], out: [[2, 0]] };
 /** Main が outer を使い、outer が inner を使う */
 function nestedProject(): CircuitJson {
   return {
-    wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+    wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
     modules: [{ name: 'o0', def: 'outer', in: [[1, 0]], out: [[2, 0]] }],
     defs: {
       outer: {
@@ -209,7 +209,7 @@ describe('CircuitValidatorImpl', () => {
           ...project.defs,
           inner: {
             ...leaf,
-            wires: [{ src: [1, 0], dst: [1, 1], kind: 'negative' }],
+            wires: [{ s: [1, 0], d: [1, 1], k: 'n' }],
           },
         },
       };

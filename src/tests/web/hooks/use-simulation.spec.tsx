@@ -14,16 +14,16 @@ import {
 import { SimulatorFactoryStub } from '../fixtures/simulator-stub';
 
 const sampleInput: CircuitJson = {
-  wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+  wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
 };
 
 /** Main が inv（in (0,0) → out (3,0)）を inv0 として置く */
 const withModule: CircuitJson = {
-  wires: [{ src: [0, 0], dst: [2, 0], kind: 'positive' }],
+  wires: [{ s: [0, 0], d: [2, 0], k: 'p' }],
   modules: [{ name: 'inv0', def: 'inv', in: [[2, 0]], out: [[3, 0]] }],
   defs: {
     inv: {
-      wires: [{ src: [0, 0], dst: [3, 0], kind: 'negative' }],
+      wires: [{ s: [0, 0], d: [3, 0], k: 'n' }],
       in: [[0, 0]],
       out: [[3, 0]],
     },

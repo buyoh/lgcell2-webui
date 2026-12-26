@@ -20,7 +20,7 @@ globalThis.ResizeObserver =
 const circuit: Circuit = {
   bounds: { minX: 0, minY: 0, maxX: 1, maxY: 1 },
   cells: [{ x: 0, y: 0 }],
-  wires: [{ src: { x: 0, y: 0 }, dst: { x: 1, y: 1 }, kind: 'positive' }],
+  wires: [{ src: { x: 0, y: 0 }, dst: { x: 1, y: 1 }, kind: 'p' }],
   modules: [],
   parts: [],
 };

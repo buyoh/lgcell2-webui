@@ -90,8 +90,8 @@ function defBodyCells(
   const cells = new Map<string, [number, number]>();
   const add = (p: [number, number]) => cells.set(posKey(p[0], p[1]), p);
   for (const w of def.wires) {
-    add(w.src);
-    add(w.dst);
+    add(w.s);
+    add(w.d);
   }
   [...def.in, ...def.out].forEach(add);
   for (const m of def.modules ?? []) [...m.in, ...m.out].forEach(add);

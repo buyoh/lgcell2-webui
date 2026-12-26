@@ -10,12 +10,12 @@ import type { CircuitRef } from '../../../web/types/circuit';
 
 describe('resolveCircuitInput', () => {
   const baseProject: CircuitJson = {
-    wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+    wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
     modules: [{ def: 'sub1', in: [[2, 2]], out: [[3, 2]] }],
     components: [{ type: 'generator', target: [0, 0], pattern: '01' }],
     defs: {
       sub1: {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+        wires: [{ s: [0, 0], d: [1, 0], k: 'n' }],
         in: [[0, 0]],
         out: [[1, 0]],
       },
@@ -36,9 +36,7 @@ describe('resolveCircuitInput', () => {
     const ref: CircuitRef = { main: false, id: 'sub1' };
     const result = resolveCircuitInput(baseProject, ref);
 
-    expect(result.wires).toEqual([
-      { src: [0, 0], dst: [1, 0], kind: 'negative' },
-    ]);
+    expect(result.wires).toEqual([{ s: [0, 0], d: [1, 0], k: 'n' }]);
   });
 
   it.each([
@@ -53,12 +51,12 @@ describe('resolveCircuitInput', () => {
 describe('resolveSimulationInput', () => {
   it('Main 回路に定義（defs）を加えて返す（モジュールの展開に定義が要るため）', () => {
     const project: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [2, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [2, 0], k: 'p' }],
       components: [{ type: 'generator', target: [0, 0], pattern: '01' }],
       modules: [{ def: 'inv', in: [[2, 0]], out: [[3, 0]] }],
       defs: {
         inv: {
-          wires: [{ src: [0, 0], dst: [1, 0], kind: 'negative' }],
+          wires: [{ s: [0, 0], d: [1, 0], k: 'n' }],
           in: [[0, 0]],
           out: [[1, 0]],
         },
@@ -111,7 +109,7 @@ describe('applyCircuitInput', () => {
     defs: { sub1: { wires: [], in: [[0, 0]], out: [[2, 0]] } },
   };
   const newInput: CircuitJson = {
-    wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+    wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
   };
 
   it('Main 回路の場合 project 直下の wires を更新する', () => {

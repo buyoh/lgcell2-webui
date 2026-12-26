@@ -33,8 +33,8 @@ export function GridPasteGhost({
   // ワイヤの色分けは GridWires と同じ規則。マーカー ID は GridWires と同じく useId で一意にする
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const markerId: Record<WireKind, string> = {
-    positive: `${uid}-paste-arrow-positive`,
-    negative: `${uid}-paste-arrow-negative`,
+    p: `${uid}-paste-arrow-positive`,
+    n: `${uid}-paste-arrow-negative`,
   };
   const topLeft = gridToSvg(bounds.minX, bounds.minY, cellSize);
   const width = (bounds.maxX - bounds.minX + 1) * cellSize;
@@ -47,14 +47,8 @@ export function GridPasteGhost({
       aria-hidden="true"
     >
       <defs>
-        <ArrowMarker
-          id={markerId.positive}
-          className={WIRE_CLASS.positive.arrow}
-        />
-        <ArrowMarker
-          id={markerId.negative}
-          className={WIRE_CLASS.negative.arrow}
-        />
+        <ArrowMarker id={markerId.p} className={WIRE_CLASS.p.arrow} />
+        <ArrowMarker id={markerId.n} className={WIRE_CLASS.n.arrow} />
       </defs>
       <rect
         x={topLeft.x}
@@ -93,8 +87,8 @@ export function GridPasteGhost({
           );
         })}
       {plan.wires.map((w, i) => {
-        const src = cellCenter(w.src[0], w.src[1], cellSize);
-        const dst = cellCenter(w.dst[0], w.dst[1], cellSize);
+        const src = cellCenter(w.s[0], w.s[1], cellSize);
+        const dst = cellCenter(w.d[0], w.d[1], cellSize);
         const dx = dst.cx - src.cx;
         const dy = dst.cy - src.cy;
         const len = Math.sqrt(dx * dx + dy * dy);
@@ -108,8 +102,8 @@ export function GridPasteGhost({
             y1={src.cy + uy * (cellSize / 4)}
             x2={dst.cx - ux * (cellSize / 4)}
             y2={dst.cy - uy * (cellSize / 4)}
-            className={cx(styles.wire, WIRE_CLASS[w.kind].line)}
-            markerEnd={`url(#${markerId[w.kind]})`}
+            className={cx(styles.wire, WIRE_CLASS[w.k].line)}
+            markerEnd={`url(#${markerId[w.k]})`}
           />
         );
       })}

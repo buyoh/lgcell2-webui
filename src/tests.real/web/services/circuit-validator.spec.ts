@@ -5,6 +5,7 @@ import {
   DEPENDENCY_HAS_PROBLEM,
 } from '../../../web/services/circuit-validator';
 import { WasmSimulatorFactory } from '../../../web/services/wasmSimulatorFactory';
+import defaultCircuitJson from '../../../web/resources/default-circuit.json';
 
 /*
  * 実際の WASM で、core に構築させた結果を問題として集められることを確かめる。
@@ -16,16 +17,22 @@ function validate(project: CircuitJson) {
 
 /** 入力 (0,0) → 出力 (3,0) を反転する定義 */
 const inverter: DefJson = {
-  wires: [{ src: [0, 0], dst: [3, 0], kind: 'negative' }],
+  wires: [{ s: [0, 0], d: [3, 0], k: 'n' }],
   in: [[0, 0]],
   out: [[3, 0]],
 };
 
 describe('CircuitValidatorImpl（実際の WASM）', () => {
+  it('初期表示の回路（default-circuit.json）を core が受け付ける', () => {
+    // JSON の import は k が string に推論され、projectAtom の as キャストでは
+    // 回路 JSON のスキーマの変更（キーや極性の値）に気付けないため、実際の core で確かめる
+    expect(validate(defaultCircuitJson as CircuitJson)).toEqual([]);
+  });
+
   it('正常なプロジェクトは問題 0 件', () => {
     expect(
       validate({
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+        wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
         modules: [
           { name: 'inv0', def: 'inverter', in: [[1, 0]], out: [[2, 0]] },
         ],
@@ -39,7 +46,7 @@ describe('CircuitValidatorImpl（実際の WASM）', () => {
       wires: [],
       defs: {
         wip: {
-          wires: [{ src: [-1, 0], dst: [1, 0], kind: 'positive' }],
+          wires: [{ s: [-1, 0], d: [1, 0], k: 'p' }],
           in: [[0, 0]],
           out: [[3, 0]],
         },

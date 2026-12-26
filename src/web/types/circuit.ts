@@ -1,15 +1,15 @@
-import type { ComponentJson } from 'lgcell2-core';
+import type { ComponentJson, WireKindJson } from 'lgcell2-core';
 import type { Assert, Equal } from '../../lib/type-assert';
 
-/** ワイヤの極性。lgcell2-core の WireKindJson と同じ値の union 型。 */
-export type WireKind = 'positive' | 'negative';
+/** ワイヤの極性（'p' = positive、'n' = negative）。lgcell2-core の WireKindJson そのもの */
+export type WireKind = WireKindJson;
 
 /** コピー操作で保持するクリップボードデータ */
 export interface ClipboardData {
   /** 正規化されたセル座標（左上が 0,0） */
   cells: Pos[];
-  /** 正規化されたワイヤ（端点座標は cells に対応） */
-  wires: { src: [number, number]; dst: [number, number]; kind: WireKind }[];
+  /** 正規化されたワイヤ（端点座標は cells に対応）。回路 JSON のワイヤと同じキー（s / d / k） */
+  wires: { s: [number, number]; d: [number, number]; k: WireKind }[];
 }
 
 /** エディタのモード */

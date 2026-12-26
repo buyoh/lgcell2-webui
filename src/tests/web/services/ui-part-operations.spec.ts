@@ -71,7 +71,7 @@ describe('placeUiPart', () => {
 
   it('入力ワイヤのあるセルにはボタンを置けない', () => {
     const result = placeUiPart(
-      { wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }] },
+      { wires: [{ s: [0, 0], d: [1, 0], k: 'p' }] },
       'pulse_btn',
       at
     );
@@ -95,7 +95,7 @@ describe('placeUiPart', () => {
 
   it('ライトはボタン・generator・tester・入力ワイヤのセルにも置ける', () => {
     const input: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       components: [generator, tester, { type: 'toggle_btn', target: [2, 0] }],
     };
     for (const pos of [at, { x: 5, y: 5 }, { x: 6, y: 6 }, { x: 2, y: 0 }]) {

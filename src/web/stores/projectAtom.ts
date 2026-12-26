@@ -156,8 +156,8 @@ function occupiedKeys(
   const keys = new Set<string>();
   const add = ([x, y]: [number, number]) => keys.add(posKey(x, y));
   for (const w of body.wires) {
-    add(w.src);
-    add(w.dst);
+    add(w.s);
+    add(w.d);
   }
   for (const m of body.modules ?? []) [...m.in, ...m.out].forEach(add);
   for (const c of body.components ?? []) add(c.target);
@@ -343,8 +343,8 @@ function relocateSubPorts(
     moveMap.get(posKey(p[0], p[1])) ?? p;
   const wires = sub.wires.map((w) => ({
     ...w,
-    src: move(w.src),
-    dst: move(w.dst),
+    s: move(w.s),
+    d: move(w.d),
   }));
 
   const { followers } = classifyInnerModules(sub, portType);
@@ -423,7 +423,7 @@ export function validatePortRelocation(
   const oldPortSet = new Set(oldPorts.map(([x, y]) => posKey(x, y)));
   const wireEndpoints = new Set<string>();
   for (const w of sub.wires) {
-    for (const [x, y] of [w.src, w.dst]) {
+    for (const [x, y] of [w.s, w.d]) {
       const key = posKey(x, y);
       if (!oldPortSet.has(key)) wireEndpoints.add(key);
     }

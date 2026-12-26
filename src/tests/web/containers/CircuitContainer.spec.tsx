@@ -306,7 +306,7 @@ describe('CircuitContainer', () => {
     it('ワイヤの入力があるセルにボタンを置くとエラーを表示し、置かない', () => {
       const store = withMode(createStore(), 'place-part');
       const project: CircuitJson = {
-        wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+        wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       };
       store.set(projectAtom, project);
       renderContainer(store);
@@ -366,7 +366,7 @@ describe('CircuitContainer', () => {
 
   describe('定義の管理', () => {
     const project: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       modules: [{ name: 'inv0', def: 'inv', in: [[1, 0]], out: [[2, 0]] }],
       defs: {
         inv: { wires: [], in: [[0, 0]], out: [[3, 0]] },
@@ -435,7 +435,7 @@ describe('CircuitContainer', () => {
           defs: {
             ...project.defs,
             inv: {
-              wires: [{ src: [0, 1], dst: [1, 1], kind: 'positive' }],
+              wires: [{ s: [0, 1], d: [1, 1], k: 'p' }],
               in: [[0, 0]],
               out: [[3, 0]],
             },
@@ -495,7 +495,7 @@ describe('CircuitContainer', () => {
       wires: [],
       defs: {
         Sub1: {
-          wires: [{ src: [1, 1], dst: [5, 1], kind: 'positive' }],
+          wires: [{ s: [1, 1], d: [5, 1], k: 'p' }],
           in: [[0, 0]],
           out: [[3, 0]],
         },
@@ -535,7 +535,7 @@ describe('CircuitContainer', () => {
   describe('モジュールの配置（プレビュー・名前）', () => {
     // 既存の inverter0: 入力 (1,0)、出力 (2,0)。(9,0) → (5,1) のワイヤがある
     const project: CircuitJson = {
-      wires: [{ src: [9, 0], dst: [5, 1], kind: 'positive' }],
+      wires: [{ s: [9, 0], d: [5, 1], k: 'p' }],
       modules: [
         { name: 'inverter0', def: 'inverter', in: [[1, 0]], out: [[2, 0]] },
       ],
@@ -611,7 +611,7 @@ describe('CircuitContainer', () => {
   describe('モジュールの操作', () => {
     // inv0（入力 (1,0)、出力 (2,0)）と inv1（入力 (5,0)、出力 (6,0)）。(0,0)→(1,0) のワイヤ
     const project: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       modules: [
         { name: 'inv0', def: 'inverter', in: [[1, 0]], out: [[2, 0]] },
         { name: 'inv1', def: 'inverter', in: [[5, 0]], out: [[6, 0]] },
@@ -689,9 +689,7 @@ describe('CircuitContainer', () => {
       fireEvent.keyDown(grid(), { key: 'ArrowDown' });
       const result = store.get(projectAtom);
       expect(result.modules![0]).toMatchObject({ in: [[1, 1]], out: [[2, 1]] });
-      expect(result.wires).toEqual([
-        { src: [0, 0], dst: [1, 1], kind: 'positive' },
-      ]);
+      expect(result.wires).toEqual([{ s: [0, 0], d: [1, 1], k: 'p' }]);
       // 選択は動かしたモジュールのまま
       expect(screen.getByLabelText('インスタンス名')).toHaveValue('inv0');
     });
@@ -753,9 +751,9 @@ describe('CircuitContainer', () => {
       clickCell(2, 0);
       clickCell(3, 0);
       expect(store.get(projectAtom).wires).toContainEqual({
-        src: [2, 0],
-        dst: [3, 0],
-        kind: 'positive',
+        s: [2, 0],
+        d: [3, 0],
+        k: 'p',
       });
     });
 
@@ -777,11 +775,11 @@ describe('CircuitContainer', () => {
 
   describe('シミュレーションとインスタンスタブ', () => {
     const project: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       modules: [{ name: 'inv0', def: 'inverter', in: [[1, 0]], out: [[2, 0]] }],
       defs: {
         inverter: {
-          wires: [{ src: [0, 0], dst: [3, 0], kind: 'negative' }],
+          wires: [{ s: [0, 0], d: [3, 0], k: 'n' }],
           in: [[0, 0]],
           out: [[3, 0]],
         },
@@ -933,8 +931,8 @@ describe('CircuitContainer', () => {
     // (1,1)→(2,1) をコピーする元。(5,1)→(6,1) は重なりの確認用
     const project: CircuitJson = {
       wires: [
-        { src: [1, 1], dst: [2, 1], kind: 'positive' },
-        { src: [5, 1], dst: [6, 1], kind: 'negative' },
+        { s: [1, 1], d: [2, 1], k: 'p' },
+        { s: [5, 1], d: [6, 1], k: 'n' },
       ],
     };
 
@@ -1008,7 +1006,7 @@ describe('CircuitContainer', () => {
       fireEvent.keyDown(grid(), { key: 'Enter' });
       expect(store.get(projectAtom).wires).toEqual([
         ...project.wires,
-        { src: [3, 4], dst: [4, 4], kind: 'positive' },
+        { s: [3, 4], d: [4, 4], k: 'p' },
       ]);
       expect(store.get(viewSelectedCellsAtom)).toEqual([
         { x: 3, y: 4 },
@@ -1097,9 +1095,9 @@ describe('CircuitContainer', () => {
       fireEvent.mouseUp(area, { clientX: 220, clientY: 100 });
       fireEvent.keyDown(grid(), { key: 'Enter' });
       expect(store.get(projectAtom).wires).toContainEqual({
-        src: [5, 3],
-        dst: [6, 3],
-        kind: 'positive',
+        s: [5, 3],
+        d: [6, 3],
+        k: 'p',
       });
     });
 
@@ -1181,7 +1179,7 @@ describe('CircuitContainer', () => {
           wires: [],
           defs: {
             sub: {
-              wires: [{ src: [2, 0], dst: [3, 0], kind: 'positive' }],
+              wires: [{ s: [2, 0], d: [3, 0], k: 'p' }],
               in: [[0, 0]],
               out: [[5, 0]],
             },
@@ -1222,7 +1220,7 @@ describe('CircuitContainer', () => {
     it('シミュレーション中、浮かせている間は UI パーツのボタンを押せず、クリックは確定になる', () => {
       const store = createStore();
       store.set(projectAtom, {
-        wires: [{ src: [1, 1], dst: [2, 1], kind: 'positive' }],
+        wires: [{ s: [1, 1], d: [2, 1], k: 'p' }],
         components: [{ type: 'toggle_btn', target: [8, 8] }],
       });
       const factory = new SimulatorFactoryStub();
@@ -1253,8 +1251,8 @@ describe('CircuitContainer', () => {
     // (1,1)→(2,1)、(5,1)→(6,1)
     const project: CircuitJson = {
       wires: [
-        { src: [1, 1], dst: [2, 1], kind: 'positive' },
-        { src: [5, 1], dst: [6, 1], kind: 'negative' },
+        { s: [1, 1], d: [2, 1], k: 'p' },
+        { s: [5, 1], d: [6, 1], k: 'n' },
       ],
     };
 
@@ -1306,9 +1304,9 @@ describe('CircuitContainer', () => {
       expect(store.get(projectAtom).wires).toEqual(project.wires);
       fireEvent.keyDown(grid(), { key: 'Enter', code: 'Enter' });
       expect(store.get(projectAtom).wires).toContainEqual({
-        src: [3, 3],
-        dst: [4, 3],
-        kind: 'positive',
+        s: [3, 3],
+        d: [4, 3],
+        k: 'p',
       });
     });
 
@@ -1316,7 +1314,7 @@ describe('CircuitContainer', () => {
       const store = withMode(createStore(), 'view');
       // 幅 4 セル（(1,1)→(4,1)）。中央寄せで左に floor(3 / 2) = 1 ずれる
       store.set(projectAtom, {
-        wires: [{ src: [1, 1], dst: [4, 1], kind: 'positive' }],
+        wires: [{ s: [1, 1], d: [4, 1], k: 'p' }],
       });
       renderContainer(store);
       act(() => {
@@ -1472,9 +1470,9 @@ describe('CircuitContainer', () => {
       clickCell(5, 1);
       clickCell(2, 1);
       expect(store.get(projectAtom).wires).toContainEqual({
-        src: [5, 1],
-        dst: [2, 1],
-        kind: 'positive',
+        s: [5, 1],
+        d: [2, 1],
+        k: 'p',
       });
     });
 
@@ -1495,7 +1493,7 @@ describe('CircuitContainer', () => {
 
   describe('シミュレーション中のボタン操作', () => {
     const project: CircuitJson = {
-      wires: [{ src: [1, 1], dst: [2, 1], kind: 'positive' }],
+      wires: [{ s: [1, 1], d: [2, 1], k: 'p' }],
       components: [
         { type: 'toggle_btn', target: [1, 1] },
         { type: 'cell_light', target: [2, 1] },

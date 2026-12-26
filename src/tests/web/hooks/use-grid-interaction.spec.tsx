@@ -9,8 +9,8 @@ import type { UseGridInteractionParams } from '../../../web/hooks/useGridInterac
 
 const baseCircuit: CircuitJson = {
   wires: [
-    { src: [0, 0], dst: [1, 0], kind: 'positive' },
-    { src: [1, 0], dst: [2, 0], kind: 'negative' },
+    { s: [0, 0], d: [1, 0], k: 'p' },
+    { s: [1, 0], d: [2, 0], k: 'n' },
   ],
 };
 
@@ -22,8 +22,8 @@ const parsedCircuit: Circuit = {
     { x: 2, y: 0 },
   ],
   wires: [
-    { src: { x: 0, y: 0 }, dst: { x: 1, y: 0 }, kind: 'positive' },
-    { src: { x: 1, y: 0 }, dst: { x: 2, y: 0 }, kind: 'negative' },
+    { src: { x: 0, y: 0 }, dst: { x: 1, y: 0 }, kind: 'p' },
+    { src: { x: 1, y: 0 }, dst: { x: 2, y: 0 }, kind: 'n' },
   ],
   modules: [],
   parts: [],
@@ -118,16 +118,19 @@ describe('useGridInteraction', () => {
       expect(result.current.selectedCells).toEqual([]);
     });
 
-    it.each(['positive', 'negative'] as const)(
-      '2つ目のセル選択で %s Wire が追加される',
-      (kind) => {
-        const { result, setCircuitInput, clickCell } = setup(kind);
+    it.each([
+      ['positive', 'p'],
+      ['negative', 'n'],
+    ] as const)(
+      '2つ目のセル選択で %s Wire（k = %s）が追加される',
+      (mode, k) => {
+        const { result, setCircuitInput, clickCell } = setup(mode);
         clickCell(5, 5);
         clickCell(6, 5);
         expect(result.current.selectedCells).toEqual([]);
         expect(setCircuitInput).toHaveBeenCalledTimes(1);
         const called = setCircuitInput.mock.calls[0][0] as CircuitJson;
-        expect(called.wires).toContainEqual({ src: [5, 5], dst: [6, 5], kind });
+        expect(called.wires).toContainEqual({ s: [5, 5], d: [6, 5], k });
       }
     );
 
@@ -147,7 +150,7 @@ describe('useGridInteraction', () => {
       expect(setCircuitInput).toHaveBeenCalledTimes(1);
       const called = setCircuitInput.mock.calls[0][0] as CircuitJson;
       expect(called.wires).not.toContainEqual(
-        expect.objectContaining({ src: [0, 0], dst: [1, 0] })
+        expect.objectContaining({ s: [0, 0], d: [1, 0] })
       );
     });
 

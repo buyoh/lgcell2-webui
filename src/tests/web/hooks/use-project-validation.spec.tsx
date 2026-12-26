@@ -44,7 +44,7 @@ describe('useProjectValidation', () => {
     const { store, validator, timer } = setup();
     const edits: CircuitJson[] = [
       { wires: [] },
-      { wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }] },
+      { wires: [{ s: [0, 0], d: [1, 0], k: 'p' }] },
     ];
     for (const project of edits) {
       act(() => store.set(projectAtom, project));

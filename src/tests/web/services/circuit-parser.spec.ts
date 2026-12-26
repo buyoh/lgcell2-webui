@@ -5,7 +5,7 @@ import type { CircuitJson } from 'lgcell2-core';
 describe('parseCircuit', () => {
   it('ワイヤの端点からセルを抽出する', () => {
     const input: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
     };
     const circuit = parseCircuit(input);
     expect(circuit.cells).toHaveLength(2);
@@ -20,8 +20,8 @@ describe('parseCircuit', () => {
   it('重複する端点は1つにまとめられる', () => {
     const input: CircuitJson = {
       wires: [
-        { src: [0, 0], dst: [1, 0], kind: 'positive' },
-        { src: [1, 0], dst: [0, 0], kind: 'negative' },
+        { s: [0, 0], d: [1, 0], k: 'p' },
+        { s: [1, 0], d: [0, 0], k: 'n' },
       ],
     };
     const circuit = parseCircuit(input);
@@ -30,22 +30,22 @@ describe('parseCircuit', () => {
 
   it('ワイヤ情報が正しくパースされる', () => {
     const input: CircuitJson = {
-      wires: [{ src: [2, 3], dst: [4, 5], kind: 'negative' }],
+      wires: [{ s: [2, 3], d: [4, 5], k: 'n' }],
     };
     const circuit = parseCircuit(input);
     expect(circuit.wires).toHaveLength(1);
     expect(circuit.wires[0]).toEqual({
       src: { x: 2, y: 3 },
       dst: { x: 4, y: 5 },
-      kind: 'negative',
+      kind: 'n',
     });
   });
 
   it('bounds が正しく計算される', () => {
     const input: CircuitJson = {
       wires: [
-        { src: [0, 0], dst: [3, 1], kind: 'positive' },
-        { src: [1, 2], dst: [2, 0], kind: 'negative' },
+        { s: [0, 0], d: [3, 1], k: 'p' },
+        { s: [1, 2], d: [2, 0], k: 'n' },
       ],
     };
     const circuit = parseCircuit(input);
@@ -63,7 +63,7 @@ describe('parseCircuit', () => {
 
   it('負の座標も正しく扱われる', () => {
     const input: CircuitJson = {
-      wires: [{ src: [-1, -2], dst: [1, 2], kind: 'positive' }],
+      wires: [{ s: [-1, -2], d: [1, 2], k: 'p' }],
     };
     const circuit = parseCircuit(input);
     expect(circuit.bounds).toEqual({ minX: -1, maxX: 1, minY: -2, maxY: 2 });
@@ -129,7 +129,7 @@ describe('parseCircuit', () => {
 
   it('bounds がモジュールポートを含む', () => {
     const input: CircuitJson = {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: 'positive' }],
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
       modules: [
         {
           def: 'inverter',
@@ -148,7 +148,7 @@ describe('parseCircuit', () => {
       outputPorts: [{ x: 4, y: 2 }],
     };
     const circuit = parseCircuit(
-      { wires: [{ src: [1, 0], dst: [2, 0], kind: 'positive' }] },
+      { wires: [{ s: [1, 0], d: [2, 0], k: 'p' }] },
       subPorts
     );
     expect(circuit.cells).toHaveLength(4);
