@@ -27,6 +27,7 @@ const parsedCircuit: Circuit = {
   ],
   modules: [],
   parts: [],
+  markers: [],
 };
 
 function setup(

@@ -28,6 +28,7 @@ $-gold-700:     #b8860b;   // 明るい背景の上で見える濃い金（矩�
 $-lemon-300:    #f4ff81;   // 点灯したライト（選択の金と見分けられる、緑寄りの明るい黄）
 $-cyan-500:     #00bcd4;   // cell_color3_light の 3（シアン）
 $-magenta-500:  #e040fb;   // cell_color3_light の 5（マゼンタ）
+$-teal-600:     #00897b;   // グリッドの入力の目印（ボタンの枠と別の色相）
 
 // ===== 状態色（UI 全般） =====
 $accent:          $-blue-500;              // フォーカス・アクティブ表示・主ボタン
@@ -147,6 +148,22 @@ $grid-part-label:               $-slate-900;   // ボタンの略号
 $grid-light-off:                $-gray-600;    // 消灯のライト
 $grid-light-on:                 $-lemon-300;   // 点灯のライト
 $grid-light-stroke:             $-slate-800;   // ライトの縁
+// 目印（UI パーツ以外のコンポーネント。塗らずに枠と略号だけを描く）
+$grid-marker-input:        $-teal-600;    // generator / rand_in / clock の枠と略号（ボタンの枠と別の色相）
+$grid-marker-tester:       $-slate-700;   // tester の菱形と略号
+$grid-marker-color3-frame: $-slate-800;   // cell_color3_light の 2×2 の枠
+$grid-color3-terminal-r:   $-red-500;     // cell_color3_light の R の端子の点
+$grid-color3-terminal-g:   $-green-500;   // 同・G の端子の点
+$grid-color3-terminal-b:   $-blue-500;    // 同・B の端子の点
+// cell_color3_light の色の番号 0〜7（core の推奨の表示色。$console-light-color3-* と同じ値だが、用途が違うので別の変数）
+$grid-color3-0:            $-black;
+$grid-color3-1:            $-blue-500;
+$grid-color3-2:            $-green-500;
+$grid-color3-3:            $-cyan-500;
+$grid-color3-4:            $-red-500;
+$grid-color3-5:            $-magenta-500;
+$grid-color3-6:            $-gold-400;
+$grid-color3-7:            $-white;
 
 // ==========================================================
 // コンソール（GUI 向けの操作画面）。グリッドの UI パーツの色（$grid-*）を参照せず、別に定義する

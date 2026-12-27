@@ -9,7 +9,11 @@ import type {
 } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 import { moduleBox, toPos } from '../utils/module-geometry';
-import { componentCellKeys, toUiParts } from './ui-part-operations';
+import {
+  componentCellKeys,
+  toComponentMarkers,
+  toUiParts,
+} from './ui-part-operations';
 
 /**
  * 回路の本体にあるセルのキー（"x,y"）の集合。グリッドに描くセルと同じ。
@@ -86,7 +90,8 @@ export function parseCircuit(input: CircuitJson, subPorts?: SubPorts): Circuit {
   }
 
   const parts = toUiParts(input);
+  const markers = toComponentMarkers(input);
   return subPorts
-    ? { cells, wires, bounds, modules, parts, subPorts }
-    : { cells, wires, bounds, modules, parts };
+    ? { cells, wires, bounds, modules, parts, markers, subPorts }
+    : { cells, wires, bounds, modules, parts, markers };
 }

@@ -203,5 +203,35 @@ describe('parseCircuit', () => {
       ],
     });
     expect(circuit.cells).toEqual([{ x: 8, y: 8 }]);
+    // instance 付きの tester は目印にもしない（インスタンスタブで描く）
+    expect(circuit.markers).toEqual([
+      { kind: 'tester', pos: { x: 8, y: 8 }, expected: '1', loop: false },
+    ]);
+  });
+
+  it('UI パーツ以外の 5 種類は markers に入り、parts に入らない（描かれなかったバグの再現）', () => {
+    const circuit = parseCircuit({
+      wires: [],
+      components: [
+        { type: 'generator', target: [0, 0], pattern: '01', loop: true },
+        { type: 'tester', target: [1, 0], expected: '1x' },
+        { type: 'toggle_btn', target: [2, 0] },
+        { type: 'rand_in', target: [3, 0] },
+        { type: 'clock', target: [4, 0], interval: '1/2' },
+        { type: 'cell_color3_light', target: [5, 0] },
+        { type: 'cell_light', target: [8, 0] },
+      ],
+    });
+    expect(circuit.markers).toEqual([
+      { kind: 'generator', pos: { x: 0, y: 0 }, pattern: '01', loop: true },
+      { kind: 'tester', pos: { x: 1, y: 0 }, expected: '1x', loop: false },
+      { kind: 'rand_in', pos: { x: 3, y: 0 } },
+      { kind: 'clock', pos: { x: 4, y: 0 }, interval: '1/2' },
+      { kind: 'cell_color3_light', pos: { x: 5, y: 0 } },
+    ]);
+    expect(circuit.parts).toEqual([
+      { kind: 'toggle_btn', pos: { x: 2, y: 0 } },
+      { kind: 'cell_light', pos: { x: 8, y: 0 } },
+    ]);
   });
 });

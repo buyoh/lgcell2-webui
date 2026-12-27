@@ -1,0 +1,68 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+// 目印は塗らない（セルの値の色を隠さない）。枠と略号だけを描く
+.shape {
+  fill: none;
+  stroke-width: $svg-stroke-base;
+}
+
+.label {
+  font-size: $svg-label-font-size;
+  font-weight: $font-weight-bold;
+}
+
+// generator / rand_in / clock（入力の形。ボタンと同じ大きさの角丸の四角、破線）
+.input {
+  .shape {
+    stroke: $grid-marker-input;
+    stroke-dasharray: $svg-marker-dash;
+  }
+
+  .label {
+    fill: $grid-marker-input;
+  }
+}
+
+// tester（出力の形。菱形）
+.tester {
+  .shape {
+    stroke: $grid-marker-tester;
+  }
+
+  .label {
+    fill: $grid-marker-tester;
+  }
+}
+
+// cell_color3_light（2×2 の枠）
+.color3Light {
+  .shape {
+    stroke: $grid-marker-color3-frame;
+  }
+}
+
+.terminalR {
+  fill: $grid-color3-terminal-r;
+}
+
+.terminalG {
+  fill: $grid-color3-terminal-g;
+}
+
+.terminalB {
+  fill: $grid-color3-terminal-b;
+}
+
+// 右下のマスの今の色の円。値なし（停止中・定義の編集タブ）は消灯のライトと同じ色
+.color3Lamp {
+  stroke: $grid-light-stroke;
+  stroke-width: $svg-stroke-thin;
+}
+
+.color3Off {
+  fill: $grid-light-off;
+}
+
+@include grid-color3-fills;

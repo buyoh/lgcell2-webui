@@ -1,4 +1,8 @@
-import type { ComponentJson, WireKindJson } from 'lgcell2-core';
+import type {
+  ClockIntervalJson,
+  ComponentJson,
+  WireKindJson,
+} from 'lgcell2-core';
 import type { Assert, Equal } from '../../lib/type-assert';
 import type { ConsoleRef } from './console';
 
@@ -103,6 +107,39 @@ export interface UiPart {
   pos: Pos;
 }
 
+/** 目印として描くコンポーネントの種類（UI パーツ以外） */
+export type MarkerKind = Exclude<ComponentKind, UiPartKind>;
+
+/**
+ * MarkerKind が 5 つの文字列とちょうど一致することの型検査（UiPartKindCheck と同じ理由）。
+ * core が種類を足すとここで気付く
+ */
+export type MarkerKindCheck = Assert<
+  Equal<
+    MarkerKind,
+    'generator' | 'tester' | 'rand_in' | 'clock' | 'cell_color3_light'
+  >
+>;
+
+/**
+ * 描画用の目印（UI パーツ以外のコンポーネント）。種類ごとに表示に使う値を持つ。
+ * UI パーツ（UiPart）と違い操作を持たないので、型を分ける
+ */
+export type ComponentMarker =
+  | { kind: 'generator'; pos: Pos; pattern: string; loop: boolean }
+  /** instance はインスタンスタブに描くときだけ持つ（<title> に出す） */
+  | {
+      kind: 'tester';
+      pos: Pos;
+      expected: string;
+      loop: boolean;
+      instance?: string;
+    }
+  | { kind: 'rand_in'; pos: Pos }
+  | { kind: 'clock'; pos: Pos; interval: ClockIntervalJson }
+  /** pos は左上（R の端子） */
+  | { kind: 'cell_color3_light'; pos: Pos };
+
 /** パース済み回路データ（描画用） */
 export interface Circuit {
   cells: Pos[];
@@ -111,6 +148,8 @@ export interface Circuit {
   modules: ModuleView[];
   /** UI パーツ（回路の本体の components のうち、ボタン・ライト） */
   parts: UiPart[];
+  /** 目印（回路の本体の components のうち、UI パーツ以外） */
+  markers: ComponentMarker[];
   subPorts?: SubPorts;
 }
 

@@ -27,6 +27,7 @@ import { GridWires } from './GridWires';
 import { GridModules } from './GridModules';
 import { GridSubPorts } from './GridSubPorts';
 import { GridParts } from './GridParts';
+import { GridMarkers } from './GridMarkers';
 import { GridBand } from './GridBand';
 import { GridProblems } from './GridProblems';
 import { GridModuleGhost, type GridModuleGhostProps } from './GridModuleGhost';
@@ -270,6 +271,14 @@ export function GridView({
           onButtonRelease={onButtonRelease}
           onPartMouseDown={partHandlers?.onMouseDown}
           drag={partDrag}
+        />
+
+        {/* UI パーツより前面（ボタンの地に同じセルの目印が隠れないように）。目印は塗らないのでボタンを隠さない */}
+        <GridMarkers
+          markers={circuit.markers}
+          cellStates={cellStates}
+          cellSize={cellSize}
+          showLabels={showLabels}
         />
 
         <GridWires wires={wires} cellSize={cellSize} />

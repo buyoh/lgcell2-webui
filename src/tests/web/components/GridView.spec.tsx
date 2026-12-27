@@ -23,6 +23,7 @@ const circuit: Circuit = {
   wires: [{ src: { x: 0, y: 0 }, dst: { x: 1, y: 1 }, kind: 'p' }],
   modules: [],
   parts: [],
+  markers: [],
 };
 
 function renderGrid(

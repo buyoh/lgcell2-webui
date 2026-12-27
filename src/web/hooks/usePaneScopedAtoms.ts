@@ -7,6 +7,7 @@ import { projectAtom } from '../stores/projectAtom';
 import { circuitPanelAtom, isReadOnlyPanel } from '../stores/panelAtom';
 import { editLockedAtom } from '../stores/simulation-atom';
 import { parseCircuit } from '../services/circuitParser';
+import { instanceTesterMarkers } from '../services/ui-part-operations';
 import {
   applyCircuitInput,
   resolveCircuitInput,
@@ -83,12 +84,24 @@ export function usePaneScopedAtoms(
     () =>
       atom((get) => {
         const panel = get(circuitPanel);
-        return parseCircuit(
+        const circuit = parseCircuit(
           get(circuitInputAtom),
           panel
             ? resolveSubPorts(get(projectAtom), panel.circuitRef)
             : undefined
         );
+        // インスタンスタブの本体は定義の本体で、ルートの components を含まない。
+        // instance がこのパスと一致するルートの tester を目印に足す（target はインスタンスのローカル座標）
+        const path = panel?.instancePath;
+        return path
+          ? {
+              ...circuit,
+              markers: [
+                ...circuit.markers,
+                ...instanceTesterMarkers(get(projectAtom), path),
+              ],
+            }
+          : circuit;
       }),
     [circuitPanel, circuitInputAtom]
   );

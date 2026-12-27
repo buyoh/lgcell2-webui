@@ -71,6 +71,18 @@
   .color3White { fill: $console-light-color3-7; }
 }
 
+/// cell_color3_light の色の番号 0〜7 の塗り（グリッドの目印用）。console-color3-fills と同じ形で、$grid-color3-* を使う
+@mixin grid-color3-fills {
+  .color3Black { fill: $grid-color3-0; }
+  .color3Blue { fill: $grid-color3-1; }
+  .color3Green { fill: $grid-color3-2; }
+  .color3Cyan { fill: $grid-color3-3; }
+  .color3Red { fill: $grid-color3-4; }
+  .color3Magenta { fill: $grid-color3-5; }
+  .color3Yellow { fill: $grid-color3-6; }
+  .color3White { fill: $grid-color3-7; }
+}
+
 /// サイドバーのセクションの見出し（"CIRCUITS"・"CONSOLES"）
 @mixin sidebar-header {
   padding: $space-2 $space-3;

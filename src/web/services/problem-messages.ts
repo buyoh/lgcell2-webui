@@ -30,6 +30,22 @@ const PROBLEM_MESSAGES: Readonly<Record<string, string>> = {
   'button-on-def-port': '定義のポートにボタンは置けません',
   'unnamed-instance-with-ui-component':
     'UI パーツを持つ定義のモジュールには名前が必要です',
+  // generator / tester / rand_in / clock / cell_color3_light（webui のグリッドでは目印として描く）
+  'empty-generator-pattern': 'ジェネレータのパターンが空です',
+  'invalid-pattern-char': 'ジェネレータのパターンに 0 / 1 以外の文字があります',
+  'empty-tester-pattern': 'テスターの期待値が空です',
+  'invalid-expected-pattern-char':
+    'テスターの期待値に 0 / 1 / x 以外の文字があります',
+  'duplicate-instance-output-target':
+    '同じインスタンスの同じセルにテスターが 2 つあります',
+  'instance-cell-not-found': 'テスターが指すセルがインスタンスにありません',
+  'color-light-out-of-range': 'カラーライトの位置が範囲外です',
+  'display-footprint-overlap': 'ライトどうしが重なっています',
+  'color-light-blank-occupied': 'カラーライトの右下のマスにセルがあります',
+  'random-input-on-def-port': '定義のポートにランダム入力は置けません',
+  'clock-on-def-port': '定義のポートにクロックは置けません',
+  // 回路の問題としては tester が出す。コンソールの同じコードは console-validator が自分で文言を組み立てる
+  'instance-not-found': 'テスターが指すインスタンスがありません',
   // コンソール（webui の console-validator が使う。instance-not-found は回路のエラーと同じコードなので、
   // コンソール用の文言は console-validator が組み立てる）
   'invalid-console-name': 'コンソール名が空です',

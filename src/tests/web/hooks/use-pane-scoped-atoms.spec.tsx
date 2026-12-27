@@ -147,4 +147,59 @@ describe('usePaneScopedAtoms', () => {
 
     expect(store.get(projectAtom)).toBe(project);
   });
+
+  it('インスタンスタブの circuitAtom の markers に、instance がパスと一致するルートの tester だけが入る。編集タブには入らない', () => {
+    const store = createStore();
+    const project: CircuitJson = {
+      wires: [],
+      modules: [{ name: 'inv0', def: 'inv', in: [[0, 0]], out: [[3, 0]] }],
+      components: [
+        { type: 'tester', target: [3, 0], expected: '0', instance: 'inv0' },
+        { type: 'tester', target: [0, 0], expected: '1', instance: 'inv1' },
+        { type: 'tester', target: [5, 5], expected: '1', loop: true },
+      ],
+      defs: {
+        inv: {
+          wires: [],
+          in: [[0, 0]],
+          out: [[3, 0]],
+          components: [{ type: 'clock', target: [1, 1], interval: '1' }],
+        },
+      },
+    };
+    store.set(projectAtom, project);
+    const panel = (id: string, instancePath: string[] | null) =>
+      atom<PanelState>({
+        kind: 'circuit',
+        id,
+        circuitRef: { main: false, id: 'inv' },
+        instancePath,
+        viewportOffset: { x: 0, y: 0 },
+        cellSize: 60,
+      });
+    const instance = renderHook(
+      () => usePaneScopedAtoms(panel('inst', ['inv0'])),
+      { wrapper: createWrapper(store) }
+    );
+    const edit = renderHook(() => usePaneScopedAtoms(panel('def', null)), {
+      wrapper: createWrapper(store),
+    });
+
+    const clock = {
+      kind: 'clock',
+      pos: { x: 1, y: 1 },
+      interval: '1',
+    } as const;
+    expect(store.get(instance.result.current.circuitAtom).markers).toEqual([
+      clock,
+      {
+        kind: 'tester',
+        pos: { x: 3, y: 0 },
+        expected: '0',
+        loop: false,
+        instance: 'inv0',
+      },
+    ]);
+    expect(store.get(edit.result.current.circuitAtom).markers).toEqual([clock]);
+  });
 });

@@ -100,6 +100,12 @@ export const PART_BUTTON_INSET_RATIO = 0.12;
 export const PART_BUTTON_RADIUS_RATIO = 0.12;
 /** ライトの円の半径（セルの大きさに対する比） */
 export const PART_LIGHT_RADIUS_RATIO = 0.2;
+/** cell_color3_light の目印の端子の点の半径（セルの大きさに対する比） */
+export const MARKER_TERMINAL_DOT_RADIUS_RATIO = 0.07;
+/** tester の目印の菱形をセルの内側へ寄せる量（セルの大きさに対する比） */
+export const MARKER_TESTER_INSET_RATIO = 0.1;
+/** cell_color3_light の目印の 2×2 の枠をセルの内側へ寄せる量（セルの大きさに対する比） */
+export const MARKER_COLOR3_FRAME_INSET_RATIO = 0.04;
 /** モジュール名ラベル位置（モジュール枠の上辺からの y オフセット, px） */
 export const MODULE_LABEL_OFFSET = -4;
 /** 帯の外の斜線の間隔（px） */

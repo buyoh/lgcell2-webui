@@ -408,6 +408,44 @@ describe('CircuitContainer', () => {
     });
   });
 
+  describe('目印（UI パーツ以外のコンポーネント）', () => {
+    it('定義の編集タブに rand_in / clock / cell_color3_light が描かれる', () => {
+      const project: CircuitJson = {
+        wires: [],
+        defs: {
+          Sub1: {
+            wires: [],
+            in: [[0, 0]],
+            out: [[5, 0]],
+            components: [
+              { type: 'rand_in', target: [1, 0] },
+              { type: 'clock', target: [2, 0], interval: '1' },
+              { type: 'cell_color3_light', target: [3, 1] },
+            ],
+          },
+        },
+      };
+      renderContainer(setupSubCircuitStore(project, 'Sub1'));
+
+      expect(
+        [...document.querySelectorAll('[data-component]')].map((el) => [
+          el.getAttribute('data-component'),
+          el.getAttribute('data-component-pos'),
+        ])
+      ).toEqual([
+        ['rand_in', '1,0'],
+        ['clock', '2,0'],
+        ['cell_color3_light', '3,1'],
+      ]);
+      // 定義の編集タブには値がない
+      expect(
+        document
+          .querySelector('[data-component="cell_color3_light"]')!
+          .getAttribute('data-color3')
+      ).toBe('none');
+    });
+  });
+
   describe('定義の管理', () => {
     const project: CircuitJson = {
       wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],

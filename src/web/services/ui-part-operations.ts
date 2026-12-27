@@ -2,6 +2,7 @@ import type { CircuitJson, ComponentJson } from 'lgcell2-core';
 import type {
   ButtonKind,
   ComponentKind,
+  ComponentMarker,
   Pos,
   UiPart,
   UiPartJson,
@@ -142,6 +143,70 @@ export function toUiParts(circuitInput: CircuitJson): UiPart[] {
     kind: c.type,
     pos: { x: c.target[0], y: c.target[1] },
   }));
+}
+
+/** コンポーネントを目印にする。UI パーツは null（GridParts が描く） */
+function toMarker(c: ComponentJson): ComponentMarker | null {
+  const pos = { x: c.target[0], y: c.target[1] };
+  switch (c.type) {
+    case 'generator':
+      return { kind: c.type, pos, pattern: c.pattern, loop: c.loop ?? false };
+    case 'tester':
+      return {
+        kind: c.type,
+        pos,
+        expected: c.expected,
+        loop: c.loop ?? false,
+      };
+    case 'rand_in':
+    case 'cell_color3_light':
+      return { kind: c.type, pos };
+    case 'clock':
+      return { kind: c.type, pos, interval: c.interval };
+    default:
+      return null;
+  }
+}
+
+/**
+ * 回路の本体の目印の一覧（描画用）。instance を指定した tester は入れない（ルートのセルを作らない）。
+ *
+ * バグ修正: 旧実装は UI パーツ 4 種類しか描かず、読み込んだ generator / tester / rand_in / clock / cell_color3_light は
+ * セルだけが描かれて正体が見えなかった。UI パーツ以外を目印として描くために取り出す
+ */
+export function toComponentMarkers(
+  circuitInput: CircuitJson
+): ComponentMarker[] {
+  return (circuitInput.components ?? []).flatMap((c) => {
+    if (c.type === 'tester' && c.instance) return [];
+    const marker = toMarker(c);
+    return marker ? [marker] : [];
+  });
+}
+
+/**
+ * インスタンスタブに描く、ルートの tester のうち instance が path（'/' でつなぐ）と一致するもの。
+ * target はそのインスタンスの定義のローカル座標なので、インスタンスタブの座標にそのまま描ける。
+ * 目印の instance に tester の instance を入れる
+ */
+export function instanceTesterMarkers(
+  project: CircuitJson,
+  path: string[]
+): ComponentMarker[] {
+  const pathString = path.join('/');
+  return (project.components ?? []).flatMap((c): ComponentMarker[] =>
+    c.type === 'tester' && c.instance && c.instance === pathString
+      ? [
+          {
+            kind: 'tester',
+            pos: { x: c.target[0], y: c.target[1] },
+            expected: c.expected,
+            loop: c.loop ?? false,
+            instance: c.instance,
+          },
+        ]
+      : []
+  );
 }
 
 /** 入力コンポーネント（generator・ボタン・rand_in・clock）の target のキー（posKey）の集合 */
