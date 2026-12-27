@@ -20,8 +20,6 @@ function renderToolbar(props: Partial<ToolbarProps> = {}) {
     isSubCircuit: false,
     partKind: 'toggle_btn',
     onPartKindChange: vi.fn(),
-    placementWidth: 1,
-    onPlacementWidthChange: vi.fn(),
   };
   const merged = { ...defaultProps, ...props };
   render(<Toolbar {...merged} />);
@@ -141,10 +139,10 @@ describe('Toolbar', () => {
     expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled();
   });
 
-  it('place-sub のとき配置の幅を変えられる', () => {
-    const { onPlacementWidthChange } = renderToolbar({ mode: 'place-sub' });
-    fireEvent.change(screen.getByLabelText('幅:'), { target: { value: '3' } });
-    expect(onPlacementWidthChange).toHaveBeenCalledWith(3);
+  it('place-sub のとき配置の幅の欄を出さない（幅は 1 に固定）', () => {
+    renderToolbar({ mode: 'place-sub' });
+    expect(screen.getByLabelText('Sub:')).toBeInTheDocument();
+    expect(screen.queryByLabelText('幅:')).toBeNull();
   });
 });
 

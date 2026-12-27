@@ -18,7 +18,6 @@ import {
   editorModeAtom,
   partKindAtom,
   placementTargetAtom,
-  placementWidthAtom,
 } from '../stores/editorAtom';
 import { viewSelectedCellsAtom, clipboardAtom } from '../stores/selectionAtom';
 import {
@@ -50,7 +49,15 @@ import { useDefManagement } from '../hooks/use-def-management';
 import { useModuleOperations } from '../hooks/use-module-operations';
 import { usePasteSession } from '../hooks/use-paste-session';
 import { problemsAtom } from '../stores/problem-atom';
-import { CONSOLE_TAB_REASON, Toolbar } from '../components/Toolbar';
+import {
+  CONSOLE_TAB_REASON,
+  READ_ONLY_REASON,
+  Toolbar,
+} from '../components/Toolbar';
+import {
+  SIMULATION_LOCK_REASON,
+  editLockedAtom,
+} from '../stores/simulation-atom';
 import { ConsoleListSection } from '../components/ConsoleListSection';
 import { DeleteConsoleDialog } from '../components/DeleteConsoleDialog';
 import { useConsoleManagement } from '../hooks/use-console-management';
@@ -78,8 +85,12 @@ import {
   deleteRelatedWires,
   addModule,
 } from '../services/circuitOperations';
-import { placeUiPart, removeUiPartsAt } from '../services/ui-part-operations';
-import type { CircuitRef, Pos } from '../types/circuit';
+import {
+  moveUiPart,
+  placeUiPart,
+  removeUiPartsAt,
+} from '../services/ui-part-operations';
+import type { CircuitRef, Pos, UiPartKind } from '../types/circuit';
 import {
   MAIN_CIRCUIT_REF,
   isCircuitPanel,
@@ -115,7 +126,6 @@ export function CircuitContainer({
   const [cellSize, setCellSize] = useAtom(cellSizeAtom);
   const [placementTarget, setPlacementTarget] = useAtom(placementTargetAtom);
   const [partKind, setPartKind] = useAtom(partKindAtom);
-  const [placementWidth, setPlacementWidth] = useAtom(placementWidthAtom);
 
   const [panels, setPanels] = useAtom(panelsAtom);
   const [activePanelId, setActivePanelId] = useAtom(activePanelIdAtom);
@@ -135,7 +145,7 @@ export function CircuitContainer({
     getConsoleValues,
     start,
     pause,
-    reset,
+    stop,
     buttonStates,
     pressButton,
     releaseButton,
@@ -157,14 +167,14 @@ export function CircuitContainer({
     (pos: Pos) => releaseButton({ instance: '', pos }),
     [releaseButton]
   );
-  // インスタンスタブは読み取り専用。編集のハンドラは入口で拒否し、モードを View として扱う
-  const readOnly = useAtomValue(activePanelReadOnlyAtom);
+  // インスタンスタブは読み取り専用。シミュレーション中（実行中・一時停止中）はどのタブも編集させない。
+  // 編集のハンドラは入口で拒否し、モードを View として扱う
+  const panelReadOnly = useAtomValue(activePanelReadOnlyAtom);
+  const editLocked = useAtomValue(editLockedAtom);
+  const readOnly = panelReadOnly || editLocked;
   const effectiveMode = readOnly ? 'view' : mode;
   useProjectValidation(circuitValidator);
-  const defManagement = useDefManagement({
-    isSimulationStopped: status === 'stopped',
-    resetSimulation: reset,
-  });
+  const defManagement = useDefManagement({ onError: setErrorMessage });
   const store = useStore();
   const isReadOnlyPanelId = useCallback(
     (panelId: string) => {
@@ -180,6 +190,11 @@ export function CircuitContainer({
   });
   const problems = useAtomValue(problemsAtom);
   const [problemsExpanded, setProblemsExpanded] = useState(false);
+  // 問題がなくなったらパネルを閉じる（パネルは消えるので、次の問題で開いたまま出さない）
+  const hasNoProblems = problems.length === 0;
+  useEffect(() => {
+    if (hasNoProblems) setProblemsExpanded(false);
+  }, [hasNoProblems]);
 
   // パンくずの段のクリック。空のパスは Main の編集タブ、それ以外はその階層のインスタンスタブを開く
   const handleNavigateInstance = useCallback(
@@ -198,7 +213,7 @@ export function CircuitContainer({
   );
 
   // Main に問題（Main に付いた問題と、依存先の問題）があれば開始しない
-  // 一時停止中のシミュレータは開始時点の回路を持つので、再開は止めない（実行中に編集しても止まらないのと揃える）
+  // 一時停止中のシミュレータは開始時点の回路を持つので、再開は止めない（一時停止中は編集できない）
   const mainBlocked =
     status === 'stopped' && problems.some((p) => p.circuit.main);
   const handleStart = useCallback(() => {
@@ -249,8 +264,7 @@ export function CircuitContainer({
         project,
         activeCircuitRef,
         placementTarget,
-        pos,
-        placementWidth
+        pos
       );
       if (!plan) return;
       if (!plan.check.ok) {
@@ -268,7 +282,6 @@ export function CircuitContainer({
     },
     [
       placementTarget,
-      placementWidth,
       project,
       activeCircuitRef,
       circuitInput,
@@ -293,6 +306,23 @@ export function CircuitContainer({
       setCircuitInput(result.circuitInput);
     },
     [activeCircuitRef, circuitInput, partKind, setCircuitInput, readOnly]
+  );
+
+  // UI パーツのドラッグ。移動先の制約は配置と同じ（移動先のパーツは外さない）
+  const handlePartDragEnd = useCallback(
+    (kind: UiPartKind, from: Pos, delta: Pos) => {
+      if (readOnly) return;
+      const result = moveUiPart(circuitInput, kind, from, {
+        x: from.x + delta.x,
+        y: from.y + delta.y,
+      });
+      if (!result.success) {
+        setErrorMessage(result.error);
+        return;
+      }
+      setCircuitInput(result.circuitInput);
+    },
+    [circuitInput, setCircuitInput, readOnly]
   );
 
   // サブ回路のポート列再配置ハンドラ（サブ回路タブがアクティブなときのみ動作）
@@ -444,17 +474,30 @@ export function CircuitContainer({
     [panels, setPanels, setActivePanelId]
   );
 
+  // サブ回路の追加。シミュレーション中はダイアログを開かない
+  const handleOpenAddSubCircuit = useCallback(() => {
+    if (editLocked) {
+      setErrorMessage(SIMULATION_LOCK_REASON);
+      return;
+    }
+    setIsDialogOpen(true);
+  }, [editLocked]);
+
   const handleAddSubCircuit = useCallback(
     (name: string, inputCount: number, outputCount: number) => {
-      setProject(addSubCircuit(project, name, inputCount, outputCount));
       setIsDialogOpen(false);
+      // ダイアログを開いたまま開始された場合も追加しない
+      if (editLocked) {
+        setErrorMessage(SIMULATION_LOCK_REASON);
+        return;
+      }
+      setProject(addSubCircuit(project, name, inputCount, outputCount));
       const newRef: CircuitRef = { main: false, id: name };
       const { panels: newPanels, panelId } = openCircuitTab(panels, newRef);
       setPanels(newPanels);
       setActivePanelId(panelId);
-      // 単一のシミュレータは Main 回路を開始時点のまま持つので、定義を足しても実行に影響しない（リセットしない）
     },
-    [project, panels, setProject, setPanels, setActivePanelId]
+    [project, panels, setProject, setPanels, setActivePanelId, editLocked]
   );
 
   const handleValidateName = useCallback(
@@ -581,12 +624,13 @@ export function CircuitContainer({
         cellSize={cellSize}
         onCellSizeChange={setCellSize}
         placementCandidates={candidates}
-        placementWidth={placementWidth}
-        onPlacementWidthChange={setPlacementWidth}
         placementTarget={placementTarget}
         onPlacementTargetChange={setPlacementTarget}
         isSubCircuit={isSubCircuit}
         readOnly={readOnly}
+        readOnlyReason={
+          panelReadOnly ? READ_ONLY_REASON : SIMULATION_LOCK_REASON
+        }
         partKind={partKind}
         onPartKindChange={setPartKind}
         disabledReason={activeConsolePanel ? CONSOLE_TAB_REASON : undefined}
@@ -597,7 +641,7 @@ export function CircuitContainer({
           activeCircuitRef={activeCircuitRef}
           openCircuitRefs={openCircuitRefs}
           onCircuitSelect={handleCircuitSelect}
-          onAddSubCircuit={() => setIsDialogOpen(true)}
+          onAddSubCircuit={handleOpenAddSubCircuit}
           onDeleteSubCircuit={defManagement.requestDelete}
           defSummaries={defSummaries}
           hasProblem={hasProblem}
@@ -642,7 +686,8 @@ export function CircuitContainer({
                 activePanelId={activePanelId}
                 getCellStates={getCellStates}
                 mode={effectiveMode}
-                readOnly={readOnly}
+                readOnly={panelReadOnly}
+                editLocked={editLocked}
                 getInstanceError={getInstanceError}
                 simulationStatus={status}
                 buttonStates={rootButtonStates}
@@ -662,6 +707,7 @@ export function CircuitContainer({
                 onModuleDoubleClick={(index) =>
                   moduleOps.activateAt(activePanelId, index)
                 }
+                onPartDragEnd={handlePartDragEnd}
                 onModuleContextMenu={(index, e) =>
                   setContextMenu({
                     x: e.clientX,
@@ -706,7 +752,7 @@ export function CircuitContainer({
         tick={currentTick}
         onStart={handleStart}
         onPause={pause}
-        onReset={reset}
+        onStop={stop}
         blocked={mainBlocked}
         onShowProblems={() => setProblemsExpanded(true)}
       />

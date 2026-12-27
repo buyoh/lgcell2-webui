@@ -6,7 +6,7 @@ import {
   validateModulePlacement,
   type PlacementCheck,
 } from '../services/circuitOperations';
-import { placementTargetAtom, placementWidthAtom } from '../stores/editorAtom';
+import { placementTargetAtom } from '../stores/editorAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { getDef } from '../utils/circuitDefs';
 import {
@@ -23,19 +23,23 @@ export interface PlacementPlan {
 }
 
 /**
- * アンカー（クリック・ホバーしたセル）に defName を幅 width で置いたときの形と可否。
+ * 配置の幅（入力列から出力列までの x の差）。1 に固定する（置いた後の形は Inspector で変えられる）
+ */
+export const PLACEMENT_WIDTH = 1;
+
+/**
+ * アンカー（クリック・ホバーしたセル）に defName を置いたときの形と可否。
  * 定義がなければ null。プレビューとクリックで同じ計算を使うため、関数として切り出す
  */
 export function planPlacement(
   project: CircuitJson,
   host: CircuitRef,
   defName: string,
-  anchor: Pos,
-  width: number
+  anchor: Pos
 ): PlacementPlan | null {
   const def = getDef(project, defName);
   if (!def) return null;
-  const ports = portsFromLayout(def, placementLayout(anchor, width));
+  const ports = portsFromLayout(def, placementLayout(anchor, PLACEMENT_WIDTH));
   return {
     defName,
     ports,
@@ -43,19 +47,18 @@ export function planPlacement(
   };
 }
 
-/** 配置プレビュー。配置対象・幅・表示中の回路（host）から、ホバー中のセルに置いたときの形と可否を求める */
+/** 配置プレビュー。配置対象・表示中の回路（host）から、ホバー中のセルに置いたときの形と可否を求める */
 export function usePlacementPreview(
   hoverCell: Pos | null,
   host: CircuitRef
 ): PlacementPlan | null {
   const project = useAtomValue(projectAtom);
   const target = useAtomValue(placementTargetAtom);
-  const width = useAtomValue(placementWidthAtom);
   return useMemo(
     () =>
       hoverCell && target
-        ? planPlacement(project, host, target, hoverCell, width)
+        ? planPlacement(project, host, target, hoverCell)
         : null,
-    [project, host, target, width, hoverCell]
+    [project, host, target, hoverCell]
   );
 }

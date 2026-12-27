@@ -21,6 +21,10 @@ import {
 } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
 import {
+  SIMULATION_LOCK_REASON,
+  editLockedAtom,
+} from '../stores/simulation-atom';
+import {
   inspectorFocusRequestAtom,
   selectedModuleAtom,
   selectedModuleViewAtom,
@@ -82,7 +86,7 @@ export interface UseModuleOperationsResult {
 /**
  * モジュールの操作（選択・移動・形の変更・削除・名前の変更）のハンドラ。
  * CircuitContainer で 1 回だけ呼び、返したハンドラを props で PaneContainer・InspectorContainer・ContextMenu に配る。
- * 読み取り専用のパネル（インスタンスタブ）では、編集のハンドラが入口で拒否する。選択・定義を開くは拒否しない
+ * 読み取り専用のパネル（インスタンスタブ）とシミュレーション中は、編集のハンドラが入口で拒否する。選択・定義を開くは拒否しない
  */
 export function useModuleOperations({
   onError,
@@ -91,6 +95,12 @@ export function useModuleOperations({
 }: UseModuleOperationsParams): UseModuleOperationsResult {
   const store = useStore();
   const selected = useAtomValue(selectedModuleViewAtom);
+
+  /** 編集を拒否するか（シミュレーション中・読み取り専用のパネル） */
+  const blocked = useCallback(
+    (panelId: PanelId) => store.get(editLockedAtom) || isReadOnlyPanel(panelId),
+    [store, isReadOnlyPanel]
+  );
 
   const hostOf = useCallback(
     (panelId: PanelId): CircuitRef | null =>
@@ -125,7 +135,7 @@ export function useModuleOperations({
 
   const moveBy = useCallback(
     (panelId: PanelId, index: number, delta: Pos): boolean => {
-      if (isReadOnlyPanel(panelId)) return false;
+      if (blocked(panelId)) return false;
       const host = hostOf(panelId);
       if (!host) return false;
       const project = store.get(projectAtom);
@@ -139,14 +149,14 @@ export function useModuleOperations({
       commit(panelId, host, index, moveModule(project, host, index, delta));
       return true;
     },
-    [store, hostOf, isReadOnlyPanel, onError, commit]
+    [store, hostOf, blocked, onError, commit]
   );
 
   const handleKey = useCallback(
     (panelId: PanelId, command: ModuleKeyCommand): boolean => {
       const sel = store.get(selectedModuleViewAtom);
       if (!sel || sel.panelId !== panelId) return false;
-      if (isReadOnlyPanel(panelId)) return false;
+      if (blocked(panelId)) return false;
       if (command.kind === 'move') {
         return moveBy(panelId, sel.index, command.delta);
       }
@@ -157,7 +167,7 @@ export function useModuleOperations({
       store.set(selectedModuleAtom, null);
       return true;
     },
-    [store, isReadOnlyPanel, moveBy]
+    [store, blocked, moveBy]
   );
 
   /**
@@ -169,18 +179,19 @@ export function useModuleOperations({
    */
   const resolveTarget = useCallback(
     (target: ModuleSelection): SelectedModuleView | null => {
-      if (isReadOnlyPanel(target.panelId)) return null;
+      if (blocked(target.panelId)) return null;
       const host = hostOf(target.panelId);
       if (!host) return null;
       const current = resolveCircuitInput(store.get(projectAtom), host)
         .modules?.[target.index];
       return current === target.module ? { ...target, host } : null;
     },
-    [store, hostOf, isReadOnlyPanel]
+    [store, hostOf, blocked]
   );
 
   const reshape = useCallback(
     (target: ModuleSelection, layout: ModuleLayout): string | null => {
+      if (store.get(editLockedAtom)) return SIMULATION_LOCK_REASON;
       const sel = resolveTarget(target);
       if (!sel) return null;
       const project = store.get(projectAtom);
@@ -204,6 +215,7 @@ export function useModuleOperations({
 
   const rename = useCallback(
     (target: ModuleSelection, name: string): string | null => {
+      if (store.get(editLockedAtom)) return SIMULATION_LOCK_REASON;
       const sel = resolveTarget(target);
       if (!sel) return null;
       if ((sel.module.name ?? '') === name) return null;
@@ -239,21 +251,31 @@ export function useModuleOperations({
   const remove = useCallback(
     (options?: { withWires?: boolean }) => {
       const sel = store.get(selectedModuleViewAtom);
-      if (!sel || isReadOnlyPanel(sel.panelId)) return;
+      if (!sel) return;
+      // シミュレーション中は理由を出す（Inspector の「削除」が黙って何もしないように）
+      if (store.get(editLockedAtom)) {
+        onError(SIMULATION_LOCK_REASON);
+        return;
+      }
+      if (blocked(sel.panelId)) return;
       store.set(
         projectAtom,
         removeModule(store.get(projectAtom), sel.host, sel.index, options)
       );
       store.set(selectedModuleAtom, null);
     },
-    [store, isReadOnlyPanel]
+    [store, blocked, onError]
   );
 
   const removeAt = useCallback(
     (host: CircuitRef, index: number) => {
+      if (store.get(editLockedAtom)) {
+        onError(SIMULATION_LOCK_REASON);
+        return;
+      }
       store.set(projectAtom, removeModule(store.get(projectAtom), host, index));
     },
-    [store]
+    [store, onError]
   );
 
   const openDef = useCallback(() => {

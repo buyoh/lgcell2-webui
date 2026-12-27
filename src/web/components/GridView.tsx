@@ -13,7 +13,11 @@ import { useGridWheel } from '../hooks/useGridWheel';
 import type { Keymap } from '../utils/keymap';
 import { focusRequestAtom, viewportOffsetAtom } from '../stores/viewportAtom';
 import { usePaneAtoms } from '../hooks/PaneAtomsContext';
-import type { ModuleHandlers } from '../hooks/useGridInteraction';
+import type {
+  ModuleHandlers,
+  PartDrag,
+  PartHandlers,
+} from '../hooks/useGridInteraction';
 import { cellCenter, getVisibleGridRange } from '../utils/gridGeometry';
 import { cx } from '../../lib/class-names';
 import styles from './GridView.module.scss';
@@ -59,6 +63,10 @@ export interface GridViewProps {
   draggingModuleIndex?: number | null;
   /** モジュールの当たり判定のイベント（null なら当たり判定なし） */
   moduleHandlers?: ModuleHandlers | null;
+  /** UI パーツの当たり判定のイベント（null ならドラッグで動かせない） */
+  partHandlers?: PartHandlers | null;
+  /** ドラッグ中の UI パーツと移動量 */
+  partDrag?: PartDrag | null;
   /** シミュレータが持つボタンの値（ルートの回路だけ） */
   buttonStates?: ButtonStateMap;
   /** ボタンを押す・離す。View モードのときだけ渡す */
@@ -103,6 +111,8 @@ export function GridView({
   selectedModuleIndex = null,
   draggingModuleIndex = null,
   moduleHandlers = null,
+  partHandlers = null,
+  partDrag = null,
   notice = null,
   readOnly = false,
   buttonStates,
@@ -258,6 +268,8 @@ export function GridView({
           buttonStates={buttonStates}
           onButtonPress={onButtonPress}
           onButtonRelease={onButtonRelease}
+          onPartMouseDown={partHandlers?.onMouseDown}
+          drag={partDrag}
         />
 
         <GridWires wires={wires} cellSize={cellSize} />

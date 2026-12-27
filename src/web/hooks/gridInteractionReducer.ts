@@ -1,4 +1,4 @@
-import type { Pos, SelectionRect } from '../types/circuit';
+import type { Pos, SelectionRect, UiPartKind } from '../types/circuit';
 
 /** グリッド操作の状態 */
 export type InteractionState =
@@ -17,6 +17,17 @@ export type InteractionState =
   | { kind: 'rectangle-selecting'; rect: SelectionRect; additive: boolean }
   /** モジュールの枠線・ラベルを押してドラッグ中。origin は押したセル、current はポインタの下のセル */
   | { kind: 'module-dragging'; index: number; origin: Pos; current: Pos }
+  /**
+   * UI パーツを押してドラッグ中。origin はパーツのセル、current はポインタの下のセル。
+   * additive は押した時点で追加選択のジェスチャだったか（動かさずに離したときの選択に使う）
+   */
+  | {
+      kind: 'part-dragging';
+      part: UiPartKind;
+      origin: Pos;
+      current: Pos;
+      additive: boolean;
+    }
   /**
    * 浮かせた貼り付けの枠を押してドラッグ中。ずれはポインタの移動量（画面の px）をピッチで割って丸める。
    * 押したセルを座標から求めないので、座標変換のない jsdom でも動く。ピッチは開始時の値（ドラッグ中のズームで飛ばない）
@@ -47,6 +58,13 @@ export type InteractionAction =
     }
   | { type: 'MODULE_DRAG_START'; index: number; origin: Pos }
   | { type: 'MODULE_DRAG_MOVE'; current: Pos }
+  | {
+      type: 'PART_DRAG_START';
+      part: UiPartKind;
+      origin: Pos;
+      additive: boolean;
+    }
+  | { type: 'PART_DRAG_MOVE'; current: Pos }
   | { type: 'PASTE_DRAG_START'; startX: number; startY: number; pitch: number }
   | { type: 'PASTE_DRAG_MOVE'; clientX: number; clientY: number }
   | { type: 'MOUSE_UP' }
@@ -58,6 +76,7 @@ function isAnyDrag(state: InteractionState): boolean {
     state.kind === 'dragging' ||
     state.kind === 'rectangle-selecting' ||
     state.kind === 'module-dragging' ||
+    state.kind === 'part-dragging' ||
     state.kind === 'paste-dragging'
   );
 }
@@ -115,6 +134,28 @@ export function interactionReducer(
 
     case 'MODULE_DRAG_MOVE':
       if (state.kind !== 'module-dragging') return state;
+      if (
+        state.current.x === action.current.x &&
+        state.current.y === action.current.y
+      ) {
+        return state;
+      }
+      return { ...state, current: action.current };
+
+    case 'PART_DRAG_START':
+      if (state.kind !== 'idle' && state.kind !== 'cell-selected') {
+        return state;
+      }
+      return {
+        kind: 'part-dragging',
+        part: action.part,
+        origin: action.origin,
+        current: action.origin,
+        additive: action.additive,
+      };
+
+    case 'PART_DRAG_MOVE':
+      if (state.kind !== 'part-dragging') return state;
       if (
         state.current.x === action.current.x &&
         state.current.y === action.current.y

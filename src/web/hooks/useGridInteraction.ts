@@ -7,6 +7,7 @@ import type {
   EditorMode,
   Pos,
   SelectionRect,
+  UiPartKind,
   WireKind,
 } from '../types/circuit';
 import {
@@ -36,6 +37,12 @@ import {
 import { STANDARD_KEYMAP } from '../utils/keymap-presets';
 import { interactionReducer } from './gridInteractionReducer';
 import type { InteractionState } from './gridInteractionReducer';
+
+/**
+ * 矩形選択とみなすポインタの移動量（SVG 座標）。これより小さければクリックとして扱い、
+ * 矩形選択で選択を置き換えずに、click（handleCellClick）でセルの選択を切り替える
+ */
+const RECT_SELECT_MIN_DRAG = 4;
 
 /** ワイヤを引くモード → 回路 JSON のワイヤの極性（k の値） */
 const WIRE_KIND_OF_MODE: Record<
@@ -70,6 +77,8 @@ export interface UseGridInteractionParams {
   onModuleDoubleClick?: (index: number) => void;
   /** モジュールの右クリック（View モード） */
   onModuleContextMenu?: (index: number, event: React.MouseEvent) => void;
+  /** UI パーツのドラッグを離した（View モード・編集できるとき）。動いていれば delta が 0 でない */
+  onPartDragEnd?: (kind: UiPartKind, from: Pos, delta: Pos) => void;
   /**
    * キーで起こした操作（グリッドにフォーカスがあるとき）。可否の判断は呼び出し側が行い、処理したら true を返す
    * （true なら既定の動作を止める）。paste には最後にポインタがあったセル（なければ表示範囲の中央）を anchor に入れて渡す
@@ -77,7 +86,10 @@ export interface UseGridInteractionParams {
   onKeyCommand?: (command: KeyCommand) => boolean;
   /** 入力と操作の対応。省略時は標準のプリセット */
   keymap?: Keymap;
-  /** 読み取り専用（インスタンスタブ）。モジュールのドラッグを始めない（選択・ダブルクリックはできる） */
+  /**
+   * 編集できない（インスタンスタブ・シミュレーション中）。モジュール・UI パーツのドラッグを始めない
+   * （選択・ダブルクリックはできる）
+   */
   readOnly?: boolean;
   /**
    * 浮かせた貼り付け（このパネルで浮かせているとき）。null なら通常の操作。
@@ -93,6 +105,18 @@ export interface FloatingPasteHandlers {
   /** 確定する。fromClick は枠の外のクリック（置けなければ理由を ErrorPopup に出す） */
   onCommit: (fromClick: boolean) => void;
   onCancel: () => void;
+}
+
+/** ドラッグ中の UI パーツ（種類・元のセル）と移動量 */
+export interface PartDrag {
+  kind: UiPartKind;
+  pos: Pos;
+  delta: Pos;
+}
+
+/** UI パーツの当たり判定のイベント */
+export interface PartHandlers {
+  onMouseDown: (kind: UiPartKind, pos: Pos, event: React.MouseEvent) => void;
 }
 
 /** 選択中のモジュールへのキー操作 */
@@ -120,6 +144,10 @@ export interface UseGridInteractionResult {
   moduleHandlers: ModuleHandlers | null;
   /** ドラッグ中のモジュールと移動量 */
   moduleDrag: { index: number; delta: Pos } | null;
+  /** UI パーツの当たり判定のイベント。ドラッグで動かせないとき（View 以外・編集できない）は null */
+  partHandlers: PartHandlers | null;
+  /** ドラッグ中の UI パーツ（種類・元のセル）と移動量 */
+  partDrag: PartDrag | null;
   /** 浮かせた貼り付けのドラッグ中のずれ（セル単位）。ドラッグ中でなければ null */
   pasteDrag: Pos | null;
   /**
@@ -180,8 +208,11 @@ export function cellFromEvent(
   return { x: gx, y: gy };
 }
 
-function moduleDragDelta(
-  state: Extract<InteractionState, { kind: 'module-dragging' }>
+function dragDelta(
+  state: Extract<
+    InteractionState,
+    { kind: 'module-dragging' } | { kind: 'part-dragging' }
+  >
 ): Pos {
   return {
     x: state.current.x - state.origin.x,
@@ -211,6 +242,7 @@ export function useGridInteraction(
     onModuleDragEnd,
     onModuleDoubleClick,
     onModuleContextMenu,
+    onPartDragEnd,
     onKeyCommand,
     keymap = STANDARD_KEYMAP,
     readOnly = false,
@@ -226,6 +258,12 @@ export function useGridInteraction(
 
   // ドラッグ直後のクリック抑制用フラグ
   const dragEndedRef = useRef(false);
+  // 浮かせた貼り付けが直前の mousedown を処理した（続く click でセルの選択を切り替えない）。
+  // dragEndedRef はコンテナの mousedown（SVG の mousedown の後に届く）で戻るので、別に持つ
+  const floatingClickRef = useRef(false);
+  // 直前の矩形選択が動かさずに離した追加選択のジェスチャだった（続く click でマスを選択に足す・外す）。
+  // バグ修正（レビュー指摘）: これがないと Ctrl/⌘+クリックが選択を置き換え、複数のセルの選択が消えていた
+  const additiveClickRef = useRef(false);
   // 浮かせた貼り付けが直前の mousedown を処理した（続く contextmenu でメニューを開かない）
   const suppressContextMenuRef = useRef(false);
   const consumeContextMenuSuppression = useCallback(() => {
@@ -266,6 +304,26 @@ export function useGridInteraction(
     );
   }, []);
 
+  /**
+   * View モードのクリック。そのマスだけを選択する。そのマスだけを選択していれば選択を解除する。
+   * 追加選択のジェスチャ（additive）なら、ほかの選択を残してそのマスを選択に足す・外す
+   */
+  const toggleViewSelection = useCallback(
+    (pos: Pos, additive = false) => {
+      setSelectedModule(null);
+      setViewSelectedCells((prev) => {
+        const selected = prev.some((c) => c.x === pos.x && c.y === pos.y);
+        if (additive) {
+          return selected
+            ? prev.filter((c) => !(c.x === pos.x && c.y === pos.y))
+            : [...prev, pos];
+        }
+        return selected && prev.length === 1 ? [] : [pos];
+      });
+    },
+    [setSelectedModule, setViewSelectedCells]
+  );
+
   // --- セルクリック ---
   const handleCellClick = useCallback(
     (pos: Pos, cellExists: boolean) => {
@@ -273,8 +331,19 @@ export function useGridInteraction(
         dragEndedRef.current = false;
         return;
       }
+      if (floatingClickRef.current) {
+        floatingClickRef.current = false;
+        return;
+      }
 
-      if (mode === 'view') return;
+      if (mode === 'view') {
+        const additive = additiveClickRef.current;
+        additiveClickRef.current = false;
+        // マスの外（SVG の背景）のクリックは無視する。モジュールの枠線のクリックも SVG に届くので、
+        // ここで選択を解除すると、選んだばかりのモジュールの選択が消える
+        if (cellExists) toggleViewSelection(pos, additive);
+        return;
+      }
 
       if (mode === 'place-sub') {
         onPlaceModule?.(pos);
@@ -337,6 +406,7 @@ export function useGridInteraction(
       onPlaceOutputPort,
       onPlacePart,
       onEditError,
+      toggleViewSelection,
     ]
   );
 
@@ -419,11 +489,15 @@ export function useGridInteraction(
   const onSvgMouseDown = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
       suppressContextMenuRef.current = false;
+      floatingClickRef.current = false;
+      additiveClickRef.current = false;
       const gesture = gestureOf(event);
       // 浮かせた貼り付け。右ボタンも扱うので、既存のモード・ボタンの判定より先に分岐する
       if (floating) {
         // パンのジェスチャはコンテナの mousedown に任せる
         if (gesture === 'pan') return;
+        // 続く click でセルの選択を切り替えない（確定・取り消し・枠のドラッグのクリック）
+        floatingClickRef.current = true;
         if (event.button === 2 || (event.button === 0 && event.ctrlKey)) {
           // 右クリック・macOS の Ctrl+クリックは取り消し（浮かせている間に Ctrl+左の用途はない）
           suppressContextMenuRef.current = true;
@@ -444,17 +518,16 @@ export function useGridInteraction(
           });
           return;
         }
-        // 枠の外は確定。View モードの click は handleCellClick が先頭で return するので、
-        // dragEndedRef でクリックを抑える必要はない（立てると残って後の正規のクリックを捨てうる）
+        // 枠の外は確定。続く click は floatingClickRef で抑える
         floating.onCommit(true);
         return;
       }
       if (mode !== 'view') return;
       if (gesture !== 'rect-select' && gesture !== 'rect-select-add') return;
-      // モジュールの枠線・ラベルの mousedown は、矩形選択を始めない（選択・ドラッグ）
+      // モジュールの枠線・ラベル、ドラッグできる UI パーツの mousedown は、矩形選択を始めない（選択・ドラッグ）
       if (
         event.target instanceof Element &&
-        event.target.closest('[data-module-index]')
+        event.target.closest('[data-module-index], [data-part-draggable]')
       ) {
         return;
       }
@@ -462,11 +535,10 @@ export function useGridInteraction(
       const svgPoint = clientToSvg(event, svgRef);
       if (!svgPoint) return;
 
-      // 追加選択かは押した時点のジェスチャで決める（プリセットごとに追加の修飾キーが違うため）
+      // 追加選択かは押した時点のジェスチャで決める（プリセットごとに追加の修飾キーが違うため）。
+      // 選択の置き換え・モジュールの選択のクリアは、離した時点で矩形選択だったとき（動かした）に行う。
+      // 動かさずに離したら click としてマスの選択を切り替える（押した時点で消すと、切り替えの元が分からない）
       const additive = gesture === 'rect-select-add';
-      if (!additive) setViewSelectedCells([]);
-      // セルの選択（矩形選択）を始めたら、モジュールの選択をクリアする
-      setSelectedModule(null);
 
       dispatch({ type: 'RECT_SELECT_START', svgPoint, additive });
       setSelectionRect({
@@ -476,16 +548,7 @@ export function useGridInteraction(
         currentY: svgPoint.y,
       });
     },
-    [
-      mode,
-      svgRef,
-      setSelectionRect,
-      setViewSelectedCells,
-      setSelectedModule,
-      floating,
-      cellSize,
-      gestureOf,
-    ]
+    [mode, svgRef, setSelectionRect, floating, cellSize, gestureOf]
   );
 
   // --- キー入力（グリッドのコンテナにフォーカスがあるとき） ---
@@ -611,6 +674,25 @@ export function useGridInteraction(
     },
     [mode, onSelectModule, svgRef, cellSize, readOnly, gestureOf]
   );
+  // --- UI パーツ ---
+  // View モードで編集できるときだけドラッグで動かす。シミュレーション中はボタンを押す操作に使う（readOnly）
+  const partInteractive =
+    mode === 'view' && !readOnly && !floating && onPartDragEnd !== undefined;
+  const onPartMouseDown = useCallback(
+    (kind: UiPartKind, pos: Pos, event: React.MouseEvent) => {
+      // パンのジェスチャならドラッグを始めない（バブリングでコンテナのパンが始まる）
+      const gesture = gestureOf(event);
+      if (event.button !== 0 || gesture === 'pan') return;
+      dispatch({
+        type: 'PART_DRAG_START',
+        part: kind,
+        origin: pos,
+        additive: gesture === 'rect-select-add',
+      });
+    },
+    [gestureOf]
+  );
+
   const onModuleDoubleClickHandler = useCallback(
     (index: number) => {
       if (mode === 'view') onModuleDoubleClick?.(index);
@@ -639,7 +721,11 @@ export function useGridInteraction(
 
   // ドラッグ中に SVG の外で離したら取り消す（浮かせた貼り付けは、ドラッグだけを取り消して元の位置に残す）
   useEffect(() => {
-    if (state.kind !== 'module-dragging' && state.kind !== 'paste-dragging') {
+    if (
+      state.kind !== 'module-dragging' &&
+      state.kind !== 'part-dragging' &&
+      state.kind !== 'paste-dragging'
+    ) {
       return;
     }
     const cancel = () => dispatch({ type: 'MOUSE_UP' });
@@ -665,8 +751,15 @@ export function useGridInteraction(
       };
       if (mode === 'place-sub') updateHover(pointerCell);
       if (state.kind === 'module-dragging') {
-        const cell = cellFromEvent(event, svgRef, cellSize);
-        if (cell) dispatch({ type: 'MODULE_DRAG_MOVE', current: cell });
+        if (pointerCell) {
+          dispatch({ type: 'MODULE_DRAG_MOVE', current: pointerCell });
+        }
+        return;
+      }
+      if (state.kind === 'part-dragging') {
+        if (pointerCell) {
+          dispatch({ type: 'PART_DRAG_MOVE', current: pointerCell });
+        }
         return;
       }
       if (state.kind === 'paste-dragging') {
@@ -695,11 +788,24 @@ export function useGridInteraction(
   // --- SVG mouseup（矩形選択確定） ---
   const onSvgMouseUp = useCallback(() => {
     if (state.kind === 'module-dragging') {
-      const delta = moduleDragDelta(state);
+      const delta = dragDelta(state);
       if (delta.x !== 0 || delta.y !== 0) {
         // 離した後の click（SVG のセル外クリック）を抑制する
         dragEndedRef.current = true;
         onModuleDragEnd?.(state.index, delta);
+      }
+      dispatch({ type: 'MOUSE_UP' });
+      return;
+    }
+    if (state.kind === 'part-dragging') {
+      const delta = dragDelta(state);
+      // 離した後の click（SVG の背景のクリック）を抑制する。動かしていなければ、パーツのマスのクリックとして
+      // 選択を切り替える（パーツがマスの当たり判定を覆うので、マスの click は届かない）
+      dragEndedRef.current = true;
+      if (delta.x !== 0 || delta.y !== 0) {
+        onPartDragEnd?.(state.part, state.origin, delta);
+      } else {
+        toggleViewSelection(state.origin, state.additive);
       }
       dispatch({ type: 'MOUSE_UP' });
       return;
@@ -716,6 +822,20 @@ export function useGridInteraction(
     const { startX, startY } = state.rect;
     const currentX = selectionRect?.currentX ?? state.rect.currentX;
     const currentY = selectionRect?.currentY ?? state.rect.currentY;
+    setSelectionRect(null);
+    dispatch({ type: 'MOUSE_UP' });
+    // 動かさずに離したらクリック。選択は続く click（handleCellClick）で切り替える
+    if (
+      Math.abs(currentX - startX) < RECT_SELECT_MIN_DRAG &&
+      Math.abs(currentY - startY) < RECT_SELECT_MIN_DRAG
+    ) {
+      additiveClickRef.current = state.additive;
+      return;
+    }
+    // 矩形選択を確定した。離した後の click でマスの選択を切り替えない
+    dragEndedRef.current = true;
+    // セルの選択（矩形選択）をしたら、モジュールの選択をクリアする
+    setSelectedModule(null);
     const rx1 = Math.min(startX, currentX);
     const ry1 = Math.min(startY, currentY);
     const rx2 = Math.max(startX, currentX);
@@ -744,9 +864,6 @@ export function useGridInteraction(
     } else {
       setViewSelectedCells(newCells);
     }
-
-    setSelectionRect(null);
-    dispatch({ type: 'MOUSE_UP' });
   }, [
     state,
     circuit,
@@ -755,7 +872,10 @@ export function useGridInteraction(
     viewSelectedCells,
     setViewSelectedCells,
     setSelectionRect,
+    setSelectedModule,
     onModuleDragEnd,
+    onPartDragEnd,
+    toggleViewSelection,
     floating,
   ]);
 
@@ -783,7 +903,12 @@ export function useGridInteraction(
       : null,
     moduleDrag:
       state.kind === 'module-dragging'
-        ? { index: state.index, delta: moduleDragDelta(state) }
+        ? { index: state.index, delta: dragDelta(state) }
+        : null,
+    partHandlers: partInteractive ? { onMouseDown: onPartMouseDown } : null,
+    partDrag:
+      state.kind === 'part-dragging'
+        ? { kind: state.part, pos: state.origin, delta: dragDelta(state) }
         : null,
     pasteDrag: state.kind === 'paste-dragging' ? state.delta : null,
     consumeContextMenuSuppression,

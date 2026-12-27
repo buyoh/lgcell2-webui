@@ -10,9 +10,6 @@ import { Select } from './ui/Select';
 import { ToggleGroup } from './ui/ToggleGroup';
 import styles from './Toolbar.module.scss';
 
-/** 配置の幅の上限 */
-export const MAX_PLACEMENT_WIDTH = 16;
-
 export interface ToolbarProps {
   mode: EditorMode;
   onModeChange: (mode: EditorMode) => void;
@@ -25,10 +22,10 @@ export interface ToolbarProps {
   isSubCircuit: boolean;
   partKind: UiPartKind;
   onPartKindChange: (kind: UiPartKind) => void;
-  placementWidth: number;
-  onPlacementWidthChange: (width: number) => void;
-  /** 読み取り専用のタブ（インスタンスタブ）。編集モードを無効にし、モードを View として扱う */
+  /** 編集できない（インスタンスタブ・シミュレーション中）。編集モードを無効にし、モードを View として扱う */
   readOnly?: boolean;
+  /** readOnly のときに無効にした編集モードの title。省略時は READ_ONLY_REASON */
+  readOnlyReason?: string;
   /**
    * グリッドの編集グループ全体を無効にする理由（コンソールタブがアクティブなとき）。title で示す。
    * 編集モード（mode）は保ち、グリッドのタブに戻ったときに同じモードで続けられる
@@ -86,9 +83,8 @@ export function Toolbar({
   isSubCircuit,
   partKind,
   onPartKindChange,
-  placementWidth,
-  onPlacementWidthChange,
   readOnly = false,
+  readOnlyReason = READ_ONLY_REASON,
   disabledReason,
 }: ToolbarProps): React.ReactNode {
   const allDisabled = disabledReason !== undefined;
@@ -112,42 +108,27 @@ export function Toolbar({
           title: allDisabled
             ? disabledReason
             : readOnly && m.value !== 'view'
-              ? READ_ONLY_REASON
+              ? readOnlyReason
               : undefined,
         }))}
         onChange={onModeChange}
       />
       {effectiveMode === 'place-sub' && !allDisabled && (
-        <>
-          <Field inline tone="dark" label="Sub:">
-            {({ id }) => (
-              <Select
-                id={id}
-                tone="dark"
-                value={placementTarget ?? ''}
-                options={placementCandidates.map((c) => ({
-                  value: c.name,
-                  label: c.reason ? `${c.name}（${c.reason}）` : c.name,
-                  disabled: !c.placeable,
-                }))}
-                onChange={(name) => onPlacementTargetChange(name || null)}
-              />
-            )}
-          </Field>
-          <Field inline tone="dark" label="幅:">
-            {({ id }) => (
-              <InputNumber
-                id={id}
-                tone="dark"
-                min={1}
-                max={MAX_PLACEMENT_WIDTH}
-                value={placementWidth}
-                onChange={onPlacementWidthChange}
-                className={styles.sizeInput}
-              />
-            )}
-          </Field>
-        </>
+        <Field inline tone="dark" label="Sub:">
+          {({ id }) => (
+            <Select
+              id={id}
+              tone="dark"
+              value={placementTarget ?? ''}
+              options={placementCandidates.map((c) => ({
+                value: c.name,
+                label: c.reason ? `${c.name}（${c.reason}）` : c.name,
+                disabled: !c.placeable,
+              }))}
+              onChange={(name) => onPlacementTargetChange(name || null)}
+            />
+          )}
+        </Field>
       )}
       {effectiveMode === 'place-part' && !allDisabled && (
         <Field inline tone="dark" label="Part:">

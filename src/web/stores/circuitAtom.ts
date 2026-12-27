@@ -9,6 +9,7 @@ import {
   resolveSubPorts,
 } from '../utils/circuitResolver';
 import { activePanelAtom, activePanelReadOnlyAtom } from './panelAtom';
+import { editLockedAtom } from './simulation-atom';
 import { projectAtom } from './projectAtom';
 
 /**
@@ -41,8 +42,8 @@ export const circuitInputAtom = atom(
   (get, set, update: CircuitJson | ((prev: CircuitJson) => CircuitJson)) => {
     const ref = get(activeCircuitRefAtom);
     if (!ref) return;
-    // 読み取り専用のパネル（インスタンスタブ）には書かない（最後の砦）
-    if (get(activePanelReadOnlyAtom)) return;
+    // 読み取り専用のパネル（インスタンスタブ）・シミュレーション中は書かない（最後の砦）
+    if (get(activePanelReadOnlyAtom) || get(editLockedAtom)) return;
     const newInput =
       typeof update === 'function' ? update(get(circuitInputAtom)) : update;
     set(projectAtom, applyCircuitInput(get(projectAtom), ref, newInput));

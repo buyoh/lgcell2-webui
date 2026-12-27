@@ -5,6 +5,7 @@ import type { Pos, PanelState } from '../types/circuit';
 import type { PaneAtoms } from './PaneAtomsContext';
 import { projectAtom } from '../stores/projectAtom';
 import { circuitPanelAtom, isReadOnlyPanel } from '../stores/panelAtom';
+import { editLockedAtom } from '../stores/simulation-atom';
 import { parseCircuit } from '../services/circuitParser';
 import {
   applyCircuitInput,
@@ -65,9 +66,10 @@ export function usePaneScopedAtoms(
             : { wires: [] };
         },
         (get, set, update: CircuitJson) => {
-          // 最後の砦: インスタンスタブの circuitRef は定義を指すので、そのままでは定義に書けてしまう
+          // 最後の砦: インスタンスタブの circuitRef は定義を指すので、そのままでは定義に書けてしまう。
+          // シミュレーション中も書かない
           const panel = get(circuitPanel);
-          if (!panel || isReadOnlyPanel(panel)) return;
+          if (!panel || isReadOnlyPanel(panel) || get(editLockedAtom)) return;
           set(
             projectAtom,
             applyCircuitInput(get(projectAtom), panel.circuitRef, update)

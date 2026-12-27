@@ -33,6 +33,10 @@
   cursor: pointer;
 }
 
+.draggable {
+  cursor: grab;
+}
+
 .lamp {
   fill: $grid-light-off;
   stroke: $grid-light-stroke;

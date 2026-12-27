@@ -90,11 +90,27 @@ function windowMouse(type: 'mousemove' | 'mouseup', clientX = 0, clientY = 0) {
 
 describe('useGridInteraction', () => {
   describe('セル選択（edit モード）', () => {
-    it('view モードではセルクリックが無視される', () => {
+    it('view モードのクリックでそのマスを選択し、もう一度クリックすると解除する（回路は変えない）', () => {
       const { result, setCircuitInput, clickCell } = setup('view');
+      clickCell(0, 0);
+      expect(result.current.selectedCells).toEqual([{ x: 0, y: 0 }]);
       clickCell(0, 0);
       expect(result.current.selectedCells).toEqual([]);
       expect(setCircuitInput).not.toHaveBeenCalled();
+    });
+
+    it('view モードで別のマスをクリックすると、そのマスだけの選択に置き換える（セルのないマスも選べる）', () => {
+      const { result, clickCell } = setup('view');
+      clickCell(0, 0);
+      clickCell(5, 5);
+      expect(result.current.selectedCells).toEqual([{ x: 5, y: 5 }]);
+    });
+
+    it('view モードのマスの外（SVG の背景）のクリックは選択を変えない', () => {
+      const { result, clickCell } = setup('view');
+      clickCell(0, 0);
+      clickCell(0, 0, false);
+      expect(result.current.selectedCells).toEqual([{ x: 0, y: 0 }]);
     });
 
     it('1つ目のセルが選択される', () => {
@@ -312,5 +328,95 @@ describe('useGridInteraction', () => {
         svg.remove();
       }
     );
+  });
+});
+
+/**
+ * 画面の座標をそのまま SVG の座標として返す SVG 要素のスタブ（jsdom には createSVGPoint / getScreenCTM がない）。
+ * 矩形選択（clientToSvg を使う経路）を jsdom で動かすために、svgRef に注入する
+ */
+function identitySvg(): SVGSVGElement {
+  return {
+    createSVGPoint: () => ({
+      x: 0,
+      y: 0,
+      matrixTransform(this: { x: number; y: number }) {
+        return { x: this.x, y: this.y };
+      },
+    }),
+    getScreenCTM: () => ({ inverse: () => ({}) }),
+  } as unknown as SVGSVGElement;
+}
+
+describe('useGridInteraction（View のクリックと矩形選択の区別）', () => {
+  // ピッチ 62（cellSize 60 + 隙間 2）。セル (1, 0) の中心は (92, 30)
+  function setupView() {
+    const ctx = setup('view', { svgRef: { current: identitySvg() } });
+    const event = (
+      clientX: number,
+      clientY: number,
+      mod = false
+    ): React.MouseEvent<SVGSVGElement> =>
+      ({
+        button: 0,
+        clientX,
+        clientY,
+        ctrlKey: mod,
+        metaKey: false,
+        shiftKey: false,
+        altKey: false,
+        target: null,
+        preventDefault: vi.fn(),
+      }) as unknown as React.MouseEvent<SVGSVGElement>;
+    /** 押す → 動かす → 離す（SVG）→ click（マス） */
+    const gesture = (
+      from: [number, number],
+      to: [number, number],
+      clickCell: [number, number],
+      mod = false
+    ) => {
+      act(() => {
+        ctx.result.current.svgHandlers.onMouseDown(event(...from, mod));
+      });
+      act(() => {
+        ctx.result.current.svgHandlers.onMouseMove(event(...to, mod));
+      });
+      act(() => {
+        ctx.result.current.svgHandlers.onMouseUp(event(...to, mod));
+      });
+      ctx.clickCell(...clickCell);
+    };
+    return { ...ctx, gesture };
+  }
+
+  it('動かさずに離したら click としてマスを選択し、もう一度で解除する（押した時点で選択を消さない）', () => {
+    const { result, gesture } = setupView();
+    gesture([92, 30], [92, 30], [1, 0]);
+    expect(result.current.selectedCells).toEqual([{ x: 1, y: 0 }]);
+    gesture([93, 31], [94, 32], [1, 0]);
+    expect(result.current.selectedCells).toEqual([]);
+  });
+
+  it('動かして離したら矩形選択で置き換え、続く click でマスの選択を切り替えない', () => {
+    const { result, clickCell, gesture } = setupView();
+    clickCell(5, 5);
+    // (0,0)〜(1,0) の中心を囲む。離したマス (1, 0) の click は捨てる
+    gesture([0, 0], [100, 40], [1, 0]);
+    expect(result.current.selectedCells).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ]);
+  });
+
+  it('追加選択のジェスチャ（Ctrl/⌘+クリック）は、ほかの選択を残してマスを足す・外す', () => {
+    const { result, clickCell, gesture } = setupView();
+    clickCell(0, 0);
+    gesture([92, 30], [92, 30], [1, 0], true);
+    expect(result.current.selectedCells).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ]);
+    gesture([30, 30], [30, 30], [0, 0], true);
+    expect(result.current.selectedCells).toEqual([{ x: 1, y: 0 }]);
   });
 });

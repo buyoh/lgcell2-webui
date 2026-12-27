@@ -119,7 +119,7 @@ describe('useSimulation', () => {
     expect(factory.createdSimulators).toHaveLength(1);
   });
 
-  it('reset で stopped・tick 0 に戻り、シミュレータを解放してタイマーを止める', () => {
+  it('stop で stopped・tick 0 に戻り、シミュレータを解放してタイマーを止める', () => {
     const factory = new SimulatorFactoryStub();
     const { result } = renderSimulation(factory, setupStore([makePanel('p1')]));
 
@@ -127,7 +127,7 @@ describe('useSimulation', () => {
       result.current.start();
     });
     act(() => {
-      result.current.reset();
+      result.current.stop();
     });
     act(() => {
       vi.advanceTimersByTime(400);
@@ -337,14 +337,14 @@ describe('useSimulation', () => {
         vi.advanceTimersByTime(200);
       });
 
-    it('start の後はシミュレータのボタンを持ち、reset の後は空になる', () => {
+    it('start の後はシミュレータのボタンを持ち、stop の後は空になる', () => {
       const { result } = startWithButtons();
       expect([...result.current.buttonStates.entries()]).toEqual([
         ['|0,0', { kind: 'toggle_btn', value: false }],
         ['|1,0', { kind: 'pulse_btn', value: false }],
         ['|2,0', { kind: 'push_btn', value: false }],
       ]);
-      act(() => result.current.reset());
+      act(() => result.current.stop());
       expect(result.current.buttonStates.size).toBe(0);
     });
 

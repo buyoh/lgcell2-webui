@@ -2,6 +2,7 @@ import { assert, describe, it, expect } from 'vitest';
 import type { CircuitJson, ComponentJson } from 'lgcell2-core';
 import {
   UI_PART_KINDS,
+  moveUiPart,
   placeUiPart,
   removeUiPartsAt,
 } from '../../../web/services/ui-part-operations';
@@ -134,5 +135,124 @@ describe('removeUiPartsAt', () => {
   it('取り除くものがなければ null', () => {
     expect(removeUiPartsAt(input, [{ x: 9, y: 9 }])).toBeNull();
     expect(removeUiPartsAt({ wires: [] }, [{ x: 1, y: 0 }])).toBeNull();
+  });
+});
+
+describe('moveUiPart', () => {
+  const input: CircuitJson = {
+    wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
+    modules: [{ def: 'inv', in: [[3, 0]], out: [[4, 0]] }],
+    components: [
+      { type: 'toggle_btn', target: [0, 0] },
+      generator,
+      { type: 'cell_light', target: [2, 2] },
+      { type: 'push_btn', target: [2, 2] },
+    ],
+  };
+
+  function moved(
+    kind: Parameters<typeof moveUiPart>[1],
+    from: [number, number],
+    to: [number, number]
+  ): ComponentJson[] {
+    const result = moveUiPart(
+      input,
+      kind,
+      { x: from[0], y: from[1] },
+      { x: to[0], y: to[1] }
+    );
+    assert(result.success, '移動に失敗した');
+    return result.circuitInput.components ?? [];
+  }
+
+  function rejected(
+    kind: Parameters<typeof moveUiPart>[1],
+    from: [number, number],
+    to: [number, number]
+  ): string {
+    const result = moveUiPart(
+      input,
+      kind,
+      { x: from[0], y: from[1] },
+      { x: to[0], y: to[1] }
+    );
+    assert(!result.success, '移動を拒否しなかった');
+    return result.error;
+  }
+
+  it('種類と元のセルで選んだパーツだけを動かし、components の中の位置は保つ', () => {
+    expect(moved('cell_light', [2, 2], [7, 7])).toEqual([
+      { type: 'toggle_btn', target: [0, 0] },
+      generator,
+      { type: 'cell_light', target: [7, 7] },
+      { type: 'push_btn', target: [2, 2] },
+    ]);
+  });
+
+  it('ボタンはライトのあるマスへ動かせる（種類が違えば重ねられる）', () => {
+    expect(moved('toggle_btn', [0, 0], [2, 3])[0]).toEqual({
+      type: 'toggle_btn',
+      target: [2, 3],
+    });
+    expect(
+      moveUiPart(
+        {
+          wires: [],
+          components: [
+            { type: 'toggle_btn', target: [0, 0] },
+            { type: 'cell_light', target: [1, 1] },
+          ],
+        },
+        'toggle_btn',
+        { x: 0, y: 0 },
+        { x: 1, y: 1 }
+      ).success
+    ).toBe(true);
+  });
+
+  it('移動先のパーツを外したり置き換えたりしない（同じ種類・別のボタンがあれば拒否する）', () => {
+    expect(rejected('toggle_btn', [0, 0], [2, 2])).toBe(
+      '移動先には別のボタンがあります'
+    );
+    expect(
+      moveUiPart(
+        {
+          wires: [],
+          components: [
+            { type: 'cell_light', target: [0, 0] },
+            { type: 'cell_light', target: [1, 1] },
+          ],
+        },
+        'cell_light',
+        { x: 0, y: 0 },
+        { x: 1, y: 1 }
+      )
+    ).toEqual({
+      success: false,
+      error: '移動先に同じ種類の UI パーツがあります',
+    });
+  });
+
+  it('ボタンの移動先の制約は配置と同じ（入力ワイヤ・ジェネレータ・モジュールの出力ポート）', () => {
+    expect(rejected('push_btn', [2, 2], [1, 0])).toBe(
+      'ボタンのセルにはワイヤを入力できません'
+    );
+    expect(rejected('push_btn', [2, 2], [5, 5])).toBe(
+      'このセルにはジェネレータがあります'
+    );
+    expect(rejected('push_btn', [2, 2], [4, 0])).toBe(
+      'モジュールの出力ポートにはボタンを置けません'
+    );
+    // ライトには制約がない
+    expect(moved('cell_light', [2, 2], [1, 0])[2]).toEqual({
+      type: 'cell_light',
+      target: [1, 0],
+    });
+  });
+
+  it('元のセルにその種類がなければ拒否する', () => {
+    expect(rejected('pulse_btn', [0, 0], [9, 9])).toBe(
+      '動かす UI パーツが見つかりません'
+    );
   });
 });

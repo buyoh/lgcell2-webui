@@ -30,6 +30,7 @@ import type {
   Pos,
   EditorMode,
   SimulationStatus,
+  UiPartKind,
 } from '../types/circuit';
 
 export interface PaneContainerProps {
@@ -38,6 +39,8 @@ export interface PaneContainerProps {
   mode: EditorMode;
   /** アクティブなパネルが読み取り専用（インスタンスタブ）か */
   readOnly?: boolean;
+  /** シミュレーション中で編集できないか。readOnly と違い、表示（ポート列・問題の印）は変えない */
+  editLocked?: boolean;
   /** インスタンスタブの値を求められなかった理由（useSimulation） */
   getInstanceError?: (id: PanelId) => InstanceError | null;
   simulationStatus?: SimulationStatus;
@@ -56,6 +59,8 @@ export interface PaneContainerProps {
   onModuleDragEnd?: (index: number, delta: Pos) => void;
   onModuleDoubleClick?: (index: number) => void;
   onModuleContextMenu?: (index: number, event: React.MouseEvent) => void;
+  /** UI パーツのドラッグを離した（View モード・編集できるとき） */
+  onPartDragEnd?: (kind: UiPartKind, from: Pos, delta: Pos) => void;
   /** キーで起こした操作。処理したら true（useGridInteraction の onKeyCommand） */
   onKeyCommand?: (command: KeyCommand) => boolean;
   /** 入力と操作の対応 */
@@ -106,6 +111,7 @@ function PaneInner({
   getCellStates,
   mode,
   readOnly = false,
+  editLocked = false,
   getInstanceError,
   simulationStatus = 'stopped',
   onNavigateInstance,
@@ -121,6 +127,7 @@ function PaneInner({
   onModuleDragEnd,
   onModuleDoubleClick,
   onModuleContextMenu,
+  onPartDragEnd,
   onKeyCommand,
   keymap,
   pasteHandlers,
@@ -160,9 +167,10 @@ function PaneInner({
     onModuleDragEnd,
     onModuleDoubleClick,
     onModuleContextMenu,
+    onPartDragEnd,
     onKeyCommand,
     keymap,
-    readOnly,
+    readOnly: readOnly || editLocked,
     floating: floatingSession && pasteHandlers ? pasteHandlers : null,
   });
   const project = useAtomValue(projectAtom);
@@ -201,12 +209,12 @@ function PaneInner({
         return 'シミュレーションを開始すると値を表示します';
       }
       if (instanceError === 'stale') {
-        return '開始後に追加・改名されたインスタンスです。リセットすると表示します';
+        return '開始後に追加・改名されたインスタンスです。stop して開始し直すと表示します';
       }
       return null;
     }
     if (!panel.circuitRef.main && simulationStatus !== 'stopped') {
-      return '定義の編集中は値を表示しません。インスタンスを開くと値を表示できます';
+      return '定義のタブでは値を表示しません。インスタンスを開くと値を表示できます';
     }
     return null;
   }, [path, project, simulationStatus, instanceError, panel.circuitRef]);
@@ -274,6 +282,8 @@ function PaneInner({
           selectedModuleIndex={selectedIndex}
           draggingModuleIndex={drag?.index ?? null}
           moduleHandlers={interaction.moduleHandlers}
+          partHandlers={interaction.partHandlers}
+          partDrag={interaction.partDrag}
           notice={notice}
           readOnly={readOnly}
           // ボタンはルート（Main の編集タブ）のもの。定義のタブの UI パーツは座標系が違うので渡さない。

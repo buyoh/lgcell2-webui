@@ -19,7 +19,7 @@ function problemKey(p: CircuitProblem, i: number): string {
   return `${circuit}|${p.code}|${p.pos ? `${p.pos.x},${p.pos.y}` : ''}|${i}`;
 }
 
-/** ProblemsPanel — 回路の問題の一覧。既定は 1 行（件数）で、クリックで展開する */
+/** ProblemsPanel — 回路の問題の一覧。既定は 1 行（件数）で、クリックで展開する。問題がなければ何も出さない */
 export function ProblemsPanel({
   problems,
   expanded,
@@ -27,25 +27,22 @@ export function ProblemsPanel({
   onSelect,
 }: ProblemsPanelProps): React.ReactNode {
   const count = problems.length;
+  if (count === 0) return null;
   return (
     <section className={styles.panel} aria-label="問題">
-      {count === 0 ? (
-        <p className={styles.ok}>✓ 問題はありません</p>
-      ) : (
-        <Button
-          variant="subtle"
-          size="sm"
-          className={styles.head}
-          aria-expanded={expanded}
-          onClick={() => onExpandedChange(!expanded)}
-        >
-          <span className={styles.count}>⚠ 問題 ({count})</span>
-          <span className={styles.hint}>
-            {expanded ? '▾ クリックで閉じる' : '▸ クリックで開く'}
-          </span>
-        </Button>
-      )}
-      {count > 0 && expanded && (
+      <Button
+        variant="subtle"
+        size="sm"
+        className={styles.head}
+        aria-expanded={expanded}
+        onClick={() => onExpandedChange(!expanded)}
+      >
+        <span className={styles.count}>⚠ 問題 ({count})</span>
+        <span className={styles.hint}>
+          {expanded ? '▾ クリックで閉じる' : '▸ クリックで開く'}
+        </span>
+      </Button>
+      {expanded && (
         <NavList
           variant="list"
           tone="light"

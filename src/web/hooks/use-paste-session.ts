@@ -16,6 +16,7 @@ import {
   panelsAtom,
 } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
+import { editLockedAtom } from '../stores/simulation-atom';
 import { applyPaste, planPaste } from '../services/circuitOperations';
 import {
   applyCircuitInput,
@@ -114,7 +115,10 @@ export function usePasteSession({
       if (!current) return false;
       // 書き込み先は浮かせ始めたパネルの回路（アクティブなパネルとの一致を取り消しの effect に任せない）
       const panel = findCircuitPanel(store.get(panelsAtom), current.panelId);
-      if (!panel || isReadOnlyPanel(panel)) return false;
+      // シミュレーション 中も書かない（取り消しの effect が先に走ることに頼らない）
+      if (!panel || isReadOnlyPanel(panel) || store.get(editLockedAtom)) {
+        return false;
+      }
       const project = store.get(projectAtom);
       const plan = planPaste(
         project,

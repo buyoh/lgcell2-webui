@@ -20,7 +20,7 @@ const problems: CircuitProblem[] = [
 ];
 
 describe('ProblemsPanel', () => {
-  it('問題が 0 件なら「問題はありません」を出す', () => {
+  it('問題が 0 件なら何も出さない', () => {
     render(
       <ProblemsPanel
         problems={[]}
@@ -29,7 +29,8 @@ describe('ProblemsPanel', () => {
         onSelect={vi.fn()}
       />
     );
-    expect(screen.getByText('✓ 問題はありません')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '問題' })).toBeNull();
+    expect(screen.queryByText(/問題はありません/)).toBeNull();
   });
 
   it('既定は件数の 1 行で、クリックで展開を求める', () => {

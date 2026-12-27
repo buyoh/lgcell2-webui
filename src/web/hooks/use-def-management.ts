@@ -22,6 +22,10 @@ import {
   validateSubCircuitName,
 } from '../stores/projectAtom';
 import { placementTargetAtom } from '../stores/editorAtom';
+import {
+  SIMULATION_LOCK_REASON,
+  editLockedAtom,
+} from '../stores/simulation-atom';
 import { focusRequestAtom } from '../stores/viewportAtom';
 import { findDefUsages } from '../utils/circuitDefs';
 
@@ -39,10 +43,8 @@ export interface DeleteDefTarget {
 }
 
 export interface UseDefManagementParams {
-  /** シミュレーションが止まっているか */
-  isSimulationStopped: boolean;
-  /** シミュレーションを止める。定義の削除はモジュールごと消えうるため、実行中ならリセットする */
-  resetSimulation: () => void;
+  /** 操作を拒否した理由を伝える（ErrorPopup に出す）。シミュレーション中の編集を拒否したときに使う */
+  onError: (message: string) => void;
 }
 
 export interface UseDefManagementResult {
@@ -84,13 +86,19 @@ function closePanelsOf(
 /**
  * 定義の管理（ポート数の変更・改名・削除・問題パネルからの移動）のハンドラ。
  * CircuitContainer で 1 回だけ呼び、返したハンドラと状態を props で配る（2 か所で呼ぶとダイアログの状態が二重になるため）。
- * 対象はパネルではなくプロジェクト（定義）なので、インスタンスタブを表示中でも動く
+ * 対象はパネルではなくプロジェクト（定義）なので、インスタンスタブを表示中でも動く。
+ * シミュレーション中（実行中・一時停止中）は、定義を変える操作（ポート数・改名・削除）を入口で拒否する
  */
 export function useDefManagement({
-  isSimulationStopped,
-  resetSimulation,
+  onError,
 }: UseDefManagementParams): UseDefManagementResult {
   const store = useStore();
+  /** シミュレーション中なら理由を出して true を返す */
+  const rejectIfLocked = useCallback((): boolean => {
+    if (!store.get(editLockedAtom)) return false;
+    onError(SIMULATION_LOCK_REASON);
+    return true;
+  }, [store, onError]);
   const [portErrors, setPortErrors] = useState<PortCountErrors | null>(null);
   // 拒否の理由は、プロジェクトが変わったら（ポート列を動かして原因を解消したなど）破棄する
   const project = useAtomValue(projectAtom);
@@ -102,6 +110,7 @@ export function useDefManagement({
 
   const setPortCount = useCallback(
     (name: string, side: 'in' | 'out', count: number) => {
+      if (rejectIfLocked()) return;
       const result = setDefPortCount(store.get(projectAtom), name, side, count);
       if (!result.ok) {
         setPortErrors({
@@ -114,7 +123,7 @@ export function useDefManagement({
       setPortErrors(null);
       store.set(projectAtom, result.project);
     },
-    [store]
+    [store, rejectIfLocked]
   );
 
   const validateRename = useCallback(
@@ -124,6 +133,11 @@ export function useDefManagement({
 
   const submitRename = useCallback(
     (from: string, to: string) => {
+      // ダイアログを開いたまま開始された場合も書かない
+      if (rejectIfLocked()) {
+        setRenameTarget(null);
+        return;
+      }
       if (from !== to && validateRename(to) === null) {
         store.set(projectAtom, renameDef(store.get(projectAtom), from, to));
         store.set(
@@ -136,7 +150,15 @@ export function useDefManagement({
       }
       setRenameTarget(null);
     },
-    [store, validateRename]
+    [store, validateRename, rejectIfLocked]
+  );
+
+  const openRename = useCallback(
+    (name: string) => {
+      if (rejectIfLocked()) return;
+      setRenameTarget(name);
+    },
+    [rejectIfLocked]
   );
 
   const deleteDef = useCallback(
@@ -156,13 +178,13 @@ export function useDefManagement({
       if (store.get(placementTargetAtom) === name) {
         store.set(placementTargetAtom, null);
       }
-      if (!isSimulationStopped) resetSimulation();
     },
-    [store, isSimulationStopped, resetSimulation]
+    [store]
   );
 
   const requestDelete = useCallback(
     (ref: SubCircuitRef) => {
+      if (rejectIfLocked()) return;
       const usages = findDefUsages(store.get(projectAtom), ref.id);
       if (usages.length === 0) {
         deleteDef(ref.id);
@@ -170,15 +192,16 @@ export function useDefManagement({
       }
       setDeleteTarget({ name: ref.id, usages });
     },
-    [store, deleteDef]
+    [store, deleteDef, rejectIfLocked]
   );
 
   const confirmDelete = useCallback(
     (name: string) => {
-      deleteDef(name);
+      // 確認ダイアログを開いたまま開始された場合も消さない
+      if (!rejectIfLocked()) deleteDef(name);
       setDeleteTarget(null);
     },
-    [deleteDef]
+    [deleteDef, rejectIfLocked]
   );
 
   const openCircuit = useCallback(
@@ -205,7 +228,7 @@ export function useDefManagement({
     portErrors,
     setPortCount,
     renameTarget,
-    openRename: setRenameTarget,
+    openRename,
     closeRename: useCallback(() => setRenameTarget(null), []),
     submitRename,
     validateRename,

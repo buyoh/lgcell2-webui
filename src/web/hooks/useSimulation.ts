@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { atom, useStore } from 'jotai';
+import { atom, useAtom, useStore } from 'jotai';
 import type { WasmCellState } from 'lgcell2-core';
 import {
   toCellStateMap,
@@ -23,6 +23,7 @@ import type {
 import { buttonKey } from '../types/circuit';
 import { panelsAtom } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
+import { simulationStatusAtom } from '../stores/simulation-atom';
 import { resolveSimulationInput } from '../utils/circuitResolver';
 
 export type { InstanceError };
@@ -52,7 +53,8 @@ export interface UseSimulationReturn {
   /** ボタンを離す（push だけが意味を持つ）。冪等 */
   releaseButton: (ref: ButtonRef) => void;
   pause: () => void;
-  reset: () => void;
+  /** 止める（シミュレータを捨て、tick を 0 に戻す）。止めると回路を編集できる */
+  stop: () => void;
 }
 
 const EMPTY: CellStateMap = new Map();
@@ -88,13 +90,14 @@ function keyOf(ref: ButtonRef): string {
 
 /**
  * Main 回路を 1 つのシミュレータで動かすフック。どのタブを見ていても実行でき、タブの有無と無関係。
- * 実行中・一時停止中にプロジェクトを編集しても、シミュレータは作り直さない（開始時点の回路を持ち続ける）
+ * シミュレータは開始時点の回路を持ち続ける。実行中・一時停止中は回路を編集させない（状態は simulationStatusAtom に置き、
+ * editLockedAtom で読む）
  */
 export function useSimulation(
   simulatorFactory: ISimulatorFactory
 ): UseSimulationReturn {
   const store = useStore();
-  const [status, setStatus] = useState<SimulationStatus>('stopped');
+  const [status, setStatus] = useAtom(simulationStatusAtom);
   const [currentTick, setCurrentTick] = useState(0);
   const [valuesMap, setValuesMap] = useState<Map<PanelId, PanelValues>>(
     new Map()
@@ -165,8 +168,10 @@ export function useSimulation(
     return () => {
       stopInterval();
       freeSimulator();
+      // 外れた後に編集が止まったまま残らないよう、store の状態も戻す
+      store.set(simulationStatusAtom, 'stopped');
     };
-  }, [stopInterval, freeSimulator]);
+  }, [stopInterval, freeSimulator, store]);
 
   const start = useCallback((): SimulatorError | null => {
     if (intervalRef.current !== null) return null; // 既に running
@@ -214,7 +219,7 @@ export function useSimulation(
     setStatus('paused');
   }, [stopInterval]);
 
-  const reset = useCallback(() => {
+  const stop = useCallback(() => {
     stopInterval();
     freeSimulator();
     clearButtonRefs();
@@ -328,7 +333,7 @@ export function useSimulation(
     getConsoleValues,
     start,
     pause,
-    reset,
+    stop,
     buttonStates,
     pressButton,
     releaseButton,

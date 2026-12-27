@@ -89,6 +89,29 @@ function withComponents(
 }
 
 /**
+ * ボタンを pos に置けない理由（core の制約と同じ）。置けるなら null。
+ * generator の target・入力ワイヤのあるセル・モジュールの出力ポートには置けない
+ */
+function buttonCellError(circuitInput: CircuitJson, pos: Pos): string | null {
+  const components = circuitInput.components ?? [];
+  if (components.some((c) => c.type === 'generator' && isAt(c, pos))) {
+    return 'このセルにはジェネレータがあります';
+  }
+  if (circuitInput.wires.some((w) => w.d[0] === pos.x && w.d[1] === pos.y)) {
+    return 'ボタンのセルにはワイヤを入力できません';
+  }
+  const outputPorts = new Set(
+    (circuitInput.modules ?? []).flatMap((m) =>
+      m.out.map(([x, y]) => posKey(x, y))
+    )
+  );
+  if (outputPorts.has(posKey(pos.x, pos.y))) {
+    return 'モジュールの出力ポートにはボタンを置けません';
+  }
+  return null;
+}
+
+/**
  * pos に kind の UI パーツを置く。検証に失敗したら理由を返す。
  * - 同じ種類があれば取り除く（配置モードのまま置く・外すを切り替える）
  * - ボタンを置くとき、別の種類のボタンがあれば種類を置き換える（components の中の位置は保つ）
@@ -130,26 +153,8 @@ export function placeUiPart(
         ),
       };
     }
-    if (components.some((c) => c.type === 'generator' && isAt(c, pos))) {
-      return { success: false, error: 'このセルにはジェネレータがあります' };
-    }
-    if (circuitInput.wires.some((w) => w.d[0] === pos.x && w.d[1] === pos.y)) {
-      return {
-        success: false,
-        error: 'ボタンのセルにはワイヤを入力できません',
-      };
-    }
-    const outputPorts = new Set(
-      (circuitInput.modules ?? []).flatMap((m) =>
-        m.out.map(([x, y]) => posKey(x, y))
-      )
-    );
-    if (outputPorts.has(posKey(pos.x, pos.y))) {
-      return {
-        success: false,
-        error: 'モジュールの出力ポートにはボタンを置けません',
-      };
-    }
+    const error = buttonCellError(circuitInput, pos);
+    if (error !== null) return { success: false, error };
   }
 
   // ライト・ボタンとも instance は書かない（書くと core がコード json で拒否する）
@@ -172,4 +177,52 @@ export function removeUiPartsAt(
   );
   if (filtered.length === components.length) return null;
   return withComponents(circuitInput, filtered);
+}
+
+/**
+ * from にある kind の UI パーツを to に動かす（ドラッグ）。検証に失敗したら理由を返す。
+ * - 配置（placeUiPart）と違い、移動先にあるパーツを外したり置き換えたりしない（同じ種類・別のボタンがあれば拒否する）
+ * - ボタンの移動先の制約は配置と同じ
+ * - components の中の位置は保つ
+ */
+export function moveUiPart(
+  circuitInput: CircuitJson,
+  kind: UiPartKind,
+  from: Pos,
+  to: Pos
+): PlaceUiPartResult {
+  const components = circuitInput.components ?? [];
+  const index = components.findIndex((c) => c.type === kind && isAt(c, from));
+  if (index < 0) {
+    return { success: false, error: '動かす UI パーツが見つかりません' };
+  }
+  if (from.x === to.x && from.y === to.y) {
+    return { success: true, circuitInput };
+  }
+  if (components.some((c) => c.type === kind && isAt(c, to))) {
+    return {
+      success: false,
+      error: '移動先に同じ種類の UI パーツがあります',
+    };
+  }
+  if (isButtonKind(kind)) {
+    if (
+      components.some(
+        (c) => isUiPartJson(c) && isButtonKind(c.type) && isAt(c, to)
+      )
+    ) {
+      return { success: false, error: '移動先には別のボタンがあります' };
+    }
+    const error = buttonCellError(circuitInput, to);
+    if (error !== null) return { success: false, error };
+  }
+  return {
+    success: true,
+    circuitInput: withComponents(
+      circuitInput,
+      components.map((c, i) =>
+        i === index ? { type: kind, target: [to.x, to.y] } : c
+      )
+    ),
+  };
 }

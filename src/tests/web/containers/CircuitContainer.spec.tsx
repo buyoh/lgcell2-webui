@@ -32,6 +32,7 @@ import {
 } from '../fixtures/simulator-stub';
 import type { ISimulatorFactory } from '../../../web/services/simulationService';
 import { CircuitValidatorStub } from '../fixtures/circuit-validator-stub';
+import { SIMULATION_LOCK_REASON } from '../../../web/stores/simulation-atom';
 
 /**
  * 観測開始時に固定サイズを通知する ResizeObserver スタブ。
@@ -912,7 +913,7 @@ describe('CircuitContainer', () => {
       expect(screen.getByRole('button', { name: 'pause' })).toBeEnabled();
     });
 
-    it('開始後に追加したモジュールのインスタンスタブでは「リセットすると表示します」を出す', () => {
+    it('開始後に追加したモジュールのインスタンスタブでは「stop して開始し直すと表示します」を出す', () => {
       const store = createStore();
       store.set(projectAtom, project);
       // シミュレータは inv0 を知らない（getInstanceCell が unknown-instance を投げる）
@@ -926,7 +927,7 @@ describe('CircuitContainer', () => {
       openInstanceOfInv0();
 
       expect(screen.getByRole('status')).toHaveTextContent(
-        '開始後に追加・改名されたインスタンスです。リセットすると表示します'
+        '開始後に追加・改名されたインスタンスです。stop して開始し直すと表示します'
       );
     });
   });
@@ -1221,7 +1222,7 @@ describe('CircuitContainer', () => {
       );
     });
 
-    it('シミュレーション中、浮かせている間は UI パーツのボタンを押せず、クリックは確定になる', () => {
+    it('シミュレーション中は貼り付けを始めない（Paste を無効にする）。コピーはできる', () => {
       const store = createStore();
       store.set(projectAtom, {
         wires: [{ s: [1, 1], d: [2, 1], k: 'p' }],
@@ -1238,16 +1239,11 @@ describe('CircuitContainer', () => {
       });
       fireEvent.contextMenu(cellEl(1, 1));
       fireEvent.click(menuItem('Copy'));
-      pasteAt(3, 3);
+      expect(store.get(clipboardAtom)).not.toBeNull();
 
-      expect(
-        screen.queryByRole('button', { name: 'Toggle button (8, 8)' })
-      ).toBeNull();
-      const part = document.querySelector('[data-part="toggle_btn"]')!;
-      fireEvent.pointerDown(part, { button: 0 });
-      fireEvent.mouseDown(part, { button: 0 });
-      expect(factory.createdSimulators[0].interactiveInputCalls).toEqual([]);
-      expect(store.get(projectAtom).wires).toHaveLength(2);
+      fireEvent.contextMenu(cellEl(3, 3));
+      expect(menuItem('Paste')).toBeDisabled();
+      expect(store.get(pasteSessionAtom)).toBeNull();
     });
   });
 
@@ -1504,7 +1500,7 @@ describe('CircuitContainer', () => {
       ],
     };
 
-    it('View モードでボタンを押すと setInteractiveInput が呼ばれ、Positive モードでは呼ばれない', () => {
+    it('View モードでボタンを押すと setInteractiveInput が呼ばれ、編集モードには切り替えられない', () => {
       const store = createStore();
       store.set(projectAtom, project);
       const factory = new SimulatorFactoryStub();
@@ -1521,15 +1517,162 @@ describe('CircuitContainer', () => {
         { path: '', x: 1, y: 1, value: true },
       ]);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Positive' }));
-      expect(
-        screen.queryByRole('button', { name: 'Toggle button (1, 1)' })
-      ).toBeNull();
-      fireEvent.pointerDown(
-        document.querySelector('[data-part="toggle_btn"]')!,
-        { button: 0 }
-      );
-      expect(sim.interactiveInputCalls).toHaveLength(1);
+      // シミュレーション中は編集モード（Positive など）に切り替えられない
+      expect(screen.getByRole('button', { name: 'Positive' })).toBeDisabled();
     });
+  });
+});
+
+describe('CircuitContainer（シミュレーション中の編集の禁止）', () => {
+  const project: CircuitJson = {
+    wires: [{ s: [1, 1], d: [2, 1], k: 'p' }],
+    defs: { unused: { wires: [], in: [[0, 0]], out: [[1, 0]] } },
+  };
+
+  function setupRunning(mode: EditorMode = 'view') {
+    const store = withMode(createStore(), mode);
+    store.set(projectAtom, project);
+    renderContainer(
+      store,
+      new CircuitValidatorStub(),
+      new SimulatorFactoryStub()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'play' }));
+    return store;
+  }
+
+  it('停止中は stop を無効にする', () => {
+    renderContainer(createStore());
+    expect(screen.getByRole('button', { name: 'stop' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'reset' })).toBeNull();
+  });
+
+  it('実行中・一時停止中は編集モードを無効にして View として扱い、stop で元のモードに戻す', () => {
+    setupRunning('positive');
+    for (const status of ['running', 'paused'] as const) {
+      if (status === 'paused') {
+        fireEvent.click(screen.getByRole('button', { name: 'pause' }));
+      }
+      const positive = screen.getByRole('button', { name: 'Positive' });
+      expect(positive).toBeDisabled();
+      expect(positive).toHaveAttribute('title', SIMULATION_LOCK_REASON);
+      expect(screen.getByRole('button', { name: 'View' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'stop' }));
+    expect(screen.getByRole('button', { name: 'Positive' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Positive' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  it('一時停止中は選択を Delete キーで消さない', () => {
+    const store = setupRunning();
+    fireEvent.click(screen.getByRole('button', { name: 'pause' }));
+    act(() => {
+      store.set(viewSelectedCellsAtom, [
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+      ]);
+    });
+    const grid = document
+      .querySelector('[data-cell="0,0"]')!
+      .closest('[tabindex="0"]')!;
+    fireEvent.keyDown(grid, { key: 'Delete' });
+    expect(store.get(projectAtom).wires).toEqual(project.wires);
+  });
+
+  it('実行中はサブ回路の追加・削除を拒否し、理由を出す', () => {
+    const store = setupRunning();
+    fireEvent.click(screen.getByRole('button', { name: '+ 追加' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(SIMULATION_LOCK_REASON);
+
+    fireEvent.click(screen.getByRole('button', { name: 'unused を削除' }));
+    expect(Object.keys(store.get(projectAtom).defs ?? {})).toEqual(['unused']);
+  });
+});
+
+describe('CircuitContainer（UI パーツのドラッグ）', () => {
+  const project: CircuitJson = {
+    wires: [{ s: [1, 1], d: [2, 1], k: 'p' }],
+    components: [
+      { type: 'toggle_btn', target: [1, 1] },
+      { type: 'cell_light', target: [2, 1] },
+    ],
+  };
+
+  function setup(): ReturnType<typeof createStore> {
+    const store = createStore();
+    store.set(projectAtom, project);
+    renderContainer(
+      store,
+      new CircuitValidatorStub(),
+      new SimulatorFactoryStub()
+    );
+    return store;
+  }
+
+  function cellEl(x: number, y: number): Element {
+    const el = document.querySelector(`[data-cell="${x},${y}"]`);
+    expect(el).not.toBeNull();
+    return el!;
+  }
+
+  function part(kind: string): Element {
+    const el = document.querySelector(`[data-part="${kind}"]`);
+    expect(el).not.toBeNull();
+    return el!;
+  }
+
+  /** kind のパーツを押して (x, y) のマスまで動かして離す */
+  function dragPart(kind: string, x: number, y: number): void {
+    fireEvent.mouseDown(part(kind), { button: 0 });
+    fireEvent.mouseMove(cellEl(x, y));
+    fireEvent.mouseUp(cellEl(x, y), { button: 0 });
+  }
+
+  it('View モードでボタン・ライトをドラッグすると、離したマスへ動かす（components の順は保つ）', () => {
+    const store = setup();
+    dragPart('toggle_btn', 4, 3);
+    dragPart('cell_light', 5, 3);
+    expect(store.get(projectAtom).components).toEqual([
+      { type: 'toggle_btn', target: [4, 3] },
+      { type: 'cell_light', target: [5, 3] },
+    ]);
+  });
+
+  it('ボタンを置けないマス（入力ワイヤのあるマス）へは動かさず、理由を出す', () => {
+    const store = setup();
+    dragPart('toggle_btn', 2, 1);
+    expect(store.get(projectAtom).components).toEqual(project.components);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'ボタンのセルにはワイヤを入力できません'
+    );
+  });
+
+  it('動かさずに離すと、そのマスを選択する', () => {
+    const store = setup();
+    fireEvent.mouseDown(part('toggle_btn'), { button: 0 });
+    fireEvent.mouseUp(part('toggle_btn'), { button: 0 });
+    fireEvent.click(part('toggle_btn'));
+    expect(store.get(viewSelectedCellsAtom)).toEqual([{ x: 1, y: 1 }]);
+  });
+
+  it('View 以外のモード・シミュレーション中はドラッグで動かせない', () => {
+    const store = setup();
+    act(() => store.set(editorModeAtom, 'positive'));
+    expect(document.querySelector('[data-part-draggable]')).toBeNull();
+
+    act(() => store.set(editorModeAtom, 'view'));
+    expect(document.querySelectorAll('[data-part-draggable]')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'play' }));
+    expect(document.querySelector('[data-part-draggable]')).toBeNull();
+    dragPart('cell_light', 5, 3);
+    expect(store.get(projectAtom).components).toEqual(project.components);
   });
 });

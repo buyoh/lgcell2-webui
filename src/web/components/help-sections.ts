@@ -112,6 +112,11 @@ export function buildHelpSections(keymap: Keymap): HelpSection[] {
       'delete-selection',
       'cancel',
     ]),
+    {
+      label: 'マスの選択・解除（View）',
+      inputs: 'マスをクリック（選択中のマスをもう一度クリックで解除）',
+    },
+    { label: 'UI パーツの移動（View）', inputs: 'UI パーツをドラッグ' },
     { label: 'セルのメニュー', inputs: '右クリック（View）' },
   ];
 
@@ -158,6 +163,10 @@ export function buildHelpSections(keymap: Keymap): HelpSection[] {
   ];
 
   const simulation: HelpRow[] = [
+    {
+      label: '実行中・一時停止中は回路を編集できない',
+      inputs: 'stop で停止すると編集できる',
+    },
     {
       label: 'UI パーツのボタンを押す（View）',
       inputs: 'クリック（push は押している間）、フォーカスして Enter・Space',
