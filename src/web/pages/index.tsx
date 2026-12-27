@@ -1,12 +1,12 @@
 import React from 'react';
-import { Provider, createStore } from 'jotai';
 import { CircuitContainer } from '../containers/CircuitContainer';
 import { WasmSimulatorFactory } from '../services/wasmSimulatorFactory';
 import { CircuitValidatorImpl } from '../services/circuit-validator';
 import { HelpContainer } from '../containers/HelpContainer';
 import { PreferenceSync } from '../containers/PreferenceSync';
-import { loadKeymapPreference } from '../hooks/use-keymap-preference';
+import { ProjectSession } from '../containers/ProjectSession';
 import { localPreferenceStorage } from '../services/preference-storage';
+import { defaultProject } from '../stores/projectAtom';
 import styles from './index.module.scss';
 
 /** アプリ全体で共有するシミュレータファクトリ（状態を持たないため 1 つでよい） */
@@ -18,13 +18,12 @@ const circuitValidator = new CircuitValidatorImpl(simulatorFactory);
 /** 利用者の設定（キーマップ）の保存先 */
 const preferenceStorage = localPreferenceStorage();
 
-/** アプリの状態。保存済みの設定は最初の描画の前に読み込む */
-const store = createStore();
-loadKeymapPreference(store, preferenceStorage);
-
 export default function IndexPage(): React.ReactNode {
   return (
-    <Provider store={store}>
+    <ProjectSession
+      initialProject={defaultProject}
+      preferenceStorage={preferenceStorage}
+    >
       <PreferenceSync storage={preferenceStorage} />
       <div className={styles.app}>
         <header className={styles.header}>
@@ -38,6 +37,6 @@ export default function IndexPage(): React.ReactNode {
           />
         </main>
       </div>
-    </Provider>
+    </ProjectSession>
   );
 }

@@ -19,7 +19,8 @@ import {
   componentCellKeys,
 } from '../services/ui-part-operations';
 
-const defaultProject = defaultCircuitJson as CircuitJson;
+/** 起動時のプロジェクト（default-circuit.json）。savedProjectAtom の初期値と参照を共有する */
+export const defaultProject = defaultCircuitJson as CircuitJson;
 
 /**
  * プロジェクト全体のデータ（Main 回路 + サブ回路定義）。
