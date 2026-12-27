@@ -45,6 +45,26 @@ export default tseslint.config(
     },
   },
   {
+    // サンプルの目録のモジュールは動的 import（import()）だけで参照する。静的に import するとメインのチャンクに入り、
+    // サンプルの更新でメインのチャンクが変わる。テストからの静的 import は構わない（Vitest はバンドルしない）
+    files: ['src/web/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.spec.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)sample-sources$',
+              message:
+                'sample-sources は import() だけで参照する（静的に import するとメインのチャンクに入る）',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // テストコードの誤り（it.only の消し忘れ、expect のないテスト、条件付きの expect など）を検出する
     files: ['src/**/*.spec.{ts,tsx}'],
     plugins: { vitest },
