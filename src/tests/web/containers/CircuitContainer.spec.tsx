@@ -443,6 +443,13 @@ describe('CircuitContainer', () => {
           .querySelector('[data-component="cell_color3_light"]')!
           .getAttribute('data-color3')
       ).toBe('none');
+      // 説明は当たり判定のマス（ホバーされる要素）の <title> に出る
+      expect(
+        document.querySelector('[data-cell="2,0"] title')?.textContent
+      ).toBe('Clock (2, 0): 1 s');
+      expect(
+        document.querySelector('[data-cell="4,2"] title')?.textContent
+      ).toBe('Color light (3, 1)');
     });
   });
 

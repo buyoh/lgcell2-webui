@@ -14,6 +14,10 @@ import {
 } from '../utils/circuitDefs';
 import { resolveCircuitInput } from '../utils/circuitResolver';
 import { portColumn } from '../utils/module-geometry';
+import {
+  color3BlankKeys,
+  componentCellKeys,
+} from '../services/ui-part-operations';
 
 const defaultProject = defaultCircuitJson as CircuitJson;
 
@@ -148,7 +152,15 @@ function extensionCells(
   ]);
 }
 
-/** 本体のセル（ワイヤの端点・モジュールのポート・コンポーネントの target）と、追加で数えるセルのキーの集合 */
+/**
+ * 本体のセル（ワイヤの端点・モジュールのポート・コンポーネントが作るセル）と cell_color3_light の右下のマス、
+ * 追加で数えるセルのキーの集合。
+ *
+ * バグ修正: 旧実装はコンポーネントの target だけを足していた（セルの規則の 3 つ目の写し）。
+ * cell_color3_light の G・B の端子と右下のマスが空きとみなされ、ポート数を増やすと新しいポートがそこに乗り、
+ * 端子を黙ってポートに取り込んだり core の color-light-blank-occupied になったりした。
+ * componentCellKeys・color3BlankKeys（ui-part-operations の 1 か所の規則）から求める
+ */
 function occupiedKeys(
   body: CircuitJson,
   extra: [number, number][] = []
@@ -160,7 +172,8 @@ function occupiedKeys(
     add(w.d);
   }
   for (const m of body.modules ?? []) [...m.in, ...m.out].forEach(add);
-  for (const c of body.components ?? []) add(c.target);
+  for (const key of componentCellKeys(body)) keys.add(key);
+  for (const key of color3BlankKeys(body)) keys.add(key);
   extra.forEach(add);
   return keys;
 }

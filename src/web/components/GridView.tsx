@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import type {
   ButtonStateMap,
@@ -28,6 +28,7 @@ import { GridModules } from './GridModules';
 import { GridSubPorts } from './GridSubPorts';
 import { GridParts } from './GridParts';
 import { GridMarkers } from './GridMarkers';
+import { markerDescriptions } from './marker-labels';
 import { GridBand } from './GridBand';
 import { GridProblems } from './GridProblems';
 import { GridModuleGhost, type GridModuleGhostProps } from './GridModuleGhost';
@@ -192,6 +193,11 @@ export function GridView({
   }
 
   const showLabels = cellSize > 24;
+  // 目印の説明は、当たり判定を持つセルのマスに <title> として出す（目印はポインタのイベントを受けない）
+  const markerTitles = useMemo(
+    () => markerDescriptions(circuit.markers, cellStates),
+    [circuit.markers, cellStates]
+  );
 
   return (
     <div
@@ -227,6 +233,7 @@ export function GridView({
           cellStates={cellStates}
           cellSize={cellSize}
           showLabels={showLabels}
+          titles={markerTitles}
           handleCellClick={handleCellClick}
         />
 

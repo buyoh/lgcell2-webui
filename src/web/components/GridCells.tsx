@@ -19,6 +19,11 @@ export interface GridCellsProps {
    * （コンソールのウィンドウのように、表示だけに使う場合）
    */
   interactive?: boolean;
+  /**
+   * マス（"x,y"）→ ホバーで出す説明（目印の説明）。当たり判定の矩形の中に <title> として描く。
+   * 目印（GridMarkers）はポインタのイベントを受けないので、自分の <title> ではホバーされないため
+   */
+  titles?: Map<string, string>;
   handleCellClick?: (pos: Pos, cellExists: boolean) => void;
 }
 
@@ -30,6 +35,7 @@ export function GridCells({
   cellSize,
   showLabels,
   interactive = true,
+  titles,
   handleCellClick,
 }: GridCellsProps): React.ReactNode {
   return (
@@ -41,6 +47,7 @@ export function GridCells({
         const isActive = exists && state;
         const { x, y } = gridToSvg(gx, gy, cellSize);
         const { cx: centerX, cy: centerY } = cellCenter(gx, gy, cellSize);
+        const title = titles?.get(key);
 
         return (
           <g key={key}>
@@ -74,7 +81,9 @@ export function GridCells({
                   e.stopPropagation();
                   handleCellClick?.({ x: gx, y: gy }, true);
                 }}
-              />
+              >
+                {title !== undefined && <title>{title}</title>}
+              </rect>
             )}
           </g>
         );

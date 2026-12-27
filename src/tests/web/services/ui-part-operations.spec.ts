@@ -138,18 +138,18 @@ describe('removeComponentsAt', () => {
     ]);
   });
 
-  it('cell_color3_light は R・G・B のどの端子を選んでも取り除き、右下のマスでは取り除かない', () => {
+  it('cell_color3_light は R・G・B の端子・右下のマスのどれを選んでも取り除く', () => {
     for (const cell of [
       { x: 5, y: 0 },
       { x: 6, y: 0 },
       { x: 5, y: 1 },
+      { x: 6, y: 1 },
     ]) {
       const result = removeComponentsAt(input, [cell]);
       expect(
         result!.components!.some((c) => c.type === 'cell_color3_light')
       ).toBe(false);
     }
-    expect(removeComponentsAt(input, [{ x: 6, y: 1 }])).toBeNull();
   });
 
   it('instance を指定した tester は残す（ルートのセルを作らない）', () => {

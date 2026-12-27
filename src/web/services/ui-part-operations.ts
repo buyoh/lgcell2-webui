@@ -27,13 +27,8 @@ export const UI_PART_KINDS = [
   'cell_light',
 ] as const satisfies readonly UiPartKind[];
 
-/** 種類がボタンか */
-export function isButtonKind(kind: UiPartKind): kind is ButtonKind {
-  return kind !== 'cell_light';
-}
-
-/** コンポーネントの種類がボタンか（UI パーツ以外の種類も受け取る） */
-export function isButtonComponent(kind: ComponentKind): kind is ButtonKind {
+/** 種類がボタンか（UI パーツ以外の種類も受け取る） */
+export function isButtonKind(kind: ComponentKind): kind is ButtonKind {
   return kind === 'toggle_btn' || kind === 'pulse_btn' || kind === 'push_btn';
 }
 
@@ -244,9 +239,7 @@ function buttonCellError(circuitInput: CircuitJson, pos: Pos): string | null {
   const components = circuitInput.components ?? [];
   const blocker = components.find(
     (c) =>
-      INPUT_COMPONENT_TYPES.has(c.type) &&
-      !isButtonComponent(c.type) &&
-      isAt(c, pos)
+      INPUT_COMPONENT_TYPES.has(c.type) && !isButtonKind(c.type) && isAt(c, pos)
   );
   if (blocker)
     return `このセルには${COMPONENT_NAME_JA[blocker.type]}があります`;
@@ -346,9 +339,17 @@ export function placeUiPart(
   };
 }
 
+/** 削除で選べるマス。cell_color3_light は占有マス（3 端子と右下）、ほかは作るセル（componentCells） */
+function removableCells(c: ComponentJson): [number, number][] {
+  if (c.type !== 'cell_color3_light') return componentCells(c);
+  const [x, y] = c.target;
+  return [...color3TerminalCells(x, y), color3BlankCell(x, y)];
+}
+
 /**
  * cells のどれかを、作るセル（componentCells）に含むコンポーネントを取り除く。取り除くものがなければ null。
- * - cell_color3_light は R・G・B のどの端子を選んでも取り除く
+ * - cell_color3_light は R・G・B の端子と右下のマスのどれを選んでも取り除く
+ *   （右下のマスはセルではないが、View モードではどのマスも選べるので、選んで Delete して何も起きないことを避ける）
  * - instance を指定した tester はルートのセルを作らないので取り除かれない
  *
  * バグ修正: 旧実装（removeUiPartsAt）は 4 種類の UI パーツだけを取り除いた。generator などの target は
@@ -362,7 +363,7 @@ export function removeComponentsAt(
   const components = circuitInput.components ?? [];
   const keys = new Set(cells.map((c) => posKey(c.x, c.y)));
   const filtered = components.filter(
-    (c) => !componentCells(c).some(([x, y]) => keys.has(posKey(x, y)))
+    (c) => !removableCells(c).some(([x, y]) => keys.has(posKey(x, y)))
   );
   if (filtered.length === components.length) return null;
   return withComponents(circuitInput, filtered);

@@ -554,6 +554,26 @@ describe('projectAtom', () => {
       ]);
     });
 
+    it('追加先が cell_color3_light の G の端子・右下のマスなら拒否する（target しか見ていなかったバグの再現）', () => {
+      // 端子 (0, 1)・(1, 1)・(0, 2)。inv0 の入力列の追加先 (1, 1) が G の端子
+      const onTerminal = project();
+      onTerminal.components = [{ type: 'cell_color3_light', target: [0, 1] }];
+      const terminal = setDefPortCount(onTerminal, 'inv', 'in', 2);
+      assert(!terminal.ok);
+      expect(terminal.reasons).toEqual([
+        'inv0（Main）の入力列の追加先 (1, 1) にセルがあります',
+      ]);
+
+      // 右下 (2, 1)。inv0 の出力列の追加先
+      const onBlank = project();
+      onBlank.components = [{ type: 'cell_color3_light', target: [1, 0] }];
+      const blank = setDefPortCount(onBlank, 'inv', 'out', 2);
+      assert(!blank.ok);
+      expect(blank.reasons).toEqual([
+        'inv0（Main）の出力列の追加先 (2, 1) にセルがあります',
+      ]);
+    });
+
     it('空の列への追加は、反対側の列の先頭から入力なら x-2・出力なら x+2 に置く', () => {
       const p: CircuitJson = {
         wires: [],

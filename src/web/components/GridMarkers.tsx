@@ -6,9 +6,7 @@ import type {
 } from '../types/circuit';
 import { cx } from '../../lib/class-names';
 import {
-  COLOR3_NAME,
   color3BlankCell,
-  color3Of,
   color3TerminalCells,
   type Color3Index,
 } from '../utils/color3-light';
@@ -22,10 +20,9 @@ import {
   PART_LIGHT_RADIUS_RATIO,
   cellCenter,
   gridToSvg,
-  posKey,
 } from '../utils/gridGeometry';
 import { color3Classes } from './console-lamp';
-import { MARKER_ABBREVIATION, MARKER_LABEL } from './marker-labels';
+import { MARKER_ABBREVIATION, markerColor3Index } from './marker-labels';
 import styles from './GridMarkers.module.scss';
 
 /** 目印の種類 → 配色クラス（目印の <g> に付ける） */
@@ -42,7 +39,7 @@ export const MARKER_COLOR3_CLASS: Record<Color3Index, string | undefined> =
   color3Classes(styles);
 
 /** cell_color3_light の端子（R・G・B の順）の点のクラス */
-const TERMINAL_CLASSES = [
+export const TERMINAL_CLASSES = [
   styles.terminalR,
   styles.terminalG,
   styles.terminalB,
@@ -63,42 +60,6 @@ const DRAW_ORDER: Record<MarkerKind, number> = {
   tester: 1,
   cell_color3_light: 2,
 };
-
-function posText(marker: ComponentMarker): string {
-  return `(${marker.pos.x}, ${marker.pos.y})`;
-}
-
-/** cell_color3_light の今の色。3 端子の値が 1 つでも読めなければ null（値なし） */
-function color3IndexOf(
-  marker: ComponentMarker,
-  cellStates: CellStateMap
-): Color3Index | null {
-  const values = color3TerminalCells(marker.pos.x, marker.pos.y).map(([x, y]) =>
-    cellStates.get(posKey(x, y))
-  );
-  const [r, g, b] = values;
-  if (r === undefined || g === undefined || b === undefined) return null;
-  return color3Of(r, g, b);
-}
-
-/** 目印の <title> */
-function titleOf(marker: ComponentMarker, color3: Color3Index | null): string {
-  const head = `${MARKER_LABEL[marker.kind]} ${posText(marker)}`;
-  switch (marker.kind) {
-    case 'generator':
-      return `${head}: ${marker.pattern}${marker.loop ? ' loop' : ''}`;
-    case 'tester':
-      return `${head}: ${marker.expected}${marker.loop ? ' loop' : ''}${
-        marker.instance ? ` in ${marker.instance}` : ''
-      }`;
-    case 'clock':
-      return `${head}: ${marker.interval} s`;
-    case 'cell_color3_light':
-      return color3 === null ? head : `${head}: ${COLOR3_NAME[color3]}`;
-    case 'rand_in':
-      return head;
-  }
-}
 
 /** 略号（showLabels のとき）。ボタンの略号と同じ位置（セルの中心より上）に描く */
 function MarkerLabel({
@@ -220,7 +181,10 @@ function MarkerShape({
 /**
  * GridMarkers — UI パーツ以外のコンポーネント（generator / tester / rand_in / clock / cell_color3_light）を
  * 目印として描く。塗らずに枠と略号だけを描き（セルの値の色を隠さない）、ポインタのイベントを受けない
- * （下のセルのクリック・矩形選択をそのまま通す）
+ * （下のセルのクリック・矩形選択をそのまま通す）。
+ *
+ * バグ修正: 旧実装は目印の <g> の中に <title> を置いていたが、<g> は pointer-events="none" なのでホバーされず、
+ * 説明が表示されなかった。説明は markerDescriptions で求め、当たり判定を持つ GridCells のマスに <title> として描く
  */
 export function GridMarkers({
   markers,
@@ -240,7 +204,7 @@ export function GridMarkers({
       {ordered.map(({ marker, index }) => {
         const color3 =
           marker.kind === 'cell_color3_light'
-            ? color3IndexOf(marker, cellStates)
+            ? markerColor3Index(marker, cellStates)
             : null;
         return (
           <g
@@ -257,7 +221,6 @@ export function GridMarkers({
             pointerEvents="none"
             className={MARKER_KIND_CLASS[marker.kind]}
           >
-            <title>{titleOf(marker, color3)}</title>
             <MarkerShape marker={marker} cellSize={cellSize} color3={color3} />
             {showLabels && <MarkerLabel marker={marker} cellSize={cellSize} />}
           </g>
