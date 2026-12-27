@@ -356,7 +356,7 @@ describe('CircuitContainer', () => {
       expect(store.get(projectAtom).defs!.Sub1.components).toBeUndefined();
     });
 
-    it('コンテキストメニューの Delete で、選択したセルの UI パーツが消える（ワイヤのないパーツも）', () => {
+    it('コンテキストメニューの Delete で、選択したセルのコンポーネントが消える（ワイヤのないパーツも）', () => {
       const store = createStore();
       store.set(projectAtom, {
         wires: [],
@@ -376,9 +376,35 @@ describe('CircuitContainer', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
       expect(store.get(projectAtom).components).toEqual([
-        { type: 'generator', target: [1, 1], pattern: '1' },
         { type: 'push_btn', target: [4, 4] },
       ]);
+    });
+
+    it('読み込んだ generator のセルを選んで Delete で、generator とセルが消える（UI パーツしか消さなかったバグの再現）', () => {
+      const store = createStore();
+      store.set(projectAtom, {
+        wires: [],
+        components: [
+          { type: 'generator', target: [2, 2], pattern: '01' },
+          { type: 'push_btn', target: [4, 4] },
+        ],
+      });
+      renderContainer(store);
+      act(() => {
+        store.set(viewSelectedCellsAtom, [{ x: 2, y: 2 }]);
+      });
+
+      const grid = document
+        .querySelector('[data-cell="2,2"]')!
+        .closest('[tabindex="0"]')!;
+      fireEvent.keyDown(grid, { key: 'Delete', code: 'Delete' });
+
+      expect(store.get(projectAtom).components).toEqual([
+        { type: 'push_btn', target: [4, 4] },
+      ]);
+      // セルも消える: 全選択（存在するセルだけを選ぶ）に (2, 2) が入らない
+      fireEvent.keyDown(grid, { key: 'a', code: 'KeyA', ctrlKey: true });
+      expect(store.get(viewSelectedCellsAtom)).toEqual([{ x: 4, y: 4 }]);
     });
   });
 

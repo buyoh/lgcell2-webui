@@ -4,7 +4,7 @@ import {
   UI_PART_KINDS,
   moveUiPart,
   placeUiPart,
-  removeUiPartsAt,
+  removeComponentsAt,
 } from '../../../web/services/ui-part-operations';
 import { UI_PART_LABEL } from '../../../web/components/ui-part-labels';
 
@@ -111,7 +111,7 @@ describe('placeUiPart', () => {
   });
 });
 
-describe('removeUiPartsAt', () => {
+describe('removeComponentsAt', () => {
   const input: CircuitJson = {
     wires: [],
     components: [
@@ -119,22 +119,117 @@ describe('removeUiPartsAt', () => {
       { ...tester, target: [1, 0] },
       { type: 'toggle_btn', target: [1, 0] },
       { type: 'cell_light', target: [1, 0] },
+      { type: 'rand_in', target: [2, 0] },
+      { type: 'clock', target: [3, 0], interval: '1' },
+      { type: 'cell_color3_light', target: [5, 0] },
       { type: 'cell_light', target: [3, 3] },
     ],
   };
 
-  it('セルの UI パーツだけを取り除き、generator / tester は残す', () => {
-    const result = removeUiPartsAt(input, [{ x: 1, y: 0 }]);
+  it('セルを target とする全種類のコンポーネントを取り除く（UI パーツしか取り除かなかったバグの再現）', () => {
+    const result = removeComponentsAt(input, [
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+      { x: 3, y: 0 },
+    ]);
     expect(result!.components).toEqual([
-      { ...generator, target: [1, 0] },
-      { ...tester, target: [1, 0] },
+      { type: 'cell_color3_light', target: [5, 0] },
       { type: 'cell_light', target: [3, 3] },
     ]);
   });
 
+  it('cell_color3_light は R・G・B のどの端子を選んでも取り除き、右下のマスでは取り除かない', () => {
+    for (const cell of [
+      { x: 5, y: 0 },
+      { x: 6, y: 0 },
+      { x: 5, y: 1 },
+    ]) {
+      const result = removeComponentsAt(input, [cell]);
+      expect(
+        result!.components!.some((c) => c.type === 'cell_color3_light')
+      ).toBe(false);
+    }
+    expect(removeComponentsAt(input, [{ x: 6, y: 1 }])).toBeNull();
+  });
+
+  it('instance を指定した tester は残す（ルートのセルを作らない）', () => {
+    const instanceTester: ComponentJson = {
+      type: 'tester',
+      target: [0, 0],
+      expected: '1',
+      instance: 'inv0',
+    };
+    expect(
+      removeComponentsAt({ wires: [], components: [instanceTester] }, [
+        { x: 0, y: 0 },
+      ])
+    ).toBeNull();
+  });
+
   it('取り除くものがなければ null', () => {
-    expect(removeUiPartsAt(input, [{ x: 9, y: 9 }])).toBeNull();
-    expect(removeUiPartsAt({ wires: [] }, [{ x: 1, y: 0 }])).toBeNull();
+    expect(removeComponentsAt(input, [{ x: 9, y: 9 }])).toBeNull();
+    expect(removeComponentsAt({ wires: [] }, [{ x: 1, y: 0 }])).toBeNull();
+  });
+});
+
+describe('入力コンポーネント・cell_color3_light と UI パーツの配置', () => {
+  const input: CircuitJson = {
+    wires: [],
+    components: [
+      { type: 'rand_in', target: [1, 0] },
+      { type: 'clock', target: [2, 0], interval: '1/2' },
+      // 端子 (5, 5)・(6, 5)・(5, 6)、右下 (6, 6)
+      { type: 'cell_color3_light', target: [5, 5] },
+      { type: 'toggle_btn', target: [0, 3] },
+      { type: 'cell_light', target: [1, 3] },
+    ],
+  };
+
+  it('rand_in / clock の target にはボタンを置けない・動かせない（generator しか確かめなかったバグの再現）', () => {
+    expect(placeUiPart(input, 'push_btn', { x: 1, y: 0 })).toEqual({
+      success: false,
+      error: 'このセルにはランダム入力があります',
+    });
+    expect(placeUiPart(input, 'pulse_btn', { x: 2, y: 0 })).toEqual({
+      success: false,
+      error: 'このセルにはクロックがあります',
+    });
+    expect(
+      moveUiPart(input, 'toggle_btn', { x: 0, y: 3 }, { x: 2, y: 0 })
+    ).toEqual({ success: false, error: 'このセルにはクロックがあります' });
+  });
+
+  it('cell_color3_light の右下のマスにはボタンを置けない・動かせない（右下のマスを見ていなかったバグの再現）', () => {
+    const error = 'カラーライトの右下のマスにはセルを置けません';
+    expect(placeUiPart(input, 'toggle_btn', { x: 6, y: 6 })).toEqual({
+      success: false,
+      error,
+    });
+    expect(
+      moveUiPart(input, 'toggle_btn', { x: 0, y: 3 }, { x: 6, y: 6 })
+    ).toEqual({ success: false, error });
+    // 端子にはボタンを置ける（端子は入力コンポーネントの制約を受けない）
+    expect(placeUiPart(input, 'toggle_btn', { x: 6, y: 5 }).success).toBe(true);
+  });
+
+  it('cell_color3_light の 4 マスには cell_light を置けない・動かせない（ライトに制約がなかったバグの再現）', () => {
+    const error = 'カラーライトと重なる位置にはライトを置けません';
+    for (const pos of [
+      { x: 5, y: 5 },
+      { x: 6, y: 5 },
+      { x: 5, y: 6 },
+      { x: 6, y: 6 },
+    ]) {
+      expect(placeUiPart(input, 'cell_light', pos)).toEqual({
+        success: false,
+        error,
+      });
+      expect(moveUiPart(input, 'cell_light', { x: 1, y: 3 }, pos)).toEqual({
+        success: false,
+        error,
+      });
+    }
+    expect(placeUiPart(input, 'cell_light', { x: 7, y: 5 }).success).toBe(true);
   });
 });
 

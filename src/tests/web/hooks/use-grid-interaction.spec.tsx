@@ -230,7 +230,7 @@ describe('useGridInteraction', () => {
       clickCell(0, 0);
       clickCell(5, 5);
       expect(onEditError).toHaveBeenCalledWith(
-        'ボタン・ジェネレータのセルにはワイヤを入力できません'
+        '入力コンポーネントのセルにはワイヤを入力できません'
       );
       expect(setCircuitInput).not.toHaveBeenCalled();
     });

@@ -98,20 +98,44 @@ describe('validateWireAddition', () => {
       { type: 'push_btn', target: [1, 0] },
       { type: 'generator', target: [2, 0], pattern: '1' },
       { type: 'cell_light', target: [3, 0] },
+      { type: 'rand_in', target: [4, 0] },
+      { type: 'clock', target: [5, 0], interval: '1' },
+      // 端子 (10, 10)・(11, 10)・(10, 11)、右下 (11, 11)
+      { type: 'cell_color3_light', target: [10, 10] },
     ],
   };
+  const src = { x: 0, y: 0 };
 
   it('ボタン・generator のセルを dst にするワイヤは拒否する', () => {
     for (const x of [1, 2]) {
-      expect(validateWireAddition(circuit, { x, y: 0 })).toBe(
-        'ボタン・ジェネレータのセルにはワイヤを入力できません'
+      expect(validateWireAddition(circuit, src, { x, y: 0 })).toBe(
+        '入力コンポーネントのセルにはワイヤを入力できません'
       );
     }
   });
 
-  it('ライトのセルや、コンポーネントのないセルへのワイヤは許可する', () => {
-    expect(validateWireAddition(circuit, { x: 3, y: 0 })).toBeNull();
-    expect(validateWireAddition(circuit, { x: 9, y: 9 })).toBeNull();
+  it('rand_in / clock のセルを dst にするワイヤは拒否する（入力コンポーネントとして扱っていなかったバグの再現）', () => {
+    for (const x of [4, 5]) {
+      expect(validateWireAddition(circuit, src, { x, y: 0 })).toBe(
+        '入力コンポーネントのセルにはワイヤを入力できません'
+      );
+    }
+  });
+
+  it('cell_color3_light の右下のマスを始点・終点にするワイヤは拒否する（右下のマスを見ていなかったバグの再現）', () => {
+    const blank = { x: 11, y: 11 };
+    expect(validateWireAddition(circuit, src, blank)).toBe(
+      'カラーライトの右下のマスにはセルを置けません'
+    );
+    expect(validateWireAddition(circuit, blank, src)).toBe(
+      'カラーライトの右下のマスにはセルを置けません'
+    );
+  });
+
+  it('ライトのセル・cell_color3_light の端子・コンポーネントのないセルへのワイヤは許可する', () => {
+    expect(validateWireAddition(circuit, src, { x: 3, y: 0 })).toBeNull();
+    expect(validateWireAddition(circuit, src, { x: 11, y: 10 })).toBeNull();
+    expect(validateWireAddition(circuit, src, { x: 9, y: 9 })).toBeNull();
   });
 });
 
@@ -264,6 +288,24 @@ describe('planPaste / applyPaste', () => {
     const plan = planPaste(circuit, MAIN, clipboard, { x: 0, y: 0 });
     assert(!plan.check.ok);
     expect(plan.check.cells).toEqual([{ x: 1, y: 0 }]);
+  });
+
+  it('cell_color3_light の G・B の端子とは重なり、右下のマスには置けない（右下のマスを見ていなかったバグの再現）', () => {
+    const circuit: CircuitJson = {
+      wires: [],
+      components: [{ type: 'cell_color3_light', target: [0, 0] }],
+    };
+    // (1, 0) は G の端子（既存のセル）
+    const onTerminal = planPaste(circuit, MAIN, clipboard, { x: 1, y: 0 });
+    assert(!onTerminal.check.ok);
+    expect(onTerminal.check.cells).toEqual([{ x: 1, y: 0 }]);
+    // (1, 1) は右下のマス、(2, 1) は空き
+    const onBlank = planPaste(circuit, MAIN, clipboard, { x: 1, y: 1 });
+    expect(onBlank.check).toEqual({
+      ok: false,
+      reason: 'カラーライトの右下のマスにはセルを置けません',
+      cells: [{ x: 1, y: 1 }],
+    });
   });
 
   it('モジュールの入出力ポートとは重なる（ポートを見ていなかったバグの再現）', () => {
@@ -477,6 +519,49 @@ describe('validateModulePlacement', () => {
         '出力ポート 0 (1, 0) は入力コンポーネントの出力先です'
       );
     }
+  });
+
+  it('#6 出力ポートのセルが rand_in / clock の target なら拒否する（入力コンポーネントとして扱っていなかったバグの再現）', () => {
+    const components: ComponentJson[] = [
+      { type: 'rand_in', target: [1, 0] },
+      { type: 'clock', target: [1, 0], interval: '1/2' },
+    ];
+    for (const component of components) {
+      const p = project({ components: [component] });
+      const check = validateModulePlacement(p, MAIN, 'inv', ports(0, 1));
+      expect(check).toEqual({
+        ok: false,
+        reason: '出力ポート 0 (1, 0) は入力コンポーネントの出力先です',
+        cells: [{ x: 1, y: 0 }],
+      });
+    }
+  });
+
+  it('入力・出力ポートが cell_color3_light の右下のマスなら拒否する（右下のマスを見ていなかったバグの再現）', () => {
+    // 右下のマスは (1, 1)
+    const p = project({
+      components: [{ type: 'cell_color3_light', target: [0, 0] }],
+    });
+    for (const [inX, outX] of [
+      [1, 3],
+      [-1, 1],
+    ]) {
+      const check = validateModulePlacement(
+        p,
+        MAIN,
+        'inv',
+        ports(inX, outX, 1)
+      );
+      expect(check).toEqual({
+        ok: false,
+        reason: 'カラーライトの右下のマスにはセルを置けません',
+        cells: [{ x: 1, y: 1 }],
+      });
+    }
+    // 端子（(1, 0) は G）には置ける
+    expect(validateModulePlacement(p, MAIN, 'inv', ports(1, 3))).toEqual({
+      ok: true,
+    });
   });
 
   it('#6 定義の中では、定義の components のボタンを見る', () => {

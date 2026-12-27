@@ -24,3 +24,17 @@ export const COLOR3_NAME: Record<Color3Index, string> = {
 export function color3Of(r: boolean, g: boolean, b: boolean): Color3Index {
   return ((r ? 4 : 0) + (g ? 2 : 0) + (b ? 1 : 0)) as Color3Index;
 }
+
+/** cell_color3_light の 3 端子（R・G・B）の座標。左上が R */
+export function color3TerminalCells(x: number, y: number): [number, number][] {
+  return [
+    [x, y],
+    [x + 1, y],
+    [x, y + 1],
+  ];
+}
+
+/** cell_color3_light の右下（端子のないマス）の座標 */
+export function color3BlankCell(x: number, y: number): [number, number] {
+  return [x + 1, y + 1];
+}

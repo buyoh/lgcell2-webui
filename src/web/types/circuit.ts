@@ -74,6 +74,9 @@ export interface SubPorts {
   outputPorts: Pos[];
 }
 
+/** コンポーネントの種類（core の ComponentJson の type）。定義の DefComponentJson はこの部分集合 */
+export type ComponentKind = ComponentJson['type'];
+
 /** UI パーツの JSON（core の ComponentJson のうち、webui が編集する 4 種類） */
 export type UiPartJson = Extract<
   ComponentJson,

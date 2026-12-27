@@ -178,6 +178,22 @@ describe('parseCircuit', () => {
     ]);
   });
 
+  it('cell_color3_light は R・G・B の 3 端子がセルになり、右下のマスはならない（R しかセルにしなかったバグの再現）', () => {
+    const circuit = parseCircuit({
+      wires: [],
+      components: [{ type: 'cell_color3_light', target: [2, 3] }],
+    });
+    expect(circuit.cells).toHaveLength(3);
+    expect(circuit.cells).toEqual(
+      expect.arrayContaining([
+        { x: 2, y: 3 },
+        { x: 3, y: 3 },
+        { x: 2, y: 4 },
+      ])
+    );
+    expect(circuit.cells).not.toContainEqual({ x: 3, y: 4 });
+  });
+
   it('instance 付きの tester の target（インスタンスのローカル座標）はセルにしない', () => {
     const circuit = parseCircuit({
       wires: [],

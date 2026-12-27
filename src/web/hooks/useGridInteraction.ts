@@ -379,7 +379,7 @@ export function useGridInteraction(
         const dst = pos;
         if (!(src.x === dst.x && src.y === dst.y)) {
           if (mode === 'positive' || mode === 'negative') {
-            const error = validateWireAddition(circuitInput, dst);
+            const error = validateWireAddition(circuitInput, src, dst);
             if (error !== null) {
               onEditError?.(error);
             } else {

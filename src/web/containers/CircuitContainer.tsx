@@ -88,7 +88,7 @@ import {
 import {
   moveUiPart,
   placeUiPart,
-  removeUiPartsAt,
+  removeComponentsAt,
 } from '../services/ui-part-operations';
 import type { CircuitRef, Pos, UiPartKind } from '../types/circuit';
 import {
@@ -431,29 +431,29 @@ export function CircuitContainer({
     [paste.start]
   );
 
-  // ワイヤの削除に続けて、選択したセルの UI パーツを取り除く。どちらかが変われば書き戻す
-  const deleteWithParts = useCallback(
+  // ワイヤの削除に続けて、選択したセルを作るコンポーネント（全種類）を取り除く。どちらかが変われば書き戻す
+  const deleteWithComponents = useCallback(
     (deleteWires: (input: CircuitJson, cells: Pos[]) => CircuitJson | null) => {
       if (viewSelectedCells.length === 0 || readOnly) return;
       const afterWires = deleteWires(circuitInput, viewSelectedCells);
       const base = afterWires ?? circuitInput;
-      const afterParts = removeUiPartsAt(base, viewSelectedCells);
-      const updated = afterParts ?? afterWires;
+      const afterComponents = removeComponentsAt(base, viewSelectedCells);
+      const updated = afterComponents ?? afterWires;
       if (updated !== null) setCircuitInput(updated);
     },
     [viewSelectedCells, circuitInput, setCircuitInput, readOnly]
   );
 
-  // 削除（選択の中のワイヤと、選択したセルの UI パーツ）
+  // 削除（選択の中のワイヤと、選択したセルのコンポーネント）
   const handleDelete = useCallback(
-    () => deleteWithParts(deleteSelectedWires),
-    [deleteWithParts]
+    () => deleteWithComponents(deleteSelectedWires),
+    [deleteWithComponents]
   );
 
-  // 関連するWireも削除（選択に関わるワイヤと、選択したセルの UI パーツ）
+  // 関連するWireも削除（選択に関わるワイヤと、選択したセルのコンポーネント）
   const handleDeleteWithRelated = useCallback(
-    () => deleteWithParts(deleteRelatedWires),
-    [deleteWithParts]
+    () => deleteWithComponents(deleteRelatedWires),
+    [deleteWithComponents]
   );
 
   // サイドバーの「開いている」印は編集タブだけを数える（インスタンスタブは定義を編集しない）

@@ -176,6 +176,36 @@ describe('useSimulation', () => {
     expect(result.current.getInstanceError('inst')).toBeNull();
   });
 
+  it('インスタンスタブで、定義の cell_color3_light の G・B の端子の値も getInstanceCell で読む（target しか読まなかったバグの再現）', () => {
+    const project: CircuitJson = {
+      ...withModule,
+      defs: {
+        inv: {
+          ...withModule.defs!.inv,
+          // 端子 (1, 1)・(2, 1)・(1, 2)
+          components: [{ type: 'cell_color3_light', target: [1, 1] }],
+        },
+      },
+    };
+    const factory = new SimulatorFactoryStub().withInstanceCells({
+      inv0: { '1,1': true, '2,1': false, '1,2': true },
+    });
+    const store = setupStore(
+      [makePanel('inst', { main: false, id: 'inv' }, ['inv0'])],
+      project
+    );
+    const { result } = renderSimulation(factory, store);
+
+    act(() => {
+      result.current.start();
+    });
+
+    const cells = result.current.getCellStates('inst');
+    expect(cells.get('1,1')).toBe(true);
+    expect(cells.get('2,1')).toBe(false);
+    expect(cells.get('1,2')).toBe(true);
+  });
+
   it('開始後に追加したインスタンスのタブは値を空にし、stale を返す', () => {
     // シミュレータは inv0 を知らない（instanceCells にない → unknown-instance）
     const factory = new SimulatorFactoryStub();

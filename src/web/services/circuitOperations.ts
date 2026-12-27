@@ -28,7 +28,12 @@ import {
   type ModuleLayout,
   type ModulePorts,
 } from '../utils/module-geometry';
-import { componentTargetKeys, inputTargetKeys } from './ui-part-operations';
+import {
+  COLOR3_BLANK_ERROR,
+  color3BlankKeys,
+  componentCellKeys,
+  inputTargetKeys,
+} from './ui-part-operations';
 import { existingCellKeys } from './circuitParser';
 
 export type { ClipboardData };
@@ -60,15 +65,26 @@ export function addWire(
 }
 
 /**
- * ワイヤの追加の検証。dst が入力コンポーネント（generator・ボタン）の target ならエラーを返す。
- * ボタンを置いた後でワイヤを入れると、core がシミュレータの生成を拒否する（input-target-has-incoming-wires）ため
+ * ワイヤの追加の検証。
+ * - dst が入力コンポーネント（generator・ボタン・rand_in・clock）の target ならエラーを返す。
+ *   入力コンポーネントを置いた後でワイヤを入れると、core がシミュレータの生成を拒否する（input-target-has-incoming-wires）ため
+ * - src / dst が cell_color3_light の右下のマスならエラーを返す（core の color-light-blank-occupied）
+ *
+ * バグ修正: 旧実装は dst だけを受け取り、generator とボタンの target しか確かめなかった。
+ * rand_in / clock の target にワイヤを引け、cell_color3_light の右下のマス（セルではないので既存の判定に掛からない）を
+ * 端点にできた。入力コンポーネントの集合を広げ（INPUT_COMPONENT_TYPES）、src も受け取って右下のマスを確かめる
  */
 export function validateWireAddition(
   circuitInput: CircuitJson,
+  src: Pos,
   dst: Pos
 ): string | null {
+  const blank = color3BlankKeys(circuitInput);
+  if (blank.has(posKey(src.x, src.y)) || blank.has(posKey(dst.x, dst.y))) {
+    return COLOR3_BLANK_ERROR;
+  }
   if (inputTargetKeys(circuitInput).has(posKey(dst.x, dst.y))) {
-    return 'ボタン・ジェネレータのセルにはワイヤを入力できません';
+    return '入力コンポーネントのセルにはワイヤを入力できません';
   }
   return null;
 }
@@ -209,7 +225,11 @@ export function planPaste(
  * 方針: 貼り付けでは既存のセルにつながない。既存のセル（グリッドに描くセルと同じ。モジュール・定義のポートを含む）と
  * 重なる位置には置けない。ポートへのワイヤには仕様上合法なものもあるが、貼り付けで意図せずつながると気付きにくく、
  * 出力ポートへの入力ワイヤなどは core のエラーになるため。定義の中では帯の外にも置けない。
+ * cell_color3_light の右下のマス（セルではない）にも置けない。
  * 最終的な正しさは CircuitValidator（core）が判定する
+ *
+ * バグ修正: 旧実装は既存のセルとの重なりだけを見ていた。cell_color3_light の右下のマスはセルではないので、
+ * そこへ貼り付けられ、core の color-light-blank-occupied になった。右下のマス（color3BlankKeys）との重なりも拒否する
  */
 export function validatePaste(
   project: CircuitJson,
@@ -226,6 +246,9 @@ export function validatePaste(
       overlapping
     );
   }
+  const blank = color3BlankKeys(body);
+  const onBlank = cells.filter((c) => blank.has(posKey(c.x, c.y)));
+  if (onBlank.length > 0) return rejected(COLOR3_BLANK_ERROR, onBlank);
 
   if (!host.main) {
     const def = getDef(project, host.id);
@@ -353,7 +376,7 @@ export function validateModulePlacement(
     }
   }
 
-  // #6 入力コンポーネント（generator・ボタン）の target（module-output-is-input-target）
+  // #6 入力コンポーネント（generator・ボタン・rand_in・clock）の target（module-output-is-input-target）
   const inputTargets = inputTargetKeys(body);
   for (const [i, key] of outKeys.entries()) {
     if (inputTargets.has(key)) {
@@ -363,6 +386,14 @@ export function validateModulePlacement(
       );
     }
   }
+
+  // cell_color3_light の右下のマス（color-light-blank-occupied）。
+  // バグ修正: 右下のマスはセルではないので、旧実装ではどのポートの判定にも掛からず置けた。ポートが乗れば拒否する
+  const blank = color3BlankKeys(body);
+  const onBlank = [...ports.in, ...ports.out].find(([x, y]) =>
+    blank.has(posKey(x, y))
+  );
+  if (onBlank) return rejected(COLOR3_BLANK_ERROR, [toPos(onBlank)]);
 
   // #7・#8 定義の中では帯の中に置く（sub-cell-outside-band）。
   // 中のモジュールの入力を定義の入力に、出力を定義の出力にする重なり（同じ向き）だけは帯の外でも許可する
@@ -419,8 +450,8 @@ export function addModule(
 
 /**
  * index のモジュールのポートセルのうち、ほかのものと共有しているセルの集合（posKey）。
- * 共有の相手: ほかのモジュールのポート、コンポーネント（generator / tester / ボタン / cell_light）の target、
- * host が定義ならその定義のポート（in / out）と、定義の components の target。
+ * 共有の相手: ほかのモジュールのポート、コンポーネントが作るセル（componentCells。cell_color3_light は 3 端子）、
+ * host が定義ならその定義のポート（in / out）と、定義の components が作るセル。
  * 回路の本体には定義の in / out が含まれないので、project と host を受け取る
  */
 export function sharedCellsOf(
@@ -431,7 +462,7 @@ export function sharedCellsOf(
   const body = resolveCircuitInput(project, host);
   const m = body.modules?.[index];
   if (!m) return new Set();
-  const others = componentTargetKeys(body);
+  const others = componentCellKeys(body);
   (body.modules ?? []).forEach((other, i) => {
     if (i === index) return;
     for (const [x, y] of [...other.in, ...other.out]) others.add(posKey(x, y));

@@ -9,11 +9,12 @@ import type {
 } from '../types/circuit';
 import { posKey } from '../utils/gridGeometry';
 import { moduleBox, toPos } from '../utils/module-geometry';
-import { componentTargetKeys, toUiParts } from './ui-part-operations';
+import { componentCellKeys, toUiParts } from './ui-part-operations';
 
 /**
  * 回路の本体にあるセルのキー（"x,y"）の集合。グリッドに描くセルと同じ。
- * ワイヤの端点、モジュールの入出力ポート、コンポーネントの target、subPorts を渡せば定義の入出力ポート。
+ * ワイヤの端点、モジュールの入出力ポート、コンポーネントが作るセル（componentCells）、subPorts を渡せば定義の入出力ポート。
+ * cell_color3_light の右下のマスはセルではないので入れない（core とずれる）。
  * 描画（parseCircuit）と貼り付けの判定（validatePaste）で共有し、両者がずれないようにする
  */
 export function existingCellKeys(
@@ -28,10 +29,10 @@ export function existingCellKeys(
   for (const m of input.modules ?? []) {
     for (const [x, y] of [...m.in, ...m.out]) cellSet.add(posKey(x, y));
   }
-  // core はコンポーネントの target のセルを自動で登録するので、それに合わせる
+  // core はコンポーネントが作るセル（target、cell_color3_light は 3 端子）を自動で登録するので、それに合わせる
   // （ワイヤにつながっていないボタンやライトも、セルとして描画・選択できるようにする）。
   // instance 付きの tester の target はインスタンスのローカル座標なので足さない
-  for (const key of componentTargetKeys(input)) cellSet.add(key);
+  for (const key of componentCellKeys(input)) cellSet.add(key);
   if (subPorts) {
     for (const p of [...subPorts.inputPorts, ...subPorts.outputPorts]) {
       cellSet.add(posKey(p.x, p.y));

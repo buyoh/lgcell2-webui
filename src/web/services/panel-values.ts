@@ -8,10 +8,12 @@ import type {
 import type { ConsoleTarget } from '../types/console';
 import { getDef } from '../utils/circuitDefs';
 import { resolveInstancePath } from '../utils/circuitResolver';
+import { color3TerminalCells } from '../utils/color3-light';
 import { getConsole } from '../utils/console-store';
 import { resolveTarget } from '../utils/console-targets';
 import { posKey } from '../utils/gridGeometry';
 import { toSimulatorError, type ISimulator } from './simulationService';
+import { componentCells } from './ui-part-operations';
 
 /*
  * パネル（タブ）ごとの表示値の計算。useSimulation はシミュレータの寿命・タイマー・ボタンだけを持ち、
@@ -54,17 +56,18 @@ export function cellRefKey(instance: string, x: number, y: number): string {
 export function targetCells(target: ConsoleTarget): [number, number][] {
   const [x, y] = target.target;
   return target.kind === 'cell_color3_light'
-    ? [
-        [x, y],
-        [x + 1, y],
-        [x, y + 1],
-      ]
+    ? color3TerminalCells(x, y)
     : [[x, y]];
 }
 
 const EMPTY: CellStateMap = new Map();
 
-/** 定義の本体のセル（ワイヤの端点・定義のポート・中のモジュールのポート・コンポーネントの target） */
+/**
+ * 定義の本体のセル（ワイヤの端点・定義のポート・中のモジュールのポート・コンポーネントが作るセル）。
+ *
+ * バグ修正: 旧実装はコンポーネントの target だけを足していたので、cell_color3_light の G・B の端子の値を
+ * インスタンスタブで読まなかった。コンポーネントが作るセルを componentCells（描画と同じ規則）で求める
+ */
 function defBodyCells(
   project: CircuitJson,
   defName: string
@@ -79,7 +82,7 @@ function defBodyCells(
   }
   [...def.in, ...def.out].forEach(add);
   for (const m of def.modules ?? []) [...m.in, ...m.out].forEach(add);
-  for (const c of def.components ?? []) add(c.target);
+  for (const c of def.components ?? []) componentCells(c).forEach(add);
   return [...cells.values()];
 }
 
