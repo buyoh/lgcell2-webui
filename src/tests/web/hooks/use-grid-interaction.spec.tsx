@@ -195,12 +195,28 @@ describe('useGridInteraction', () => {
       expect(result.current.selectedCells).toEqual([]);
     });
 
-    it('place-part モードでは、セルの有無を問わず onPlacePart が呼ばれる', () => {
+    it('place-part モードでは、ワイヤのないマスでも onPlacePart が呼ばれる', () => {
       const onPlacePart = vi.fn();
       const { clickCell } = setup('place-part', { onPlacePart });
-      clickCell(7, 8, false);
+      clickCell(7, 8);
       expect(onPlacePart).toHaveBeenCalledWith({ x: 7, y: 8 });
     });
+
+    // バグ修正: マスの外（SVG の背景）のクリックの座標はダミー値 (0, 0)。配置モードでそこに置いていた
+    it.each([
+      ['place-part', 'onPlacePart'],
+      ['place-sub', 'onPlaceModule'],
+      ['place-input-port', 'onPlaceInputPort'],
+      ['place-output-port', 'onPlaceOutputPort'],
+    ] as const)(
+      '%s モードでマスの外をクリックしても %s を呼ばない',
+      (mode, handler) => {
+        const callback = vi.fn();
+        const { clickCell } = setup(mode, { [handler]: callback });
+        clickCell(0, 0, false);
+        expect(callback).not.toHaveBeenCalled();
+      }
+    );
 
     it('Positive モードでボタンのセルを dst にすると onEditError が呼ばれ、回路は変わらない', () => {
       const onEditError = vi.fn();

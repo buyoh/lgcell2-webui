@@ -321,6 +321,22 @@ describe('CircuitContainer', () => {
       expect(store.get(projectAtom)).toBe(project);
     });
 
+    // バグ修正: マスからマスへドラッグして離すと click が SVG に届き、ダミー座標 (0, 0) に置こうとしていた
+    it('マスからマスへドラッグして離しても（click が SVG の背景に届いても）、(0, 0) に置かない', () => {
+      const store = withMode(createStore(), 'place-part');
+      const project: CircuitJson = {
+        wires: [{ s: [1, 0], d: [0, 0], k: 'p' }],
+      };
+      store.set(projectAtom, project);
+      renderContainer(store);
+
+      const svg = document.querySelector('[data-cell="1,0"]')!.closest('svg')!;
+      fireEvent.click(svg);
+
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(store.get(projectAtom)).toBe(project);
+    });
+
     it('サブ回路のタブでは置けない', () => {
       const project: CircuitJson = {
         wires: [],

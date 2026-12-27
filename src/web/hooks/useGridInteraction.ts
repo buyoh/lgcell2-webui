@@ -345,6 +345,12 @@ export function useGridInteraction(
         return;
       }
 
+      // バグ修正: マスの外（SVG の背景）のクリックの座標はダミー値 (0, 0) なのに、配置モードではそのまま
+      // (0, 0) に置いていた。配置モードではマスを押して別のマスで離すと click が共通の祖先の SVG に届くため、
+      // ドラッグするだけで (0, 0) にパーツを置く・外す、あるいは「ボタンのセルにはワイヤを入力できません」を出していた。
+      // マスの外のクリックは、配置モードでは無視する
+      if (!cellExists && mode.startsWith('place-')) return;
+
       if (mode === 'place-sub') {
         onPlaceModule?.(pos);
         return;
