@@ -5,8 +5,7 @@
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: $sidebar-width;
-  min-width: $sidebar-width;
+  // 幅は包む ResizablePanel が決める
   background-color: $surface-dark-sunken;
   border-right: $border-width solid $border-on-dark;
   overflow-y: auto;

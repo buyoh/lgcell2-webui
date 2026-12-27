@@ -2,8 +2,7 @@
 @use 'tokens' as *;
 
 .inspector {
-  width: $inspector-width;
-  min-width: $inspector-width;
+  // 幅は包む ResizablePanel が決める
   padding: $space-3;
   overflow-y: auto;
   background-color: $surface-inspector;

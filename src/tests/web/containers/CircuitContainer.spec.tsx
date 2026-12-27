@@ -1763,3 +1763,36 @@ describe('CircuitContainer（UI パーツのドラッグ）', () => {
     expect(store.get(projectAtom).components).toEqual(project.components);
   });
 });
+
+describe('左右の領域の幅の変更', () => {
+  it('サイドバーと Inspector の境界をドラッグして幅を変えられる', () => {
+    renderContainer(createStore());
+    const sidebarHandle = screen.getByRole('separator', {
+      name: 'サイドバーの幅',
+    });
+    const inspectorHandle = screen.getByRole('separator', {
+      name: 'Inspector の幅',
+    });
+    // 境界のハンドルは、幅を変える領域（サイドバー・Inspector）と同じ枠の中にある
+    expect(
+      within(sidebarHandle.parentElement!).getByRole('navigation', {
+        name: '回路一覧',
+      })
+    ).toBeDefined();
+    expect(
+      within(inspectorHandle.parentElement!).getByRole('complementary', {
+        name: 'Inspector',
+      })
+    ).toBeDefined();
+
+    fireEvent.pointerDown(sidebarHandle, { button: 0, clientX: 180 });
+    fireEvent.pointerMove(sidebarHandle, { clientX: 260 });
+    fireEvent.pointerUp(sidebarHandle, { clientX: 260 });
+    expect(sidebarHandle).toHaveAttribute('aria-valuenow', '260');
+
+    fireEvent.pointerDown(inspectorHandle, { button: 0, clientX: 800 });
+    fireEvent.pointerMove(inspectorHandle, { clientX: 700 });
+    fireEvent.pointerUp(inspectorHandle, { clientX: 700 });
+    expect(inspectorHandle).toHaveAttribute('aria-valuenow', '340');
+  });
+});

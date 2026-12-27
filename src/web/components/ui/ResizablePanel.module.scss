@@ -1,0 +1,63 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+// 幅は style で指定する。中身（サイドバー・Inspector）は残りいっぱいに広げる
+.panel {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+// 境界の上に重ねる当たり判定。半分を隣の領域にはみ出させ、レイアウトの幅を取らない
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: $z-resize-handle;
+  width: $resize-handle-hit-width;
+  cursor: col-resize;
+  touch-action: none;
+
+  // 見た目の線は中央の細い帯だけ。hover・ドラッグ中・キーボードのフォーカス中に表示する
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: $resize-handle-line-width;
+    transform: translateX(-50%);
+    background-color: transparent;
+    transition: background-color $duration-base;
+  }
+
+  &:hover::after,
+  &[data-dragging]::after,
+  &:focus-visible::after {
+    background-color: $resize-handle-active;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.handleStart {
+  right: calc(#{$resize-handle-hit-width} / -2);
+}
+
+.handleEnd {
+  left: calc(#{$resize-handle-hit-width} / -2);
+}

@@ -52,12 +52,12 @@ $duration-base: 0.15s;
 $duration-slow: 0.2s;
 
 // ===== 重なり順（DOM 順に依存しない） =====
+$z-resize-handle: 10; // 左右の領域の境界のハンドル（隣の領域に重ねる）
 $z-popover: 100;   // コンテキストメニュー
 $z-modal:   200;   // ダイアログ
 $z-toast:   300;   // エラー通知
 
 // ===== レイアウト寸法 =====
-$sidebar-width:        180px;
 $tab-bar-height:       32px;
 $tab-bar-scrollbar:    4px;
 $menu-min-width:       200px;
@@ -71,7 +71,6 @@ $size-input-width:     60px;      // Toolbar の Size 入力
 $tick-min-width:       80px;      // 実行パネルの Tick 表示
 $toast-offset:         $space-4;  // トーストの画面端からの距離
 $toast-enter-shift:    $space-2;  // トースト表示時のフェードの移動量
-$inspector-width:      240px;     // Inspector の幅
 $problems-panel-max-height: 160px; // 問題パネルの展開時の最大の高さ
 $problems-circuit-min-width: 96px; // 問題パネルの回路名の列
 $problems-pos-min-width: 56px;     // 問題パネルの座標の列
@@ -79,6 +78,10 @@ $breadcrumb-height:    28px;      // パンくずの高さ
 $project-name-max-width: 320px;   // ヘッダーのプロジェクト名（超えたら省略）
 $file-dialog-list-width: 400px;   // サンプル・ブラウザ保存の一覧の幅
 $file-dialog-list-max-height: 50vh; // 同・最大の高さ（超えたらスクロール）
+$resize-handle-hit-width: 6px;     // 左右の領域の境界のハンドルの当たり判定
+$resize-handle-line-width: 2px;    // 同・hover / ドラッグ中に表示する線
+// サイドバー・Inspector の幅（初期・最小・最大）はドラッグで変わり、TS で計算するので
+// containers/CircuitContainer.tsx の定数（SIDEBAR_WIDTH・INSPECTOR_WIDTH）だけに置く
 
 // ===== SVG 描画 =====
 $svg-stroke-thin:     1;

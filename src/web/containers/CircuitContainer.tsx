@@ -78,6 +78,7 @@ import { DeleteDefDialog } from '../components/DeleteDefDialog';
 import type { DefSummary } from '../components/CircuitListSidebar';
 import { PaneContainer } from './PaneContainer';
 import { InspectorContainer } from './InspectorContainer';
+import { ResizablePanel } from '../components/ui/ResizablePanel';
 import {
   collectSelectedWires,
   copySelection,
@@ -105,6 +106,14 @@ import {
 } from '../utils/circuitDefs';
 import { planPlacement } from '../hooks/use-placement-preview';
 import styles from './CircuitContainer.module.scss';
+
+/**
+ * 左のサイドバー（回路・コンソールの一覧）の幅（px）。境界のドラッグで最小〜最大の間で変わる。
+ * 最大は左右の合計（780px）が 1280px 幅の画面でもエディタを 500px 程度残すように決める
+ */
+const SIDEBAR_WIDTH = { initial: 180, min: 120, max: 360 };
+/** 右の Inspector の幅（px） */
+const INSPECTOR_WIDTH = { initial: 240, min: 180, max: 420 };
 
 export interface CircuitContainerProps {
   /**
@@ -636,26 +645,34 @@ export function CircuitContainer({
         disabledReason={activeConsolePanel ? CONSOLE_TAB_REASON : undefined}
       />
       <div className={styles.body}>
-        <CircuitListSidebar
-          circuitRefs={circuitRefs}
-          activeCircuitRef={activeCircuitRef}
-          openCircuitRefs={openCircuitRefs}
-          onCircuitSelect={handleCircuitSelect}
-          onAddSubCircuit={handleOpenAddSubCircuit}
-          onDeleteSubCircuit={defManagement.requestDelete}
-          defSummaries={defSummaries}
-          hasProblem={hasProblem}
+        <ResizablePanel
+          side="start"
+          initialWidth={SIDEBAR_WIDTH.initial}
+          minWidth={SIDEBAR_WIDTH.min}
+          maxWidth={SIDEBAR_WIDTH.max}
+          handleLabel="サイドバーの幅"
         >
-          <ConsoleListSection
-            consoles={consoleManagement.consoles}
-            activeConsoleRef={consoleManagement.activeConsoleRef}
-            openConsoleRefs={consoleManagement.openConsoleRefs}
-            onSelect={consoleManagement.open}
-            onAdd={consoleManagement.add}
-            onRemove={consoleManagement.requestRemove}
-            hasProblem={consoleManagement.hasProblem}
-          />
-        </CircuitListSidebar>
+          <CircuitListSidebar
+            circuitRefs={circuitRefs}
+            activeCircuitRef={activeCircuitRef}
+            openCircuitRefs={openCircuitRefs}
+            onCircuitSelect={handleCircuitSelect}
+            onAddSubCircuit={handleOpenAddSubCircuit}
+            onDeleteSubCircuit={defManagement.requestDelete}
+            defSummaries={defSummaries}
+            hasProblem={hasProblem}
+          >
+            <ConsoleListSection
+              consoles={consoleManagement.consoles}
+              activeConsoleRef={consoleManagement.activeConsoleRef}
+              openConsoleRefs={consoleManagement.openConsoleRefs}
+              onSelect={consoleManagement.open}
+              onAdd={consoleManagement.add}
+              onRemove={consoleManagement.requestRemove}
+              hasProblem={consoleManagement.hasProblem}
+            />
+          </CircuitListSidebar>
+        </ResizablePanel>
         <div className={styles.editor}>
           <TabBar
             panels={panels}
@@ -734,12 +751,20 @@ export function CircuitContainer({
             )}
           </div>
         </div>
-        <InspectorContainer
-          defManagement={defManagement}
-          moduleOps={moduleOps}
-          getCellStates={getCellStates}
-          tick={status === 'stopped' ? null : currentTick}
-        />
+        <ResizablePanel
+          side="end"
+          initialWidth={INSPECTOR_WIDTH.initial}
+          minWidth={INSPECTOR_WIDTH.min}
+          maxWidth={INSPECTOR_WIDTH.max}
+          handleLabel="Inspector の幅"
+        >
+          <InspectorContainer
+            defManagement={defManagement}
+            moduleOps={moduleOps}
+            getCellStates={getCellStates}
+            tick={status === 'stopped' ? null : currentTick}
+          />
+        </ResizablePanel>
       </div>
       <ProblemsPanel
         problems={problems}
