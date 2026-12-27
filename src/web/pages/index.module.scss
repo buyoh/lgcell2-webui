@@ -17,6 +17,13 @@
   padding: $space-2;
 }
 
+.headerStart {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  min-width: 0;
+}
+
 .title {
   font-size: $font-size-lg;
   font-weight: $font-weight-bold;

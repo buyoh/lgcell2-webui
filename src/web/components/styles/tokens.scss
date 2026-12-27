@@ -76,6 +76,9 @@ $problems-panel-max-height: 160px; // 問題パネルの展開時の最大の高
 $problems-circuit-min-width: 96px; // 問題パネルの回路名の列
 $problems-pos-min-width: 56px;     // 問題パネルの座標の列
 $breadcrumb-height:    28px;      // パンくずの高さ
+$project-name-max-width: 320px;   // ヘッダーのプロジェクト名（超えたら省略）
+$file-dialog-list-width: 400px;   // サンプル・ブラウザ保存の一覧の幅
+$file-dialog-list-max-height: 50vh; // 同・最大の高さ（超えたらスクロール）
 
 // ===== SVG 描画 =====
 $svg-stroke-thin:     1;

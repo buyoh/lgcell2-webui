@@ -1,0 +1,14 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.warning {
+  margin: 0;
+  color: $text-dialog-warning;
+  font-size: $font-size-md;
+}
+
+.errorText {
+  margin: 0;
+  color: $text-dialog-error;
+  font-size: $font-size-md;
+}

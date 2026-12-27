@@ -18,3 +18,7 @@ export const editLockedAtom = atom(
 /** シミュレーション中の編集を拒否した理由 */
 export const SIMULATION_LOCK_REASON =
   'シミュレーション中は編集できません（stop で停止すると編集できます）';
+
+/** シミュレーション中にプロジェクトを開く・新規作成する操作を拒否した理由（SIMULATION_LOCK_REASON に揃える） */
+export const SIMULATION_OPEN_LOCK_REASON =
+  'シミュレーション中は開けません（stop で停止すると開けます）';

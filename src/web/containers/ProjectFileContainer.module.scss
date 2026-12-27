@@ -1,0 +1,23 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.project {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1;
+  min-width: 0;
+  color: $text-project-name;
+  font-size: $font-size-md;
+}
+
+.projectName {
+  max-width: $project-name-max-width;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dirtyMark {
+  color: $project-dirty-mark;
+  font-size: $font-size-xs;
+}

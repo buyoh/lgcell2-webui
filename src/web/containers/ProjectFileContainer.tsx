@@ -1,0 +1,366 @@
+import React, { useRef, useState } from 'react';
+import { useAtomValue, useSetAtom, useStore } from 'jotai';
+import type { CircuitJson } from 'lgcell2-core';
+import {
+  FileMenuButton,
+  type FileOpenAction,
+  type FileSaveAction,
+} from '../components/FileMenuButton';
+import { OpenSampleDialog } from '../components/OpenSampleDialog';
+import { BrowserProjectsDialog } from '../components/BrowserProjectsDialog';
+import { SaveToBrowserDialog } from '../components/SaveToBrowserDialog';
+import { DiscardChangesDialog } from '../components/DiscardChangesDialog';
+import { ErrorPopup } from '../components/ErrorPopup';
+import { useOpenProject } from '../hooks/ProjectSessionContext';
+import { useBeforeUnload } from '../hooks/use-before-unload';
+import {
+  ProjectLoadError,
+  projectLoadErrorMessage,
+  type ProjectFileParser,
+} from '../services/project-file-parser';
+import {
+  PROJECT_FILE_ACCEPT,
+  type TextFilePicker,
+} from '../services/text-file-picker';
+import {
+  toJsonFileName,
+  type TextFileDownloader,
+} from '../services/text-file-downloader';
+import {
+  normalizeProjectName,
+  type ProjectStorage,
+  type ProjectStorageError,
+  type ProjectStorageResult,
+  type StoredProjectMeta,
+} from '../services/project-storage';
+import type { SampleCatalog, SampleEntry } from '../services/sample-catalog';
+import { projectAtom } from '../stores/projectAtom';
+import {
+  defaultSaveName,
+  isDirtyAtom,
+  markSavedAtom,
+  projectDisplayName,
+  projectSourceAtom,
+  type ProjectSource,
+} from '../stores/project-file-atom';
+import {
+  SIMULATION_OPEN_LOCK_REASON,
+  editLockedAtom,
+} from '../stores/simulation-atom';
+import { formatProjectJson } from '../utils/format-project-json';
+import styles from './ProjectFileContainer.module.scss';
+
+/** 失敗の文言（ParseProjectError の文言は projectLoadErrorMessage が作る） */
+export const PROJECT_FILE_MESSAGES = {
+  fileReadFailed: 'ファイルを読み込めませんでした',
+  storageNotFound:
+    '保存したプロジェクトが見つかりません。別のタブで削除された可能性があります',
+  storageUnavailable:
+    'このブラウザでは保存・読み込みができません（プライベートモードなど）',
+  storageQuota: '容量が足りません。不要な保存を削除してください',
+  storageSaveUnavailable: 'このブラウザでは保存できません',
+  sampleLoadFailed:
+    'サンプルを読み込めませんでした。ページを再読み込みしてください',
+  editedDuringLoad: '読み込み中に回路が変更されたため、開くのを中止しました',
+} as const;
+
+/** 新規作成で開く空の回路 */
+const EMPTY_PROJECT: CircuitJson = { wires: [] };
+
+/** 破棄の確認の後に続ける操作 */
+type PendingOpen = FileOpenAction;
+
+/** 開いているダイアログ。2 つのダイアログが同時に開かないよう、1 つの判別共用体で持つ */
+type DialogState =
+  | { kind: 'none' }
+  | { kind: 'sample'; loadingId: string | null }
+  | { kind: 'browser-open'; list: ProjectStorageResult<StoredProjectMeta[]> }
+  | {
+      kind: 'browser-save';
+      /** 開いたときに 1 回だけ取った既存の名前。null なら保存先が使えない */
+      existingNames: string[] | null;
+      error: string | null;
+    }
+  | { kind: 'discard'; then: PendingOpen };
+
+/** ファイル名から拡張子を除く（full_adder.json → full_adder） */
+function stripExtension(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 ? fileName.slice(0, dot) : fileName;
+}
+
+/** 読み込み・削除の失敗の文言 */
+function storageErrorMessage(error: ProjectStorageError): string {
+  return error === 'not-found'
+    ? PROJECT_FILE_MESSAGES.storageNotFound
+    : PROJECT_FILE_MESSAGES.storageUnavailable;
+}
+
+export interface ProjectFileContainerProps {
+  picker: TextFilePicker;
+  downloader: TextFileDownloader;
+  storage: ProjectStorage;
+  parser: ProjectFileParser;
+  catalog: SampleCatalog;
+  /** 保存日時（テストで固定する） */
+  now?: () => Date;
+}
+
+/**
+ * ProjectFileContainer — ヘッダーのファイルメニューとプロジェクト名、各ダイアログ、操作の流れ（破棄の確認 → 読み込み → 検証 → 差し替え）を担う。
+ * 読み書きの実体は注入されたサービス、差し替えは ProjectSession（useOpenProject）が行う。
+ * 差し替えに成功するとこのコンポーネント自身も作り直されるので、その後は setState しない
+ */
+export function ProjectFileContainer({
+  picker,
+  downloader,
+  storage,
+  parser,
+  catalog,
+  now = () => new Date(),
+}: ProjectFileContainerProps): React.ReactNode {
+  const store = useStore();
+  const openProject = useOpenProject();
+  const source = useAtomValue(projectSourceAtom);
+  const isDirty = useAtomValue(isDirtyAtom);
+  const editLocked = useAtomValue(editLockedAtom);
+  const markSaved = useSetAtom(markSavedAtom);
+  const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useBeforeUnload(isDirty);
+
+  // 非同期の読み込みの要求の番号。読み込みを始めるたび・ダイアログを閉じるたびに進め、結果が届いたときに最新でなければ捨てる
+  const requestRef = useRef(0);
+  // 読み込みを始めた時点（破棄の確認に同意した時点、または確認が要らなかった時点）のプロジェクト。
+  // 差し替えの直前に変わっていたら、読み込み中の編集を確認なしに捨てないよう中止する
+  const baseProjectRef = useRef<CircuitJson | null>(null);
+
+  const nextRequest = () => ++requestRef.current;
+  const isLatest = (token: number) => token === requestRef.current;
+
+  const closeDialog = () => {
+    nextRequest();
+    setDialog({ kind: 'none' });
+  };
+
+  /** テキストを検証して差し替える。差し替えたら true（以後 setState しない） */
+  const completeOpen = (text: string, nextSource: ProjectSource): boolean => {
+    const result = parser.parse(text);
+    if (!result.ok) {
+      setErrorMessage(projectLoadErrorMessage(result.error));
+      return false;
+    }
+    if (store.get(projectAtom) !== baseProjectRef.current) {
+      setErrorMessage(PROJECT_FILE_MESSAGES.editedDuringLoad);
+      return false;
+    }
+    if (!openProject(result.project, nextSource)) {
+      setErrorMessage(SIMULATION_OPEN_LOCK_REASON);
+      return false;
+    }
+    return true;
+  };
+
+  /** 破棄の確認の後（または確認が要らないとき）に、選んだ操作を始める */
+  const startOpen = (action: PendingOpen) => {
+    baseProjectRef.current = store.get(projectAtom);
+    switch (action) {
+      case 'new':
+        if (!openProject(EMPTY_PROJECT, { kind: 'new' })) {
+          setDialog({ kind: 'none' });
+          setErrorMessage(SIMULATION_OPEN_LOCK_REASON);
+        }
+        return;
+      case 'file': {
+        setDialog({ kind: 'none' });
+        const token = nextRequest();
+        // ユーザー操作（メニュー・確認のボタンのクリック）の中で呼ぶ
+        picker.pick(PROJECT_FILE_ACCEPT).then(
+          (file) => {
+            if (!file || !isLatest(token)) return;
+            completeOpen(file.text, {
+              kind: 'file',
+              name: stripExtension(file.name),
+            });
+          },
+          (e: unknown) => {
+            if (!isLatest(token)) return;
+            setErrorMessage(
+              e instanceof ProjectLoadError
+                ? projectLoadErrorMessage(e.error)
+                : PROJECT_FILE_MESSAGES.fileReadFailed
+            );
+          }
+        );
+        return;
+      }
+      case 'browser':
+        nextRequest();
+        setDialog({ kind: 'browser-open', list: storage.list() });
+        return;
+      case 'sample':
+        nextRequest();
+        setDialog({ kind: 'sample', loadingId: null });
+        return;
+    }
+  };
+
+  const handleOpen = (action: FileOpenAction) => {
+    if (editLocked) return;
+    if (isDirty) {
+      setDialog({ kind: 'discard', then: action });
+      return;
+    }
+    startOpen(action);
+  };
+
+  const openFromBrowser = (name: string) => {
+    nextRequest();
+    const loaded = storage.load(name);
+    if (!loaded.ok) {
+      setErrorMessage(storageErrorMessage(loaded.error));
+      return;
+    }
+    completeOpen(loaded.value, { kind: 'browser', name });
+  };
+
+  const removeFromBrowser = (name: string) => {
+    const removed = storage.remove(name);
+    if (!removed.ok) setErrorMessage(storageErrorMessage(removed.error));
+    setDialog({ kind: 'browser-open', list: storage.list() });
+  };
+
+  const openSample = (entry: SampleEntry) => {
+    // 読み込み中は、ほかの項目を選んでも無視する
+    if (dialog.kind !== 'sample' || dialog.loadingId !== null) return;
+    const token = nextRequest();
+    setDialog({ kind: 'sample', loadingId: entry.id });
+    const stopLoading = () =>
+      setDialog((d) =>
+        d.kind === 'sample' ? { kind: 'sample', loadingId: null } : d
+      );
+    catalog.loadText(entry.id).then(
+      (text) => {
+        if (!isLatest(token)) return;
+        const replaced = completeOpen(text, {
+          kind: 'sample',
+          id: entry.id,
+          title: entry.title,
+        });
+        if (!replaced) stopLoading();
+      },
+      () => {
+        if (!isLatest(token)) return;
+        setErrorMessage(PROJECT_FILE_MESSAGES.sampleLoadFailed);
+        stopLoading();
+      }
+    );
+  };
+
+  const handleSave = (action: FileSaveAction) => {
+    if (action === 'file') {
+      const fileName = toJsonFileName(defaultSaveName(source));
+      downloader.download(fileName, formatProjectJson(store.get(projectAtom)));
+      // ブラウザのダウンロードの成否・取り消しは検出できないので、始めた時点で保存したとみなす
+      markSaved({ kind: 'file', name: stripExtension(fileName) });
+      return;
+    }
+    const listed = storage.list();
+    setDialog({
+      kind: 'browser-save',
+      existingNames: listed.ok ? listed.value.map((m) => m.name) : null,
+      error: null,
+    });
+  };
+
+  const saveToBrowser = (name: string) => {
+    const key = normalizeProjectName(name);
+    const saved = storage.save(
+      key,
+      JSON.stringify(store.get(projectAtom)),
+      now()
+    );
+    if (saved.ok) {
+      markSaved({ kind: 'browser', name: key });
+      setDialog({ kind: 'none' });
+      return;
+    }
+    setDialog((d) =>
+      d.kind === 'browser-save'
+        ? {
+            ...d,
+            error:
+              saved.error === 'quota'
+                ? PROJECT_FILE_MESSAGES.storageQuota
+                : PROJECT_FILE_MESSAGES.storageSaveUnavailable,
+          }
+        : d
+    );
+  };
+
+  const name = projectDisplayName(source);
+
+  return (
+    <>
+      <FileMenuButton
+        openDisabledReason={
+          editLocked ? SIMULATION_OPEN_LOCK_REASON : undefined
+        }
+        onOpen={handleOpen}
+        onSave={handleSave}
+      />
+      <span
+        role="group"
+        aria-label={isDirty ? `${name}（未保存の変更あり）` : name}
+        className={styles.project}
+      >
+        <span className={styles.projectName} title={name}>
+          {name}
+        </span>
+        {isDirty && (
+          <span aria-hidden="true" className={styles.dirtyMark}>
+            ●
+          </span>
+        )}
+      </span>
+      {dialog.kind === 'discard' && (
+        <DiscardChangesDialog
+          onCancel={() => setDialog({ kind: 'none' })}
+          onConfirm={() => startOpen(dialog.then)}
+        />
+      )}
+      {dialog.kind === 'sample' && (
+        <OpenSampleDialog
+          listSamples={() => catalog.list()}
+          loadingId={dialog.loadingId}
+          onSelect={openSample}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog.kind === 'browser-open' && (
+        <BrowserProjectsDialog
+          list={dialog.list}
+          onOpen={openFromBrowser}
+          onRemove={removeFromBrowser}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog.kind === 'browser-save' && (
+        <SaveToBrowserDialog
+          initialName={defaultSaveName(source)}
+          existingNames={dialog.existingNames}
+          saveError={dialog.error}
+          onSave={saveToBrowser}
+          onClose={closeDialog}
+        />
+      )}
+      {errorMessage && (
+        <ErrorPopup
+          message={errorMessage}
+          onClose={() => setErrorMessage(null)}
+        />
+      )}
+    </>
+  );
+}
