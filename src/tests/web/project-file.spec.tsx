@@ -116,17 +116,6 @@ function chooseMenu(item: string): void {
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 }
 
-/** ヘッダーのプロジェクト名（未保存の印つきのアクセシブルな名前） */
-function projectLabel(): string {
-  return (
-    document
-      .querySelector(
-        '[role="group"][aria-label]:not([aria-label="削除の確認"])'
-      )
-      ?.getAttribute('aria-label') ?? ''
-  );
-}
-
 function expectProjectName(name: string, dirty = false): void {
   expect(
     screen.getByRole('group', {
@@ -350,6 +339,22 @@ describe('プロジェクトの差し替え', () => {
     expectError(SIMULATION_OPEN_LOCK_REASON);
   });
 
+  it('ファイルの読み込み中に新規作成して編集したら、届いた古い読み込みで差し替わらない', async () => {
+    // バグの再現: 新規作成で作り直された古いコンテナの読み込みが「最新」のまま残り、新しいプロジェクトを確認なしに差し替えていた
+    const { probe, picker } = renderApp();
+    const pending = picker.willWait();
+    chooseMenu('ファイルを開く…');
+    chooseMenu('新規作成');
+    edit(probe);
+    const edited = probe.store.get(projectAtom);
+
+    pending.resolve({ name: 'full_adder.json', text: FULL_ADDER_TEXT });
+    await flush();
+
+    expect(probe.store.get(projectAtom)).toBe(edited);
+    expectProjectName('無題', true);
+  });
+
   it('非同期の読み込みの間に回路を編集したら、差し替えずに中止の旨を出す', async () => {
     const { probe, picker } = renderApp();
     const pending = picker.willWait();
@@ -444,7 +449,7 @@ describe('ファイル', () => {
     ).toBeInTheDocument();
   });
 
-  it('ファイルに保存: <名前>.json と整形済みのテキストが渡り、未保存の印が消える。新規のときは untitled.json', async () => {
+  it('ファイルに保存: <名前>.json と整形済みのテキストが渡り、未保存の印が消える。新規のときは untitled.json（名前は無題のまま）', async () => {
     const { probe, picker, downloader } = renderApp();
     edit(probe);
     expectProjectName('無題', true);
@@ -455,11 +460,21 @@ describe('ファイル', () => {
         text: formatProjectJson(probe.store.get(projectAtom)),
       },
     ]);
-    expectProjectName('untitled');
+    expectProjectName('無題');
 
     await openFile(picker, 'full_adder.json', FULL_ADDER_TEXT);
     chooseMenu('ファイルに保存');
     expect(downloader.downloads.at(-1)?.fileName).toBe('full_adder.json');
+  });
+
+  it('ファイルに保存しても出どころは変わらない（ファイル名に使えない文字の置き換えはダウンロードのファイル名だけ）', () => {
+    const { downloader } = renderApp();
+    saveToBrowser('a/b');
+    chooseMenu('ファイルに保存');
+    expect(downloader.downloads.at(-1)?.fileName).toBe('a_b.json');
+    expectProjectName('a/b');
+    chooseMenu('ブラウザに保存…');
+    expect(screen.getByLabelText('名前')).toHaveValue('a/b');
   });
 
   it('未知のフィールドを含む JSON を開いて保存すると、そのフィールドが残る', async () => {
@@ -540,6 +555,13 @@ describe('ブラウザ保存', () => {
       screen.getByRole('dialog', { name: 'ブラウザに保存' })
     ).toBeInTheDocument();
     expectError(PROJECT_FILE_MESSAGES.storageQuota);
+    // 名前を変えると前の失敗の表示が消える
+    fireEvent.change(screen.getByLabelText('名前'), {
+      target: { value: 'mine2' },
+    });
+    expect(
+      screen.queryByText(PROJECT_FILE_MESSAGES.storageQuota)
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
     storageArea.quota = undefined;
     chooseMenu('新規作成');
@@ -621,6 +643,23 @@ describe('ブラウザ保存', () => {
     });
     expect(() => browserEntry(list, 'mine')).toThrow();
     expect(browserEntry(list, 'other')).toBeInTheDocument();
+  });
+
+  it('別のタブで消された（data がない）スロットを開くとエラーが出て、一覧から消える', () => {
+    const { storageArea } = renderApp();
+    saveToBrowser('mine');
+    chooseMenu('ブラウザから開く…');
+    // 一覧を開いた後で、別のタブが消した
+    storageArea.removeItem('lgcell2.project.v1.meta.mine');
+    storageArea.removeItem('lgcell2.project.v1.data.mine');
+    const list = screen.getByRole('navigation', {
+      name: 'ブラウザに保存したプロジェクト',
+    });
+    fireEvent.click(browserEntry(list, 'mine'));
+    expectError(PROJECT_FILE_MESSAGES.storageNotFound);
+    expect(
+      screen.getByText('ブラウザに保存したプロジェクトはありません')
+    ).toBeInTheDocument();
   });
 
   it('保存がなければ一覧の代わりにその旨が出る', () => {
@@ -737,7 +776,9 @@ describe('未保存の変更', () => {
     fireEvent.click(screen.getByRole('button', { name: '破棄して続ける' }));
     await flush();
     expectProjectName('full_adder');
-    expect(projectLabel()).toBe('full_adder');
+    expect(
+      screen.queryByRole('group', { name: 'full_adder（未保存の変更あり）' })
+    ).not.toBeInTheDocument();
   });
 
   it('未保存の変更があると、新規作成・開く（3 経路）の前に確認が出る。キャンセルで何も変わらない', async () => {

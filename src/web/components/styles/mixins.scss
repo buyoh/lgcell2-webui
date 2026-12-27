@@ -93,3 +93,39 @@
   letter-spacing: $letter-spacing-caps;
   border-bottom: $border-width solid $border-on-dark;
 }
+
+/// ファイルのダイアログ（サンプル・ブラウザ保存）の一覧のクラス（.list / .entry / .entryTitle / .entryDetail / .message）。
+/// モジュールの先頭で include する（NavList の content に題名と補足の 2 行を描く）
+@mixin file-dialog-list-classes {
+  .list {
+    width: $file-dialog-list-width;
+    max-height: $file-dialog-list-max-height;
+    overflow-y: auto;
+    border: $border-width solid $border-light;
+    border-radius: $radius-md;
+  }
+
+  // NavList の選択ボタンは 1 行（nowrap）の前提なので、題名と補足の 2 行を縦に並べ、折り返しを許す
+  .entry {
+    display: flex;
+    flex-direction: column;
+    gap: $space-0_5;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .entryTitle {
+    font-weight: $font-weight-bold;
+  }
+
+  .entryDetail {
+    color: $text-secondary;
+    font-size: $font-size-xs;
+  }
+
+  .message {
+    margin: 0;
+    color: $text-primary;
+    font-size: $font-size-md;
+  }
+}

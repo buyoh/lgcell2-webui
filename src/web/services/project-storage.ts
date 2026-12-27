@@ -7,8 +7,15 @@ export interface StoredProjectMeta {
   length: number | null;
 }
 
-/** 保存先の操作の失敗。unavailable: localStorage を使えない / quota: 容量超過 / not-found: 指定した名前がない */
-export type ProjectStorageError = 'unavailable' | 'quota' | 'not-found';
+/**
+ * 保存先の操作の失敗。unavailable: localStorage を使えない / quota: 容量超過 / not-found: 指定した名前がない /
+ * invalid-name: 保存の名前が規則（projectNameViolation）に反する
+ */
+export type ProjectStorageError =
+  | 'unavailable'
+  | 'quota'
+  | 'not-found'
+  | 'invalid-name';
 
 /** 保存先の操作の結果 */
 export type ProjectStorageResult<T> =
@@ -19,8 +26,11 @@ export type ProjectStorageResult<T> =
 export interface ProjectStorage {
   /** 保存日時の新しい順 */
   list(): ProjectStorageResult<StoredProjectMeta[]>;
+  /** name は list の名前そのまま（前後の空白を除かない） */
   load(name: string): ProjectStorageResult<string>;
+  /** name は前後の空白を除いてキーにする。規則に反する名前は invalid-name */
   save(name: string, text: string, now: Date): ProjectStorageResult<void>;
+  /** name は list の名前そのまま（前後の空白を除かない） */
   remove(name: string): ProjectStorageResult<void>;
 }
 
@@ -124,7 +134,9 @@ export function localProjectStorage(
 
     load(name) {
       try {
-        const text = getStorage().getItem(dataKey(normalizeProjectName(name)));
+        // バグ修正: 以前は load / remove でも前後の空白を除いていたため、キーの名前に空白を含むスロット
+        // （ほかの版や手で書いたもの）は一覧に出るのに開けず・消せなかった。除くのは save だけにする
+        const text = getStorage().getItem(dataKey(name));
         return text === null ? failure('not-found') : { ok: true, value: text };
       } catch (e) {
         return failure(toStorageError(e));
@@ -132,6 +144,7 @@ export function localProjectStorage(
     },
 
     save(name, text, now) {
+      if (projectNameViolation(name) !== null) return failure('invalid-name');
       const key = normalizeProjectName(name);
       let storage: Storage;
       try {
@@ -175,7 +188,7 @@ export function localProjectStorage(
     },
 
     remove(name) {
-      const key = normalizeProjectName(name);
+      const key = name;
       try {
         const storage = getStorage();
         // meta → data の順に消す（途中で失敗しても一覧からは消える）

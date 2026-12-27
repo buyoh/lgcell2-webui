@@ -8,10 +8,6 @@ import { Dialog } from './ui/Dialog';
 import { NavList } from './ui/NavList';
 import styles from './BrowserProjectsDialog.module.scss';
 
-/** 保存先が使えないときの文言（一覧） */
-export const BROWSER_STORAGE_UNAVAILABLE_LIST_MESSAGE =
-  'このブラウザでは保存できません（プライベートモードなど）';
-
 /** 保存日時の表示（例: 2026-12-28 18:00）。不明なら「日時不明」 */
 export function formatSavedAt(date: Date | null): string {
   if (!date) return '日時不明';
@@ -30,6 +26,8 @@ export function formatLength(length: number | null): string {
 export interface BrowserProjectsDialogProps {
   /** ProjectStorage.list() の結果。開いたときと削除の後に親が取り直す */
   list: ProjectStorageResult<StoredProjectMeta[]>;
+  /** 保存先が使えないとき、一覧の代わりに出す文言 */
+  unavailableMessage: string;
   onOpen: (name: string) => void;
   onRemove: (name: string) => void;
   onClose: () => void;
@@ -41,6 +39,7 @@ export interface BrowserProjectsDialogProps {
  */
 export function BrowserProjectsDialog({
   list,
+  unavailableMessage,
   onOpen,
   onRemove,
   onClose,
@@ -51,7 +50,7 @@ export function BrowserProjectsDialog({
     if (!list.ok) {
       return (
         <p className={styles.message} role="alert">
-          {BROWSER_STORAGE_UNAVAILABLE_LIST_MESSAGE}
+          {unavailableMessage}
         </p>
       );
     }

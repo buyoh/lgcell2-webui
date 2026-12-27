@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import type { CircuitJson } from 'lgcell2-core';
 import {
@@ -59,6 +59,11 @@ export const PROJECT_FILE_MESSAGES = {
     'このブラウザでは保存・読み込みができません（プライベートモードなど）',
   storageQuota: '容量が足りません。不要な保存を削除してください',
   storageSaveUnavailable: 'このブラウザでは保存できません',
+  storageListUnavailable:
+    'このブラウザでは保存できません（プライベートモードなど）',
+  storageInvalidName: '名前が正しくありません',
+  sampleListFailed:
+    'サンプルの一覧を読み込めませんでした。ページを再読み込みしてください',
   sampleLoadFailed:
     'サンプルを読み込めませんでした。ページを再読み込みしてください',
   editedDuringLoad: '読み込み中に回路が変更されたため、開くのを中止しました',
@@ -91,9 +96,28 @@ function stripExtension(fileName: string): string {
 
 /** 読み込み・削除の失敗の文言 */
 function storageErrorMessage(error: ProjectStorageError): string {
-  return error === 'not-found'
-    ? PROJECT_FILE_MESSAGES.storageNotFound
-    : PROJECT_FILE_MESSAGES.storageUnavailable;
+  switch (error) {
+    case 'not-found':
+      return PROJECT_FILE_MESSAGES.storageNotFound;
+    case 'quota':
+      return PROJECT_FILE_MESSAGES.storageQuota;
+    case 'invalid-name':
+      return PROJECT_FILE_MESSAGES.storageInvalidName;
+    case 'unavailable':
+      return PROJECT_FILE_MESSAGES.storageUnavailable;
+  }
+}
+
+/** ブラウザ保存の保存の失敗の文言（ダイアログ内に出す） */
+function storageSaveErrorMessage(error: ProjectStorageError): string {
+  switch (error) {
+    case 'quota':
+      return PROJECT_FILE_MESSAGES.storageQuota;
+    case 'invalid-name':
+      return PROJECT_FILE_MESSAGES.storageInvalidName;
+    default:
+      return PROJECT_FILE_MESSAGES.storageSaveUnavailable;
+  }
 }
 
 export interface ProjectFileContainerProps {
@@ -139,6 +163,17 @@ export function ProjectFileContainer({
   const nextRequest = () => ++requestRef.current;
   const isLatest = (token: number) => token === requestRef.current;
 
+  // バグ修正: 差し替え（新規作成など）でこのコンテナが作り直されても、古いコンテナで始めたファイルの読み込みの
+  // Promise は生きていて、古い requestRef の番号のままなので「最新」と判定され、古い store で未保存の変更を確かめて
+  // 新しいプロジェクトを確認なしに差し替えていた。アンマウントで番号を進めて、届いた結果を捨てる
+  // （startOpen でもすべての操作で番号を進め、ProjectSession の openProject も古い世代からの呼び出しを拒否する）
+  useEffect(
+    () => () => {
+      requestRef.current++;
+    },
+    []
+  );
+
   const closeDialog = () => {
     nextRequest();
     setDialog({ kind: 'none' });
@@ -164,6 +199,8 @@ export function ProjectFileContainer({
 
   /** 破棄の確認の後（または確認が要らないとき）に、選んだ操作を始める */
   const startOpen = (action: PendingOpen) => {
+    // どの操作を始めても、それより前に始めた読み込みの結果は捨てる
+    const token = nextRequest();
     baseProjectRef.current = store.get(projectAtom);
     switch (action) {
       case 'new':
@@ -174,7 +211,6 @@ export function ProjectFileContainer({
         return;
       case 'file': {
         setDialog({ kind: 'none' });
-        const token = nextRequest();
         // ユーザー操作（メニュー・確認のボタンのクリック）の中で呼ぶ
         picker.pick(PROJECT_FILE_ACCEPT).then(
           (file) => {
@@ -196,11 +232,9 @@ export function ProjectFileContainer({
         return;
       }
       case 'browser':
-        nextRequest();
         setDialog({ kind: 'browser-open', list: storage.list() });
         return;
       case 'sample':
-        nextRequest();
         setDialog({ kind: 'sample', loadingId: null });
         return;
     }
@@ -220,6 +254,8 @@ export function ProjectFileContainer({
     const loaded = storage.load(name);
     if (!loaded.ok) {
       setErrorMessage(storageErrorMessage(loaded.error));
+      // 別のタブで消されたスロットを一覧に残さない
+      setDialog({ kind: 'browser-open', list: storage.list() });
       return;
     }
     completeOpen(loaded.value, { kind: 'browser', name });
@@ -260,10 +296,14 @@ export function ProjectFileContainer({
 
   const handleSave = (action: FileSaveAction) => {
     if (action === 'file') {
-      const fileName = toJsonFileName(defaultSaveName(source));
-      downloader.download(fileName, formatProjectJson(store.get(projectAtom)));
-      // ブラウザのダウンロードの成否・取り消しは検出できないので、始めた時点で保存したとみなす
-      markSaved({ kind: 'file', name: stripExtension(fileName) });
+      downloader.download(
+        toJsonFileName(defaultSaveName(source)),
+        formatProjectJson(store.get(projectAtom))
+      );
+      // ブラウザのダウンロードの成否・取り消しは検出できないので、始めた時点で保存したとみなす。
+      // 出どころは変えない（ファイル名の置き換え（a/b → a_b）・サンプルの題名・「無題」を失わず、
+      // 次のブラウザ保存の既定名も元のまま）
+      markSaved(source);
       return;
     }
     const listed = storage.list();
@@ -290,10 +330,7 @@ export function ProjectFileContainer({
       d.kind === 'browser-save'
         ? {
             ...d,
-            error:
-              saved.error === 'quota'
-                ? PROJECT_FILE_MESSAGES.storageQuota
-                : PROJECT_FILE_MESSAGES.storageSaveUnavailable,
+            error: storageSaveErrorMessage(saved.error),
           }
         : d
     );
@@ -333,6 +370,7 @@ export function ProjectFileContainer({
       {dialog.kind === 'sample' && (
         <OpenSampleDialog
           listSamples={() => catalog.list()}
+          listFailedMessage={PROJECT_FILE_MESSAGES.sampleListFailed}
           loadingId={dialog.loadingId}
           onSelect={openSample}
           onClose={closeDialog}
@@ -341,6 +379,7 @@ export function ProjectFileContainer({
       {dialog.kind === 'browser-open' && (
         <BrowserProjectsDialog
           list={dialog.list}
+          unavailableMessage={PROJECT_FILE_MESSAGES.storageListUnavailable}
           onOpen={openFromBrowser}
           onRemove={removeFromBrowser}
           onClose={closeDialog}
@@ -351,6 +390,14 @@ export function ProjectFileContainer({
           initialName={defaultSaveName(source)}
           existingNames={dialog.existingNames}
           saveError={dialog.error}
+          unavailableMessage={PROJECT_FILE_MESSAGES.storageSaveUnavailable}
+          onNameChange={() =>
+            setDialog((d) =>
+              d.kind === 'browser-save' && d.error !== null
+                ? { ...d, error: null }
+                : d
+            )
+          }
           onSave={saveToBrowser}
           onClose={closeDialog}
         />

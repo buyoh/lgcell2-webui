@@ -67,6 +67,35 @@ describe('localProjectStorage（実際の localStorage）', () => {
     expect(storage.load('broken').ok).toBe(true);
   });
 
+  it('前後に空白のあるキーのスロットも、一覧の名前のまま開け・消せる', () => {
+    window.localStorage.setItem(
+      'lgcell2.project.v1.meta. spaced ',
+      '{"savedAt":"2026-12-28T00:00:00.000Z","length":12}'
+    );
+    window.localStorage.setItem(
+      'lgcell2.project.v1.data. spaced ',
+      '{"wires":[]}'
+    );
+    const storage = localProjectStorage();
+    const listed = storage.list();
+    expect(listed.ok && listed.value.map((m) => m.name)).toEqual([' spaced ']);
+    expect(storage.load(' spaced ')).toEqual({
+      ok: true,
+      value: '{"wires":[]}',
+    });
+    expect(storage.remove(' spaced ').ok).toBe(true);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('規則に反する名前（空・空白だけ）は保存しない', () => {
+    const storage = localProjectStorage();
+    expect(storage.save('   ', '{}', new Date())).toEqual({
+      ok: false,
+      error: 'invalid-name',
+    });
+    expect(window.localStorage.length).toBe(0);
+  });
+
   it('参照自体が例外を投げる保存先では unavailable', () => {
     const storage = localProjectStorage(() => {
       throw new DOMException('denied', 'SecurityError');

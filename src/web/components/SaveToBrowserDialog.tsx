@@ -10,10 +10,6 @@ import { Field } from './ui/Field';
 import { InputText } from './ui/InputText';
 import styles from './SaveToBrowserDialog.module.scss';
 
-/** 保存先が使えないときの文言（保存） */
-export const BROWSER_STORAGE_UNAVAILABLE_SAVE_MESSAGE =
-  'このブラウザでは保存できません';
-
 /** 名前の規則の違反 → 理由の文言 */
 const NAME_VIOLATION_MESSAGE: Record<'empty' | 'too-long', string> = {
   empty: '名前を入力してください',
@@ -27,6 +23,10 @@ export interface SaveToBrowserDialogProps {
   existingNames: readonly string[] | null;
   /** 保存の失敗の文言。ダイアログ内に出す（閉じると入力した名前が失われるため） */
   saveError: string | null;
+  /** 保存先が使えないときに出す文言 */
+  unavailableMessage: string;
+  /** 名前を変えたとき（前の保存の失敗の表示を消すため） */
+  onNameChange: () => void;
   onSave: (name: string) => void;
   onClose: () => void;
 }
@@ -39,6 +39,8 @@ export function SaveToBrowserDialog({
   initialName,
   existingNames,
   saveError,
+  unavailableMessage,
+  onNameChange,
   onSave,
   onClose,
 }: SaveToBrowserDialogProps): React.ReactNode {
@@ -77,7 +79,10 @@ export function SaveToBrowserDialog({
             aria-describedby={describedBy}
             invalid={violation !== null}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              onNameChange();
+            }}
           />
         )}
       </Field>
@@ -86,7 +91,7 @@ export function SaveToBrowserDialog({
       )}
       {unavailable && (
         <p className={styles.errorText} role="alert">
-          {BROWSER_STORAGE_UNAVAILABLE_SAVE_MESSAGE}
+          {unavailableMessage}
         </p>
       )}
       {saveError !== null && (

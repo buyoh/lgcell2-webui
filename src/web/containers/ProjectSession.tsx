@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Provider } from 'jotai';
 import type { CircuitJson } from 'lgcell2-core';
 import { createProjectStore } from '../stores/project-store';
@@ -49,17 +49,25 @@ export function ProjectSession({
     currentRef.current = session;
   }, [session]);
 
-  const openProject = useCallback<OpenProject>((project, source) => {
-    const current = currentRef.current;
-    if (current.store.get(editLockedAtom)) return false;
-    const next: SessionState = {
-      generation: current.generation + 1,
-      store: createProjectStore({ project, source, previous: current.store }),
-    };
-    currentRef.current = next;
-    setSession(next);
-    return true;
-  }, []);
+  // 世代ごとに作る。子の木は世代ごとに作り直されるので、子が持つ openProject は自分の世代のもの
+  const generation = session.generation;
+  const openProject = useMemo<OpenProject>(
+    () => (project, source) => {
+      const current = currentRef.current;
+      // バグ修正: 差し替え前の木（作り直されて捨てられたコンテナ）が非同期の読み込みの後で呼ぶと、新しい世代の
+      // プロジェクトを確認なしに差し替えていた。呼び出し元の世代が現在の世代でなければ拒否する
+      if (current.generation !== generation) return false;
+      if (current.store.get(editLockedAtom)) return false;
+      const next: SessionState = {
+        generation: current.generation + 1,
+        store: createProjectStore({ project, source, previous: current.store }),
+      };
+      currentRef.current = next;
+      setSession(next);
+      return true;
+    },
+    [generation]
+  );
 
   return (
     <ProjectSessionContext.Provider value={openProject}>

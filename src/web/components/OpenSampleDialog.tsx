@@ -11,13 +11,11 @@ type ListState =
   | { kind: 'loaded'; entries: readonly SampleEntry[] }
   | { kind: 'failed' };
 
-/** 目録の取得に失敗したときの文言 */
-export const SAMPLE_LIST_FAILED_MESSAGE =
-  'サンプルの一覧を読み込めませんでした。ページを再読み込みしてください';
-
 export interface OpenSampleDialogProps {
   /** 一覧を取る（目録は別チャンクのため非同期）。開いたとき（マウント時）に 1 回呼ぶ */
   listSamples: () => Promise<readonly SampleEntry[]>;
+  /** 一覧の取得に失敗したときにダイアログ内に出す文言 */
+  listFailedMessage: string;
   /** 読み込み中のサンプルの id。null なら読み込んでいない */
   loadingId: string | null;
   onSelect: (entry: SampleEntry) => void;
@@ -30,6 +28,7 @@ export interface OpenSampleDialogProps {
  */
 export function OpenSampleDialog({
   listSamples,
+  listFailedMessage,
   loadingId,
   onSelect,
   onClose,
@@ -62,7 +61,7 @@ export function OpenSampleDialog({
       {list.kind === 'loading' && <p className={styles.message}>読み込み中…</p>}
       {list.kind === 'failed' && (
         <p className={styles.message} role="alert">
-          {SAMPLE_LIST_FAILED_MESSAGE}
+          {listFailedMessage}
         </p>
       )}
       {list.kind === 'loaded' && (
