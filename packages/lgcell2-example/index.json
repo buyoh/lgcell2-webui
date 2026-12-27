@@ -1,0 +1,11 @@
+{
+  "samples": [
+    { "id": "half_adder", "title": "半加算器", "description": "2 つの入力の和と桁上がりを出す" },
+    { "id": "full_adder", "title": "全加算器", "description": "桁上がりの入力つきの 1 ビットの加算器" },
+    { "id": "sr_latch", "title": "SR ラッチ", "description": "セット・リセットの入力で値を保持する" },
+    { "id": "jk_flipflop", "title": "JK フリップフロップ", "description": "J・K とクロックの入力で、出力をセット・リセットする" },
+    { "id": "shift_register", "title": "シフトレジスタ", "description": "入力のパルスを 1 tick ずつ次の段へ送る" },
+    { "id": "life_game", "title": "ライフゲーム", "description": "サブ回路とコンソールを使った例。ボタンで盤面を編集して世代を進める" },
+    { "id": "calculator", "title": "電卓", "description": "サブ回路とコンソールを使った大きな例。BCD で加減算し、7 セグメントで表示する" }
+  ]
+}

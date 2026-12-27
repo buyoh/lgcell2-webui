@@ -33,6 +33,7 @@ AI 向けのドキュメントは `docs-ai/` ディレクトリに配置され�
 npm workspaces のパッケージを置く。
 
 - `packages/lgcell2-core/`: lgcell2-core の wasm-pack の生成物。パッケージ名 `lgcell2-core`（入口だけ。サブパスは Real テストのローダーだけが使う）で import する。手を加えない（更新手順は README.md）
+- `packages/lgcell2-example/`: サンプルの回路 JSON（lgcell2-core の例の写し。ファイルはすべて git で追跡する）。`src/web/services/sample-sources.ts` がパスで取り込み、目録のチャンク（固定名 `assets/sample-index.js`）になる。目録 `index.json` と各ディレクトリを一致させる（更新手順はパッケージの README.md）
 
 ### src
 

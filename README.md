@@ -56,6 +56,18 @@ npm install                   # パッケージのリンクと package-lock.json
 - 生成物は手を加えずに置く（`.prettierignore` と ESLint の ignores で対象から外している）
 - 置いたあと `npm run lint`（型検査を含む）と `npm run test:all` を実行する。`test:real` は実際の WASM で、webui が組み立てた回路を core が受け付けることを確かめる
 
+## サンプル（`packages/lgcell2-example/`）
+
+ファイルメニューの「サンプルを開く…」で開く回路 JSON は、npm workspaces のパッケージ `packages/lgcell2-example/` に置く（lgcell2-core の例の写し。出どころと更新手順はパッケージの README.md）。
+
+- ビルドでは、目録と読み込み関数の表が固定名のチャンク `assets/sample-index.js` に、各サンプルの本体がサンプルごとのハッシュ付きチャンクになる。メインのバンドルにはサンプルが入らず、サンプルだけを更新してもメインのチャンクは変わらない
+- `vite.config.ts` のプラグインが、`assets/sample-index.js` があることと、その静的な依存が `preload-helper-*.js` だけであることをビルド時に検査する
+
+### 配信の注意
+
+- `assets/sample-index.js` だけはハッシュのない固定名なので、配信側で毎回の再検証（`Cache-Control: no-cache` など）にする。古い目録がキャッシュに残ると、配布し直して消えた本体のチャンクを参照し、サンプルを読み込めない
+- ファイルごとにヘッダーを設定できない配信先（GitHub Pages は一律に約 10 分のキャッシュ）では、更新後しばらく古い目録が返りうる。その間は「サンプルを読み込めませんでした。ページを再読み込みしてください」が出ることがある（時間が経てば回復する）
+
 ## ディレクトリ構造
 
 ```

@@ -1,2 +1,4 @@
 # lgcell2-core の生成物（wasm-pack の出力）。手を加えず、core のビルド結果をそのまま置く
 packages/lgcell2-core/
+# lgcell2-core から写したサンプル。エディタの保存時の整形で書き換えない
+packages/lgcell2-example/
