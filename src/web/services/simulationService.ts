@@ -19,6 +19,8 @@ export interface ISimulator {
   setInteractiveInput(path: string, x: number, y: number, value: boolean): void;
   /** ボタンの一覧と、現在の値（次の tick で書き込まれる値） */
   getInteractiveInputs(): WasmInteractiveInput[];
+  /** 経過時間を ms ミリ秒進める（tick は進めない）。次の tick の開始時から clock に効く */
+  advanceTime(ms: number): void;
   readonly currentTick: bigint;
   free(): void;
 }

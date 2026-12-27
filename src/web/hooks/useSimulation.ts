@@ -13,6 +13,10 @@ import {
   type InstanceError,
   type PanelValues,
 } from '../services/panel-values';
+import {
+  performanceClock,
+  type MonotonicClock,
+} from '../services/monotonic-clock';
 import type {
   ButtonRef,
   ButtonStateMap,
@@ -91,10 +95,12 @@ function keyOf(ref: ButtonRef): string {
 /**
  * Main 回路を 1 つのシミュレータで動かすフック。どのタブを見ていても実行でき、タブの有無と無関係。
  * シミュレータは開始時点の回路を持ち続ける。実行中・一時停止中は回路を編集させない（状態は simulationStatusAtom に置き、
- * editLockedAtom で読む）
+ * editLockedAtom で読む）。
+ * clock のために、tick の前に前の tick からの実時間（clock で測る）を advanceTime で渡す。一時停止中の時間は渡さない
  */
 export function useSimulation(
-  simulatorFactory: ISimulatorFactory
+  simulatorFactory: ISimulatorFactory,
+  clock: MonotonicClock = performanceClock
 ): UseSimulationReturn {
   const store = useStore();
   const [status, setStatus] = useAtom(simulationStatusAtom);
@@ -106,6 +112,9 @@ export function useSimulation(
   const simulatorRef = useRef<ISimulator | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const factoryRef = useRef(simulatorFactory);
+  const clockRef = useRef(clock);
+  /** 前の tick（または開始・再開）の時刻。経過時間の差分の起点 */
+  const lastTimeRef = useRef(0);
   const statusRef = useRef<SimulationStatus>('stopped');
   const [buttonStates, setButtonStates] = useState<ButtonStateMap>(NO_BUTTONS);
   /** push ボタンを押した時点の tick（キーは buttonKey）。描画に使わないので ref に持つ */
@@ -191,8 +200,15 @@ export function useSimulation(
 
     statusRef.current = 'running';
     setStatus('running');
+    // 停止中からの開始・一時停止からの再開の両方で起点を取り直す（一時停止していた時間は渡さない）
+    lastTimeRef.current = clockRef.current.now();
     intervalRef.current = setInterval(() => {
       const simulator = simulatorRef.current!;
+      // clock のために、前の tick からの実時間を渡す。時刻が戻った（負の差分）なら 0 にする（負の値は例外になる）
+      const now = clockRef.current.now();
+      const delta = Math.max(now - lastTimeRef.current, 0);
+      lastTimeRef.current = now;
+      simulator.advanceTime(delta);
       const result = simulator.run(1n);
       // 押下はちょうど 1 tick 反映された。離す予約を処理する
       for (const [key, ref] of pendingReleaseRef.current) {

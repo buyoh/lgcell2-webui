@@ -5,7 +5,10 @@ import {
   relocateSubInput,
 } from '../../../web/stores/projectAtom';
 import { addModule } from '../../../web/services/circuitOperations';
-import { placeUiPart } from '../../../web/services/ui-part-operations';
+import {
+  componentCellKeys,
+  placeUiPart,
+} from '../../../web/services/ui-part-operations';
 import {
   applyCircuitInput,
   resolveSimulationInput,
@@ -188,6 +191,35 @@ describe('WasmSimulatorFactory（実際の WASM）', () => {
     expect(sim.getInstanceCell('a0/i1', 1, 0)).toBe(true);
     expect(sim.getInstanceCell('a0/i0', 1, 0)).toBe(false);
     expect(() => sim.getInstanceCell('a0/none', 0, 0)).toThrow();
+    sim.free();
+  });
+
+  it('シミュレータは advanceTime を持ち、"1" の clock は 1000ms 進めた後の tick で true になる', () => {
+    const sim = createOk({
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
+      components: [{ type: 'clock', target: [0, 0], interval: '1' }],
+    });
+    const before = toCellStateMap(sim.run(1n).cells);
+    expect(before.get('0,0')).toBe(false);
+    sim.advanceTime(999);
+    expect(toCellStateMap(sim.run(1n).cells).get('0,0')).toBe(false);
+    sim.advanceTime(1);
+    expect(toCellStateMap(sim.run(1n).cells).get('0,0')).toBe(true);
+    sim.free();
+  });
+
+  it('cell_color3_light の 3 端子が getState に現れ、右下のマスは現れない（componentCells と core が一致する）', () => {
+    const input: CircuitJson = {
+      wires: [],
+      components: [{ type: 'cell_color3_light', target: [2, 3] }],
+    };
+    const sim = createOk(input);
+    const keys = sim
+      .getState()
+      .map((c) => `${c.x},${c.y}`)
+      .sort();
+    expect(keys).toEqual([...componentCellKeys(input)].sort());
+    expect(keys).toEqual(['2,3', '2,4', '3,3']);
     sim.free();
   });
 });

@@ -13,6 +13,7 @@ import {
   buttonKey,
 } from '../../../web/types/circuit';
 import { SimulatorFactoryStub } from '../fixtures/simulator-stub';
+import { manualClock, type ManualClock } from '../fixtures/manual-clock';
 
 const sampleInput: CircuitJson = {
   wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
@@ -56,9 +57,10 @@ function setupStore(panels: PanelState[], project: CircuitJson = sampleInput) {
 
 function renderSimulation(
   factory: SimulatorFactoryStub,
-  store: ReturnType<typeof createStore>
+  store: ReturnType<typeof createStore>,
+  clock: ManualClock = manualClock()
 ) {
-  return renderHook(() => useSimulation(factory), {
+  return renderHook(() => useSimulation(factory, clock), {
     wrapper: ({ children }: React.PropsWithChildren) => (
       <Provider store={store}>{children}</Provider>
     ),
@@ -117,6 +119,108 @@ describe('useSimulation', () => {
     });
     expect(result.current.currentTick).toBe(4);
     expect(factory.createdSimulators).toHaveLength(1);
+  });
+
+  describe('経過時間（clock）', () => {
+    /** 時刻を ms 進めてから、1 tick 分のタイマーを進める */
+    function tickAfter(clock: ManualClock, ms: number): void {
+      clock.advance(ms);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+    }
+
+    it('tick の前に、前の tick からの時刻の差分で advanceTime を呼ぶ', () => {
+      const factory = new SimulatorFactoryStub();
+      const clock = manualClock(1000);
+      const { result } = renderSimulation(
+        factory,
+        setupStore([makePanel('p1')]),
+        clock
+      );
+
+      act(() => {
+        result.current.start();
+      });
+      const sim = factory.createdSimulators[0];
+      expect(sim.advancedTimes).toEqual([]);
+
+      tickAfter(clock, 210);
+      tickAfter(clock, 190);
+      expect(sim.advancedTimes).toEqual([210, 190]);
+      expect(result.current.currentTick).toBe(2);
+    });
+
+    it('時刻が戻ったら 0 を渡す（負の値は core の例外になる）', () => {
+      const factory = new SimulatorFactoryStub();
+      const clock = manualClock(1000);
+      const { result } = renderSimulation(
+        factory,
+        setupStore([makePanel('p1')]),
+        clock
+      );
+
+      act(() => {
+        result.current.start();
+      });
+      tickAfter(clock, -50);
+      expect(factory.createdSimulators[0].advancedTimes).toEqual([0]);
+    });
+
+    it('一時停止中の時間は渡さず、再開時に起点を取り直す', () => {
+      const factory = new SimulatorFactoryStub();
+      const clock = manualClock();
+      const { result } = renderSimulation(
+        factory,
+        setupStore([makePanel('p1')]),
+        clock
+      );
+
+      act(() => {
+        result.current.start();
+      });
+      tickAfter(clock, 200);
+      act(() => {
+        result.current.pause();
+      });
+      clock.advance(5000);
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      act(() => {
+        result.current.start();
+      });
+      tickAfter(clock, 200);
+
+      expect(factory.createdSimulators[0].advancedTimes).toEqual([200, 200]);
+    });
+
+    it('止めて開始し直すと、新しいシミュレータの差分の起点を開始時に取り直す', () => {
+      const factory = new SimulatorFactoryStub();
+      const clock = manualClock();
+      const { result } = renderSimulation(
+        factory,
+        setupStore([makePanel('p1')]),
+        clock
+      );
+
+      act(() => {
+        result.current.start();
+      });
+      tickAfter(clock, 200);
+      act(() => {
+        result.current.stop();
+      });
+      clock.advance(3000);
+      act(() => {
+        result.current.start();
+      });
+      tickAfter(clock, 150);
+
+      expect(factory.createdSimulators).toHaveLength(2);
+      expect(factory.createdSimulators[0].advancedTimes).toEqual([200]);
+      expect(factory.createdSimulators[1].advancedTimes).toEqual([150]);
+    });
   });
 
   it('stop で stopped・tick 0 に戻り、シミュレータを解放してタイマーを止める', () => {

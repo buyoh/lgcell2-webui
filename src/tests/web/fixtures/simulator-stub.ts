@@ -47,6 +47,8 @@ export class SimulatorStub implements ISimulator {
   private tick = 0n;
   freed = false;
   readonly interactiveInputCalls: InteractiveInputCall[] = [];
+  /** advanceTime に渡された値（呼ばれた順） */
+  readonly advancedTimes: number[] = [];
 
   constructor(
     private readonly states: WasmCellState[] = [],
@@ -95,6 +97,10 @@ export class SimulatorStub implements ISimulator {
 
   getInteractiveInputs(): WasmInteractiveInput[] {
     return this.buttons.map((b) => ({ ...b }));
+  }
+
+  advanceTime(ms: number): void {
+    this.advancedTimes.push(ms);
   }
 
   get currentTick(): bigint {
