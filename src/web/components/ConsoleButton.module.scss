@@ -43,6 +43,24 @@
 
 .operable {
   cursor: pointer;
+
+  // ブラウザ既定の outline は viewBox の倍率で拡大されて大きな楕円になるため消し、.focusRing で代える
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible .focusRing {
+    visibility: visible;
+  }
+}
+
+// キーボードのフォーカスのリング。ボタンの外側に、画面の px の太さで描く
+.focusRing {
+  fill: none;
+  stroke: $console-focus-ring;
+  stroke-width: $svg-focus-ring-width;
+  vector-effect: non-scaling-stroke;
+  visibility: hidden;
 }
 
 .disabled {

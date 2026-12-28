@@ -5,6 +5,7 @@ import type { ConsoleComponentDisplay } from '../services/console-display';
 import { cx } from '../../lib/class-names';
 import {
   CONSOLE_BUTTON_RADIUS_RATIO,
+  CONSOLE_FOCUS_RING_OFFSET_PX,
   labelFontSize,
 } from '../utils/console-geometry';
 import { pressHandlers } from './press-handlers';
@@ -64,6 +65,8 @@ export function ConsoleButton({
   const kind = display.buttonKind;
   const press = display.press;
   const fontSize = labelFontSize(h, scale);
+  const radius = Math.min(w, h) * CONSOLE_BUTTON_RADIUS_RATIO;
+  const ringOffset = CONSOLE_FOCUS_RING_OFFSET_PX / scale;
   const label = kind
     ? `${name}（${UI_PART_LABEL[kind]}）`
     : `${name}（参照先がありません）`;
@@ -73,8 +76,10 @@ export function ConsoleButton({
   );
 
   let interaction: React.SVGProps<SVGGElement> = {};
+  let focusable = false;
   if (operate) {
     if (press.operable && onPress && onRelease) {
+      focusable = true;
       const ref = press.ref;
       interaction = {
         role: 'button',
@@ -105,7 +110,7 @@ export function ConsoleButton({
         y={y}
         width={w}
         height={h}
-        rx={Math.min(w, h) * CONSOLE_BUTTON_RADIUS_RATIO}
+        rx={radius}
         className={cx(
           styles.body,
           kind ? CONSOLE_BUTTON_KIND_CLASS[kind] : styles.dangling,
@@ -143,6 +148,24 @@ export function ConsoleButton({
         >
           {BUTTON_ABBREVIATION[kind]}
         </text>
+      )}
+      {/*
+       * バグ修正: フォーカスを受ける <g> にブラウザ既定の outline が描かれ、クリックで大きな楕円が出ていた。
+       * 原因: コンソールの SVG は viewBox の 1 単位が数十 px に拡大されるため、outline の太さ・角丸も同じ倍率で拡大される。
+       * 解決: 既定の outline を消し（.operable:focus）、:focus-visible のとき（主にキーボードのフォーカス。
+       * ブラウザによってはクリックでも成り立つ）、画面の px で太さ・距離を決めたこの矩形をリングとして表示する。
+       */}
+      {focusable && (
+        <rect
+          x={x - ringOffset}
+          y={y - ringOffset}
+          width={w + ringOffset * 2}
+          height={h + ringOffset * 2}
+          rx={radius + ringOffset}
+          className={styles.focusRing}
+          pointerEvents="none"
+          data-console-focus-ring
+        />
       )}
     </g>
   );

@@ -234,6 +234,8 @@ export const CONSOLE_BUTTON_RADIUS_RATIO = 0.15;
 export const CONSOLE_LIGHT_RADIUS_RATIO = 0.9;
 /** 宙に浮いた参照の斜線の間隔（px） */
 export const CONSOLE_HATCH_PX = 8;
+/** ボタンのフォーカスリングの、ボタンの外側への距離（px） */
+export const CONSOLE_FOCUS_RING_OFFSET_PX = 3;
 
 /** 部品の高さに比例し、画面のピクセルで上限・下限を持つ文字の大きさ（コンソールの単位） */
 export function labelFontSize(height: number, scale: number): number {

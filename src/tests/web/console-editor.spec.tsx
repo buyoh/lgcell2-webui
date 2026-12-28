@@ -575,6 +575,18 @@ describe('操作モード', () => {
     expect(componentEl(2)).toHaveAttribute('data-lamp', 'on');
   });
 
+  it('押せるボタンだけが、フォーカスリングの要素を持つ', () => {
+    // 既定の outline は viewBox の倍率で拡大され、クリックで大きな楕円が出ていた（ConsoleButton のコメント）。
+    // jsdom は CSS を描かないので、outline を消す・:focus-visible で出すことは確かめず、要素の構造だけを確かめる
+    const focusRing = (index: number) =>
+      componentEl(index).querySelector('[data-console-focus-ring]');
+    setupOperate();
+    expect(focusRing(0)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'play' }));
+    expect(focusRing(0)).not.toBeNull();
+    expect(focusRing(0)).toHaveAttribute('pointer-events', 'none');
+  });
+
   it('操作モードでは light と window はクリックを受けない（下の部品へ透過する）', () => {
     setupOperate();
     expect(componentEl(2)).toHaveAttribute('pointer-events', 'none');
