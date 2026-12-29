@@ -18,6 +18,11 @@
     background-color $duration-base;
 
   @include focus-ring;
+
+  &:disabled {
+    opacity: $opacity-disabled;
+    cursor: not-allowed;
+  }
 }
 
 .xs {
@@ -35,7 +40,7 @@
 .onDark {
   color: $text-on-dark;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background-color: $danger;
     color: $text-on-color;
   }
@@ -44,7 +49,7 @@
 .onHeader {
   color: $text-on-header;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background-color: $surface-header-hover;
   }
 }
@@ -52,7 +57,7 @@
 .onColor {
   color: $text-on-color;
 
-  &:hover {
+  &:hover:not(:disabled) {
     opacity: $opacity-hover;
   }
 }
@@ -66,4 +71,15 @@
 *:focus-within > .reveal,
 .reveal:focus-visible {
   opacity: 1;
+}
+
+// 無効の reveal も、親の hover / focus-within のときだけ（薄く）表示する。
+// .iconButton:disabled より詳細度の高い上の規則が、無効の × を常に見せたり不透明に戻したりしないよう、後に書く
+.reveal:disabled {
+  opacity: 0;
+}
+
+*:hover > .reveal:disabled,
+*:focus-within > .reveal:disabled {
+  opacity: $opacity-disabled;
 }

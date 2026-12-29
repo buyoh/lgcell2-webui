@@ -3,6 +3,7 @@ import { useAtomValue, useStore } from 'jotai';
 import type { ConsoleEntry, ConsoleRef } from '../types/console';
 import { consoleRefEquals } from '../types/console';
 import { projectAtom } from '../stores/projectAtom';
+import { editProjectAtom } from '../stores/edit-project-atom';
 import {
   activePanelIdAtom,
   closeConsoleTabs,
@@ -79,7 +80,8 @@ export function useConsoleManagement(): UseConsoleManagementResult {
 
   const add = useCallback(() => {
     const added = addConsole(store.get(projectAtom));
-    store.set(projectAtom, added.project);
+    // consoles だけの変更なので、シミュレーション中も editProjectAtom が通す
+    if (store.set(editProjectAtom, added.project) !== null) return;
     const opened = openConsoleTab(store.get(panelsAtom), added.ref, 'edit');
     store.set(panelsAtom, opened.panels);
     store.set(activePanelIdAtom, opened.panelId);
@@ -96,7 +98,8 @@ export function useConsoleManagement(): UseConsoleManagementResult {
 
   const remove = useCallback(
     (ref: ConsoleRef) => {
-      store.set(projectAtom, removeConsole(store.get(projectAtom), ref));
+      const reason = store.set(editProjectAtom, (p) => removeConsole(p, ref));
+      if (reason !== null) return;
       const before = store.get(panelsAtom);
       const after = closeConsoleTabs(before, ref);
       if (after === before) return;

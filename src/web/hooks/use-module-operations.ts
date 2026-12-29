@@ -11,6 +11,7 @@ import {
   reshapeModule,
   reshapedPorts,
 } from '../services/circuitOperations';
+import { EDIT_LOCK_MESSAGES } from '../services/edit-lock-messages';
 import {
   activePanelIdAtom,
   isInstancePanel,
@@ -20,10 +21,8 @@ import {
   renameInstanceInPanels,
 } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
-import {
-  SIMULATION_LOCK_REASON,
-  editLockedAtom,
-} from '../stores/simulation-atom';
+import { editProjectAtom } from '../stores/edit-project-atom';
+import { editLockedAtom } from '../stores/simulation-atom';
 import {
   inspectorFocusRequestAtom,
   selectedModuleAtom,
@@ -86,7 +85,8 @@ export interface UseModuleOperationsResult {
 /**
  * モジュールの操作（選択・移動・形の変更・削除・名前の変更）のハンドラ。
  * CircuitContainer で 1 回だけ呼び、返したハンドラを props で PaneContainer・InspectorContainer・ContextMenu に配る。
- * 読み取り専用のパネル（インスタンスタブ）とシミュレーション中は、編集のハンドラが入口で拒否する。選択・定義を開くは拒否しない
+ * 読み取り専用のパネル（インスタンスタブ）とシミュレーション中は、編集のハンドラが入口で拒否する。選択・定義を開くは拒否しない。
+ * プロジェクトは editProjectAtom で書き、拒否されたら選択を変えない
  */
 export function useModuleOperations({
   onError,
@@ -123,12 +123,19 @@ export function useModuleOperations({
 
   const clear = useCallback(() => store.set(selectedModuleAtom, null), [store]);
 
-  /** project を書き、選択を更新後の ModuleJson にする */
+  /** project を書き、選択を更新後の ModuleJson にする。拒否されたら選択を変えず、理由を返す */
   const commit = useCallback(
-    (panelId: PanelId, host: CircuitRef, index: number, next: CircuitJson) => {
-      store.set(projectAtom, next);
+    (
+      panelId: PanelId,
+      host: CircuitRef,
+      index: number,
+      next: CircuitJson
+    ): string | null => {
+      const reason = store.set(editProjectAtom, next);
+      if (reason !== null) return reason;
       const module = resolveCircuitInput(next, host).modules?.[index];
       store.set(selectedModuleAtom, module ? { panelId, index, module } : null);
+      return null;
     },
     [store]
   );
@@ -146,7 +153,13 @@ export function useModuleOperations({
         onError(check.reason);
         return true;
       }
-      commit(panelId, host, index, moveModule(project, host, index, delta));
+      const reason = commit(
+        panelId,
+        host,
+        index,
+        moveModule(project, host, index, delta)
+      );
+      if (reason !== null) onError(reason);
       return true;
     },
     [store, hostOf, blocked, onError, commit]
@@ -160,14 +173,18 @@ export function useModuleOperations({
       if (command.kind === 'move') {
         return moveBy(panelId, sel.index, command.delta);
       }
-      store.set(
-        projectAtom,
+      const reason = store.set(
+        editProjectAtom,
         removeModule(store.get(projectAtom), sel.host, sel.index)
       );
+      if (reason !== null) {
+        onError(reason);
+        return true;
+      }
       store.set(selectedModuleAtom, null);
       return true;
     },
-    [store, blocked, moveBy]
+    [store, blocked, moveBy, onError]
   );
 
   /**
@@ -191,7 +208,7 @@ export function useModuleOperations({
 
   const reshape = useCallback(
     (target: ModuleSelection, layout: ModuleLayout): string | null => {
-      if (store.get(editLockedAtom)) return SIMULATION_LOCK_REASON;
+      if (store.get(editLockedAtom)) return EDIT_LOCK_MESSAGES.simulation;
       const sel = resolveTarget(target);
       if (!sel) return null;
       const project = store.get(projectAtom);
@@ -202,20 +219,19 @@ export function useModuleOperations({
         reshapedPorts(sel.module, layout)
       );
       if (!check.ok) return check.reason;
-      commit(
+      return commit(
         sel.panelId,
         sel.host,
         sel.index,
         reshapeModule(project, sel.host, sel.index, layout)
       );
-      return null;
     },
     [store, resolveTarget, commit]
   );
 
   const rename = useCallback(
     (target: ModuleSelection, name: string): string | null => {
-      if (store.get(editLockedAtom)) return SIMULATION_LOCK_REASON;
+      if (store.get(editLockedAtom)) return EDIT_LOCK_MESSAGES.simulation;
       const sel = resolveTarget(target);
       if (!sel) return null;
       if ((sel.module.name ?? '') === name) return null;
@@ -225,12 +241,14 @@ export function useModuleOperations({
       if (error) return error;
       // project を確定してから、開いているインスタンスタブのパスを追従させる（改名前の project でたどる）。
       // 逆の順にすると、パスだけが新しくなった瞬間に古い project で解決され、値の再計算が空になる
-      commit(
+      const reason = commit(
         sel.panelId,
         sel.host,
         sel.index,
         renameModule(project, sel.host, sel.index, name === '' ? null : name)
       );
+      // 拒否されたら、パネルのパスも書き換えない（プロジェクトだけが古いまま、パスだけが新しい状態を作らない）
+      if (reason !== null) return reason;
       if (sel.module.name !== undefined && name !== '') {
         store.set(
           panelsAtom,
@@ -252,28 +270,28 @@ export function useModuleOperations({
     (options?: { withWires?: boolean }) => {
       const sel = store.get(selectedModuleViewAtom);
       if (!sel) return;
-      // シミュレーション中は理由を出す（Inspector の「削除」が黙って何もしないように）
-      if (store.get(editLockedAtom)) {
-        onError(SIMULATION_LOCK_REASON);
-        return;
-      }
-      if (blocked(sel.panelId)) return;
-      store.set(
-        projectAtom,
+      // シミュレーション中は editProjectAtom が拒否し、理由を出す（Inspector の「削除」が黙って何もしないように）。
+      // blocked は editLockedAtom も見て書き込みに届かないので、読み取り専用のパネルだけを入口で見る
+      if (isReadOnlyPanel(sel.panelId)) return;
+      const reason = store.set(
+        editProjectAtom,
         removeModule(store.get(projectAtom), sel.host, sel.index, options)
       );
+      if (reason !== null) {
+        onError(reason);
+        return;
+      }
       store.set(selectedModuleAtom, null);
     },
-    [store, blocked, onError]
+    [store, isReadOnlyPanel, onError]
   );
 
   const removeAt = useCallback(
     (host: CircuitRef, index: number) => {
-      if (store.get(editLockedAtom)) {
-        onError(SIMULATION_LOCK_REASON);
-        return;
-      }
-      store.set(projectAtom, removeModule(store.get(projectAtom), host, index));
+      const reason = store.set(editProjectAtom, (p) =>
+        removeModule(p, host, index)
+      );
+      if (reason !== null) onError(reason);
     },
     [store, onError]
   );

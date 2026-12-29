@@ -32,7 +32,7 @@ import {
 } from '../fixtures/simulator-stub';
 import type { ISimulatorFactory } from '../../../web/services/simulationService';
 import { CircuitValidatorStub } from '../fixtures/circuit-validator-stub';
-import { SIMULATION_LOCK_REASON } from '../../../web/stores/simulation-atom';
+import { EDIT_LOCK_MESSAGES } from '../../../web/services/edit-lock-messages';
 
 /**
  * 観測開始時に固定サイズを通知する ResizeObserver スタブ。
@@ -1642,7 +1642,7 @@ describe('CircuitContainer（シミュレーション中の編集の禁止）', 
       }
       const positive = screen.getByRole('button', { name: 'Positive' });
       expect(positive).toBeDisabled();
-      expect(positive).toHaveAttribute('title', SIMULATION_LOCK_REASON);
+      expect(positive).toHaveAttribute('title', EDIT_LOCK_MESSAGES.simulation);
       expect(screen.getByRole('button', { name: 'View' })).toHaveAttribute(
         'aria-pressed',
         'true'
@@ -1673,14 +1673,180 @@ describe('CircuitContainer（シミュレーション中の編集の禁止）', 
     expect(store.get(projectAtom).wires).toEqual(project.wires);
   });
 
-  it('実行中はサブ回路の追加・削除を拒否し、理由を出す', () => {
+  // 「+ 追加」・定義の削除が disabled になると onClick が呼ばれないので、押して ErrorPopup を期待する
+  // 旧テスト（実行中はサブ回路の追加・削除を拒否し、理由を出す）を、disabled と title の確認に置き換えた（I-9）
+  it('実行中はサイドバーの回路の「+ 追加」と定義の削除が無効で、理由が title に出る。「+ コンソールを追加」は有効', () => {
     const store = setupRunning();
-    fireEvent.click(screen.getByRole('button', { name: '+ 追加' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('alert')).toHaveTextContent(SIMULATION_LOCK_REASON);
-
+    for (const name of ['+ 追加', 'unused を削除']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('title', EDIT_LOCK_MESSAGES.simulation);
+    }
     fireEvent.click(screen.getByRole('button', { name: 'unused を削除' }));
     expect(Object.keys(store.get(projectAtom).defs ?? {})).toEqual(['unused']);
+    expect(
+      screen.getByRole('button', { name: '+ コンソールを追加' })
+    ).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'stop' }));
+    expect(screen.getByRole('button', { name: '+ 追加' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'unused を削除' })
+    ).not.toHaveAttribute('title', EDIT_LOCK_MESSAGES.simulation);
+  });
+
+  describe('Inspector・メニュー・キー操作', () => {
+    // inv0（入力 (1,0)、出力 (2,0)）と、ポートのないモジュール empty。コンソール panel
+    const moduleProject: CircuitJson = {
+      wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
+      modules: [
+        { name: 'inv0', def: 'inverter', in: [[1, 0]], out: [[2, 0]] },
+        { name: 'empty', def: 'inverter', in: [], out: [] },
+      ],
+      defs: { inverter: { wires: [], in: [[0, 0]], out: [[3, 0]] } },
+      consoles: [{ name: 'panel', viewport: [16, 9], components: [] }],
+    };
+
+    function setup(): ReturnType<typeof createStore> {
+      const store = createStore();
+      store.set(projectAtom, moduleProject);
+      renderContainer(
+        store,
+        new CircuitValidatorStub(),
+        new SimulatorFactoryStub()
+      );
+      return store;
+    }
+
+    function pause(): void {
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+      fireEvent.click(screen.getByRole('button', { name: 'pause' }));
+    }
+
+    function moduleHit(index: number): Element {
+      const hit = document.querySelector(
+        `[data-module-index="${index}"] [data-module-hit]`
+      );
+      expect(hit).not.toBeNull();
+      return hit!;
+    }
+
+    function pressModule(index: number): void {
+      fireEvent.mouseDown(moduleHit(index), { button: 0 });
+      fireEvent.mouseUp(moduleHit(index), { button: 0 });
+    }
+
+    function inspector(): HTMLElement {
+      return screen.getByRole('complementary', { name: 'Inspector' });
+    }
+
+    function expectLocked(el: HTMLElement): void {
+      expect(el).toBeDisabled();
+      expect(el).toHaveAttribute('title', EDIT_LOCK_MESSAGES.simulation);
+    }
+
+    it('一時停止中、モジュールの名前・幅・出力列のずれ・削除が無効で、理由が title に出る。「定義を開く」は有効。stop で有効に戻る', () => {
+      setup();
+      pause();
+      pressModule(0);
+      const panel = inspector();
+      const controls = () => [
+        within(panel).getByLabelText('インスタンス名'),
+        within(panel).getByLabelText('幅'),
+        within(panel).getByLabelText('出力列のずれ'),
+        within(panel).getByRole('button', { name: '削除' }),
+      ];
+      for (const el of controls()) expectLocked(el);
+      expect(
+        within(panel).getByRole('button', { name: '定義を開く' })
+      ).toBeEnabled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'stop' }));
+      for (const el of controls()) {
+        expect(el).toBeEnabled();
+        expect(el).not.toHaveAttribute('title');
+      }
+    });
+
+    it('一時停止中、定義のタブの入力ポート・出力ポート・「名前を変更」が無効', () => {
+      setup();
+      pause();
+      const list = screen.getByRole('navigation', { name: '回路一覧' });
+      fireEvent.click(
+        within(list).getByRole('button', { name: /^inverter 1/ })
+      );
+      const panel = inspector();
+      expect(panel).toHaveTextContent('定義');
+      expectLocked(within(panel).getByLabelText('入力ポート'));
+      expectLocked(within(panel).getByLabelText('出力ポート'));
+      expectLocked(within(panel).getByRole('button', { name: '名前を変更' }));
+    });
+
+    it('一時停止中、Main の Inspector のポートのないモジュールの「削除」が無効', () => {
+      const store = setup();
+      pause();
+      const remove = within(inspector()).getByRole('button', {
+        name: 'empty : inverter を削除',
+      });
+      expectLocked(remove);
+      fireEvent.click(remove);
+      expect(store.get(projectAtom).modules).toHaveLength(2);
+    });
+
+    it('一時停止中、モジュールのメニューの名前の変更・削除が無効', () => {
+      setup();
+      pause();
+      fireEvent.contextMenu(moduleHit(0));
+      const menu = screen.getByRole('menu', { name: 'モジュール操作' });
+      for (const name of ['名前を変更', '削除', 'ワイヤごと削除']) {
+        expect(within(menu).getByRole('menuitem', { name })).toBeDisabled();
+      }
+      expect(
+        within(menu).getByRole('menuitem', { name: '定義を開く' })
+      ).toBeEnabled();
+    });
+
+    it('一時停止中、選んだモジュールを矢印キーで動かそうとしても、位置が変わらない', () => {
+      const store = setup();
+      pause();
+      pressModule(0);
+      const grid = document
+        .querySelector('[data-cell="0,0"]')!
+        .closest('[tabindex="0"]')!;
+      fireEvent.keyDown(grid, { key: 'ArrowDown' });
+      expect(store.get(projectAtom).modules![0]).toEqual(
+        moduleProject.modules![0]
+      );
+    });
+
+    it('一時停止中もコンソールの編集（表示名の変更）はできる', () => {
+      const store = setup();
+      pause();
+      const list = screen.getByRole('navigation', { name: 'コンソール一覧' });
+      fireEvent.click(within(list).getByRole('button', { name: 'panel' }));
+      const title = within(inspector()).getByLabelText('表示名');
+      fireEvent.change(title, { target: { value: '入力パネル' } });
+      fireEvent.blur(title);
+      expect(store.get(projectAtom).consoles![0].title).toBe('入力パネル');
+    });
+
+    it('幅の下書きを確定する前に開始すると、欄が今の幅に戻り、stop の後に blur しても形は変わらない', () => {
+      const store = setup();
+      pressModule(0);
+      const width = within(inspector()).getByLabelText('幅');
+      act(() => width.focus());
+      fireEvent.change(width, { target: { value: '3' } });
+      expect(width).toHaveValue(3);
+
+      fireEvent.click(screen.getByRole('button', { name: 'play' }));
+      expect(width).toHaveValue(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'stop' }));
+      fireEvent.blur(width);
+      expect(store.get(projectAtom).modules![0]).toEqual(
+        moduleProject.modules![0]
+      );
+    });
   });
 });
 

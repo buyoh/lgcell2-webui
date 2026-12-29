@@ -9,6 +9,7 @@ import type {
 } from '../types/console';
 import { consoleRefEquals } from '../types/console';
 import { projectAtom } from '../stores/projectAtom';
+import { editProjectAtom } from '../stores/edit-project-atom';
 import { panelsAtom } from '../stores/panelAtom';
 import { consoleProblemsAtom } from '../stores/console-problem-atom';
 import { consoleSelectionAtom } from '../stores/console-selection-atom';
@@ -137,7 +138,8 @@ export function useConsoleEditing(
       const before = getConsole(current, ref);
       if (!before) return;
       const next = fn(before);
-      if (next) store.set(projectAtom, setConsole(current, ref, next));
+      // consoles だけの変更なので、シミュレーション中も editProjectAtom が通す
+      if (next) store.set(editProjectAtom, setConsole(current, ref, next));
     },
     [store, ref]
   );

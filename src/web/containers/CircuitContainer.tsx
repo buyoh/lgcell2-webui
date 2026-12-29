@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAtom, useAtomValue, useStore } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai';
 import type { CircuitJson } from 'lgcell2-core';
 import {
   circuitAtom,
@@ -41,6 +41,7 @@ import {
   relocateSubOutput,
   validatePortRelocation,
 } from '../stores/projectAtom';
+import { editProjectAtom } from '../stores/edit-project-atom';
 import type { ISimulatorFactory } from '../services/simulationService';
 import type { CircuitValidator } from '../services/circuit-validator';
 import { useSimulation } from '../hooks/useSimulation';
@@ -49,15 +50,8 @@ import { useDefManagement } from '../hooks/use-def-management';
 import { useModuleOperations } from '../hooks/use-module-operations';
 import { usePasteSession } from '../hooks/use-paste-session';
 import { problemsAtom } from '../stores/problem-atom';
-import {
-  CONSOLE_TAB_REASON,
-  READ_ONLY_REASON,
-  Toolbar,
-} from '../components/Toolbar';
-import {
-  SIMULATION_LOCK_REASON,
-  editLockedAtom,
-} from '../stores/simulation-atom';
+import { Toolbar } from '../components/Toolbar';
+import { editLockedAtom } from '../stores/simulation-atom';
 import { ConsoleListSection } from '../components/ConsoleListSection';
 import { DeleteConsoleDialog } from '../components/DeleteConsoleDialog';
 import { useConsoleManagement } from '../hooks/use-console-management';
@@ -105,6 +99,7 @@ import {
   placementCandidates,
 } from '../utils/circuitDefs';
 import { planPlacement } from '../hooks/use-placement-preview';
+import { EDIT_LOCK_MESSAGES } from '../services/edit-lock-messages';
 import styles from './CircuitContainer.module.scss';
 
 /**
@@ -138,7 +133,9 @@ export function CircuitContainer({
 
   const [panels, setPanels] = useAtom(panelsAtom);
   const [activePanelId, setActivePanelId] = useAtom(activePanelIdAtom);
-  const [project, setProject] = useAtom(projectAtom);
+  const project = useAtomValue(projectAtom);
+  // プロジェクトの編集は editProjectAtom を通す（シミュレーション中は拒否して理由を返す）
+  const setProject = useSetAtom(editProjectAtom);
   const circuitRefs = useAtomValue(circuitRefsAtom);
   const activeCircuitRef = useAtomValue(activeCircuitRefAtom);
   const isSubCircuit = activeCircuitRef !== null && !activeCircuitRef.main;
@@ -486,7 +483,7 @@ export function CircuitContainer({
   // サブ回路の追加。シミュレーション中はダイアログを開かない
   const handleOpenAddSubCircuit = useCallback(() => {
     if (editLocked) {
-      setErrorMessage(SIMULATION_LOCK_REASON);
+      setErrorMessage(EDIT_LOCK_MESSAGES.simulation);
       return;
     }
     setIsDialogOpen(true);
@@ -495,18 +492,20 @@ export function CircuitContainer({
   const handleAddSubCircuit = useCallback(
     (name: string, inputCount: number, outputCount: number) => {
       setIsDialogOpen(false);
-      // ダイアログを開いたまま開始された場合も追加しない
-      if (editLocked) {
-        setErrorMessage(SIMULATION_LOCK_REASON);
+      // ダイアログを開いたまま開始された場合は editProjectAtom が拒否する。理由を出し、タブを開かない
+      const reason = setProject(
+        addSubCircuit(project, name, inputCount, outputCount)
+      );
+      if (reason !== null) {
+        setErrorMessage(reason);
         return;
       }
-      setProject(addSubCircuit(project, name, inputCount, outputCount));
       const newRef: CircuitRef = { main: false, id: name };
       const { panels: newPanels, panelId } = openCircuitTab(panels, newRef);
       setPanels(newPanels);
       setActivePanelId(panelId);
     },
-    [project, panels, setProject, setPanels, setActivePanelId, editLocked]
+    [project, panels, setProject, setPanels, setActivePanelId]
   );
 
   const handleValidateName = useCallback(
@@ -638,11 +637,15 @@ export function CircuitContainer({
         isSubCircuit={isSubCircuit}
         readOnly={readOnly}
         readOnlyReason={
-          panelReadOnly ? READ_ONLY_REASON : SIMULATION_LOCK_REASON
+          panelReadOnly
+            ? EDIT_LOCK_MESSAGES.readOnlyInstance
+            : EDIT_LOCK_MESSAGES.simulation
         }
         partKind={partKind}
         onPartKindChange={setPartKind}
-        disabledReason={activeConsolePanel ? CONSOLE_TAB_REASON : undefined}
+        disabledReason={
+          activeConsolePanel ? EDIT_LOCK_MESSAGES.consoleTab : undefined
+        }
       />
       <div className={styles.body}>
         <ResizablePanel
@@ -661,6 +664,7 @@ export function CircuitContainer({
             onDeleteSubCircuit={defManagement.requestDelete}
             defSummaries={defSummaries}
             hasProblem={hasProblem}
+            lockedReason={editLocked ? EDIT_LOCK_MESSAGES.simulation : null}
           >
             <ConsoleListSection
               consoles={consoleManagement.consoles}

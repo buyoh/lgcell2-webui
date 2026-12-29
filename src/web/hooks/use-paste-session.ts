@@ -16,7 +16,7 @@ import {
   panelsAtom,
 } from '../stores/panelAtom';
 import { projectAtom } from '../stores/projectAtom';
-import { editLockedAtom } from '../stores/simulation-atom';
+import { editProjectAtom } from '../stores/edit-project-atom';
 import { applyPaste, planPaste } from '../services/circuitOperations';
 import {
   applyCircuitInput,
@@ -115,10 +115,7 @@ export function usePasteSession({
       if (!current) return false;
       // 書き込み先は浮かせ始めたパネルの回路（アクティブなパネルとの一致を取り消しの effect に任せない）
       const panel = findCircuitPanel(store.get(panelsAtom), current.panelId);
-      // シミュレーション 中も書かない（取り消しの effect が先に走ることに頼らない）
-      if (!panel || isReadOnlyPanel(panel) || store.get(editLockedAtom)) {
-        return false;
-      }
+      if (!panel || isReadOnlyPanel(panel)) return false;
       const project = store.get(projectAtom);
       const plan = planPaste(
         project,
@@ -131,10 +128,16 @@ export function usePasteSession({
         return false;
       }
       const body = resolveCircuitInput(project, panel.circuitRef);
-      store.set(
-        projectAtom,
+      // シミュレーション中は editProjectAtom が拒否する（取り消しの effect が先に走ることに頼らない）。
+      // 拒否されたら浮かせたまま、選択を変えない（浮かせた状態は readOnly を見る取り消しの effect が閉じる）
+      const reason = store.set(
+        editProjectAtom,
         applyCircuitInput(project, panel.circuitRef, applyPaste(body, plan))
       );
+      if (reason !== null) {
+        if (options?.reportError) onEditError(reason);
+        return false;
+      }
       // 貼ったセルを選択する（すぐに削除・コピーできるように）
       store.set(viewSelectedCellsAtom, plan.cells);
       setSession(null);

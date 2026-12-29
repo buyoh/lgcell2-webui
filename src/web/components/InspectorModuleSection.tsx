@@ -31,6 +31,8 @@ export interface InspectorModuleSectionProps {
   /** インスタンス名の欄にフォーカスする要求。消費したら onFocusRequestConsumed を呼ぶ */
   focusNameRequested?: boolean;
   onFocusRequestConsumed?: () => void;
+  /** 名前・形の編集と削除を無効にする理由（シミュレーション中）。null なら有効 */
+  lockedReason?: string | null;
 }
 
 /** InspectorModuleSection — 選択中のモジュールのプロパティ（名前・位置・幅・ずれ・ポート・操作） */
@@ -48,6 +50,7 @@ export function InspectorModuleSection({
   openInstanceDisabledReason = null,
   focusNameRequested = false,
   onFocusRequestConsumed,
+  lockedReason = null,
 }: InspectorModuleSectionProps): React.ReactNode {
   const [draft, setDraft] = useState(name ?? '');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -60,6 +63,14 @@ export function InspectorModuleSection({
     setNameError(null);
   }, [name, def]);
   useEffect(() => setShapeError(null), [layout?.inTop.x, layout?.inTop.y]);
+  // 欄にフォーカスがあるまま無効になると blur が起きず、確定していない下書きが停止後の blur で書かれうる。
+  // 無効になったら、下書きとエラーを今の名前に戻す
+  const locked = lockedReason !== null;
+  useEffect(() => {
+    if (!locked) return;
+    setDraft(name ?? '');
+    setNameError(null);
+  }, [locked]);
 
   useEffect(() => {
     if (!focusNameRequested) return;
@@ -110,6 +121,8 @@ export function InspectorModuleSection({
               aria-describedby={describedBy}
               invalid={nameError !== null}
               value={draft}
+              disabled={locked}
+              title={lockedReason ?? undefined}
               onChange={(e) => {
                 setDraft(e.target.value);
                 setNameError(null);
@@ -143,7 +156,8 @@ export function InspectorModuleSection({
               min={1}
               max={MAX_MODULE_WIDTH}
               value={width ?? 1}
-              disabled={layout === null}
+              disabled={layout === null || locked}
+              title={lockedReason ?? undefined}
               onChange={(w) => reshape(w, offset ?? 0)}
               className={styles.input}
             />
@@ -158,7 +172,8 @@ export function InspectorModuleSection({
               min={-MAX_MODULE_OFFSET}
               max={MAX_MODULE_OFFSET}
               value={offset ?? 0}
-              disabled={layout === null}
+              disabled={layout === null || locked}
+              title={lockedReason ?? undefined}
               onChange={(dy) => reshape(width ?? 1, dy)}
               className={styles.input}
             />
@@ -205,7 +220,13 @@ export function InspectorModuleSection({
             インスタンスを開く
           </Button>
         )}
-        <Button variant="danger" size="sm" onClick={onRemove}>
+        <Button
+          variant="danger"
+          size="sm"
+          onClick={onRemove}
+          disabled={locked}
+          title={lockedReason ?? undefined}
+        >
           削除
         </Button>
       </div>

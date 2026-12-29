@@ -14,7 +14,6 @@ import {
   ProjectFileContainer,
   PROJECT_FILE_MESSAGES,
 } from '../../web/containers/ProjectFileContainer';
-import { SIMULATION_OPEN_LOCK_REASON } from '../../web/stores/simulation-atom';
 import { CircuitContainer } from '../../web/containers/CircuitContainer';
 import { localProjectStorage } from '../../web/services/project-storage';
 import { sampleSources } from '../../web/services/sample-sources';
@@ -49,6 +48,7 @@ import { TextFileDownloaderStub } from './fixtures/text-file-downloader-stub';
 import { ProjectFileParserStub } from './fixtures/project-file-parser-stub';
 import { createStoreProbe } from './fixtures/store-probe';
 import { controlledSampleCatalog } from './fixtures/sample-catalog';
+import { EDIT_LOCK_MESSAGES } from '../../web/services/edit-lock-messages';
 
 installFixedSizeResizeObserver();
 
@@ -314,7 +314,7 @@ describe('プロジェクトの差し替え', () => {
     ]) {
       const el = screen.getByRole('menuitem', { name: item });
       expect(el).toBeDisabled();
-      expect(el).toHaveAttribute('title', SIMULATION_OPEN_LOCK_REASON);
+      expect(el).toHaveAttribute('title', EDIT_LOCK_MESSAGES.simulationOpen);
     }
     expect(
       screen.getByRole('menuitem', { name: 'ファイルに保存' })
@@ -336,7 +336,7 @@ describe('プロジェクトの差し替え', () => {
 
     expect(probe.store).toBe(before);
     expect(probe.store.get(projectAtom)).toBe(INITIAL_PROJECT);
-    expectError(SIMULATION_OPEN_LOCK_REASON);
+    expectError(EDIT_LOCK_MESSAGES.simulationOpen);
   });
 
   it('ファイルの読み込み中に新規作成して編集したら、届いた古い読み込みで差し替わらない', async () => {

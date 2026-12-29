@@ -8,6 +8,7 @@ import { Field } from './ui/Field';
 import { InputNumber } from './ui/InputNumber';
 import { Select } from './ui/Select';
 import { ToggleGroup } from './ui/ToggleGroup';
+import { EDIT_LOCK_MESSAGES } from '../services/edit-lock-messages';
 import styles from './Toolbar.module.scss';
 
 export interface ToolbarProps {
@@ -24,7 +25,7 @@ export interface ToolbarProps {
   onPartKindChange: (kind: UiPartKind) => void;
   /** 編集できない（インスタンスタブ・シミュレーション中）。編集モードを無効にし、モードを View として扱う */
   readOnly?: boolean;
-  /** readOnly のときに無効にした編集モードの title。省略時は READ_ONLY_REASON */
+  /** readOnly のときに無効にした編集モードの title。省略時は EDIT_LOCK_MESSAGES.readOnlyInstance */
   readOnlyReason?: string;
   /**
    * グリッドの編集グループ全体を無効にする理由（コンソールタブがアクティブなとき）。title で示す。
@@ -32,13 +33,6 @@ export interface ToolbarProps {
    */
   disabledReason?: string;
 }
-
-/** コンソールタブがアクティブなときにツールバーを無効にする理由 */
-export const CONSOLE_TAB_REASON =
-  'コンソールの編集はタブの中のツールで行います';
-
-/** 読み取り専用のタブで無効にした編集モードの理由 */
-export const READ_ONLY_REASON = 'インスタンスは読み取り専用です';
 
 /**
  * モード → 配色クラス（--button-bg / --button-fg を設定するクラス）。
@@ -84,7 +78,7 @@ export function Toolbar({
   partKind,
   onPartKindChange,
   readOnly = false,
-  readOnlyReason = READ_ONLY_REASON,
+  readOnlyReason = EDIT_LOCK_MESSAGES.readOnlyInstance,
   disabledReason,
 }: ToolbarProps): React.ReactNode {
   const allDisabled = disabledReason !== undefined;

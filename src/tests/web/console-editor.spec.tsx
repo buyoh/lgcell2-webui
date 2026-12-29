@@ -10,7 +10,6 @@ import { getConsole } from '../../web/utils/console-store';
 import { renameModule } from '../../web/services/circuitOperations';
 import { applyCircuitInput } from '../../web/utils/circuitResolver';
 import { MAIN_CIRCUIT_REF } from '../../web/types/circuit';
-import { CONSOLE_TAB_REASON } from '../../web/components/Toolbar';
 import { PRESS_REASON } from '../../web/services/console-display';
 import type { ISimulatorFactory } from '../../web/services/simulationService';
 import { TICK_INTERVAL_MS } from '../../web/hooks/useSimulation';
@@ -20,6 +19,7 @@ import {
 } from './fixtures/simulator-stub';
 import { CircuitValidatorStub } from './fixtures/circuit-validator-stub';
 import { installFixedSizeResizeObserver } from './fixtures/fixed-size-resize-observer';
+import { EDIT_LOCK_MESSAGES } from '../../web/services/edit-lock-messages';
 
 installFixedSizeResizeObserver();
 
@@ -108,7 +108,7 @@ describe('コンソールの追加・削除・タブ', () => {
     expect(screen.getByRole('button', { name: 'View' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'View' })).toHaveAttribute(
       'title',
-      CONSOLE_TAB_REASON
+      EDIT_LOCK_MESSAGES.consoleTab
     );
   });
 

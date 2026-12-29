@@ -45,15 +45,13 @@ import {
   projectSourceAtom,
   type ProjectSource,
 } from '../stores/project-file-atom';
-import {
-  SIMULATION_OPEN_LOCK_REASON,
-  editLockedAtom,
-} from '../stores/simulation-atom';
+import { editLockedAtom } from '../stores/simulation-atom';
 import { formatProjectJson } from '../utils/format-project-json';
 import {
   normalizeConsoleNames,
   type ConsoleRename,
 } from '../utils/console-store';
+import { EDIT_LOCK_MESSAGES } from '../services/edit-lock-messages';
 import styles from './ProjectFileContainer.module.scss';
 
 /** 失敗の文言（ParseProjectError の文言は projectLoadErrorMessage が作る） */
@@ -220,7 +218,7 @@ export function ProjectFileContainer({
           : null,
     });
     if (!opened) {
-      setErrorMessage(SIMULATION_OPEN_LOCK_REASON);
+      setErrorMessage(EDIT_LOCK_MESSAGES.simulationOpen);
       return false;
     }
     return true;
@@ -235,7 +233,7 @@ export function ProjectFileContainer({
       case 'new':
         if (!openProject(EMPTY_PROJECT, { kind: 'new' })) {
           setDialog({ kind: 'none' });
-          setErrorMessage(SIMULATION_OPEN_LOCK_REASON);
+          setErrorMessage(EDIT_LOCK_MESSAGES.simulationOpen);
         }
         return;
       case 'file': {
@@ -371,7 +369,7 @@ export function ProjectFileContainer({
     <>
       <FileMenuButton
         openDisabledReason={
-          editLocked ? SIMULATION_OPEN_LOCK_REASON : undefined
+          editLocked ? EDIT_LOCK_MESSAGES.simulationOpen : undefined
         }
         onOpen={handleOpen}
         onSave={handleSave}
