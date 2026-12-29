@@ -47,8 +47,9 @@ git checkout 3706e18          # 作業ツリーに未コミットの変更がな
 NO_DEBUG=true ./build-wasm.sh # release ビルドを pkg/ に出力する
 
 cd ../lgcell2-webui
-# 古い生成物を消してから同期する。packages/lgcell2-core/.gitignore は上書き・削除しない
-rsync -a --delete --exclude='.gitignore' ../lgcell2-core/pkg/ packages/lgcell2-core/
+# pkg/・サンプル・仕様書（docs/spec）を写す。古い生成物は消し、packages/lgcell2-core/.gitignore は上書き・削除しない
+# （--build を付けると core のビルドも行う。core の場所は引数か LGCELL2_CORE_DIR で変えられる）
+tools/pull-copy-core.sh
 git diff packages/lgcell2-core/package.json  # name が lgcell2-core のままであることを確かめる
 npm install                   # パッケージのリンクと package-lock.json を更新する
 ```

@@ -42,8 +42,7 @@ packages/lgcell2-example/
 cd ../lgcell2-core
 git checkout <版>
 cd ../lgcell2-webui
-rsync -a --exclude='package.json' --exclude='index.json' --exclude='README.md' \
-  ../lgcell2-core/resources/tests/simulation/example/ packages/lgcell2-example/
+tools/pull-copy-core.sh   # package.json・index.json・README.md は上書き・削除しない
 ```
 
 - サンプルを足した・消したときは `index.json` を合わせ、上の「写した core の版」を更新する
