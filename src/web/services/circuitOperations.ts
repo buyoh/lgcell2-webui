@@ -657,8 +657,8 @@ export function removeModule(
 
 /**
  * index のモジュールのインスタンス名を name にする（null なら名前を消す）。検査はしない（validateInstanceName）。
- * host が Main なら、Main の tester の instance のうち、そのモジュールを先頭に指すもの（old / old/...）を書き換える。
- * Main 以外の本体のモジュール（パスの途中に現れる）は書き換えず、壊れた参照は問題（instance-not-found）として表示する
+ * どの本体のモジュールでも、そのモジュールを通るインスタンスパスの参照（Main の tester・コンソール）を書き換える。
+ * 名前を消す改名では書き換えず、壊れた参照は問題（instance-not-found）として表示する
  */
 export function renameModule(
   project: CircuitJson,
@@ -673,36 +673,30 @@ export function renameModule(
   const renamed: ModuleJson = { ...m };
   if (name === null) delete renamed.name;
   else renamed.name = name;
-  let components = body.components;
-  const old = m.name;
-  if (host.main && old !== undefined && name !== null && components) {
-    components = components.map((c) => {
-      if (c.type !== 'tester' || !c.instance) return c;
-      if (c.instance === old) return { ...c, instance: name };
-      if (c.instance.startsWith(`${old}/`)) {
-        return { ...c, instance: name + c.instance.slice(old.length) };
-      }
-      return c;
-    });
-  }
   const next = applyCircuitInput(project, host, {
     ...body,
-    ...(components !== undefined && { components }),
     modules: modules.map((other, i) => (i === index ? renamed : other)),
   });
-  // コンソールの参照（instance）も同じ 1 回の書き込みで追従させる（パスだけが新しい瞬間を作らない）。
+  // 参照（Main の tester・コンソール）も同じ 1 回の書き込みで追従させる（パスだけが新しい瞬間を作らない）。
   // 名前を消す改名（name === null）では書き換えず、参照は宙に浮く（問題として表示する）
+  const old = m.name;
   if (old === undefined || name === null || name === '' || name === old) {
     return next;
   }
-  return renameInstanceInConsoles(next, project, host, old, name);
+  return renameInstanceReferences(next, project, host, old, name);
 }
 
 /**
- * モジュールの改名に、コンソールのボタン・ライト（ボタンの light を含む）の instance を追従させる。
+ * モジュールの改名に、インスタンスパスの参照（Main の tester の instance、
+ * コンソールのボタン・ライト（ボタンの light を含む）の instance）を追従させる。
  * before は改名前の project（パスをたどるのに古い名前が要る）。宙に浮いた参照・関係のないパスは変えない
+ *
+ * バグ修正（I-4）: 以前は tester だけを、host が Main のときに限り、パスの先頭の前方一致（old / old/...）で
+ * 書き換えていた。そのため定義の中のモジュール（パスの 2 段目以降）を改名すると tester の instance が宙に浮き、
+ * core が instance-not-found を出した。tester もコンソールと同じ renameInstanceInPath でパスをたどり、
+ * 改名した本体を通る段を書き換える（host が Main でなくても追従する）
  */
-function renameInstanceInConsoles(
+function renameInstanceReferences(
   project: CircuitJson,
   before: CircuitJson,
   host: CircuitRef,
@@ -717,7 +711,7 @@ function renameInstanceInConsoles(
       '/'
     );
   };
-  return mapConsoles(project, (layout) => {
+  return mapConsoles(renameTesterInstances(project, rename), (layout) => {
     let changed = false;
     const components = (layout.components ?? []).map(
       (c): ConsoleComponentJson => {
@@ -740,4 +734,25 @@ function renameInstanceInConsoles(
     );
     return changed ? { ...layout, components } : layout;
   });
+}
+
+/**
+ * Main の tester の instance を rename で写す。どれも変わらなければ project のまま。
+ * tester はルート（Main）の components にしか置けないので、project.components を直接読む
+ */
+function renameTesterInstances(
+  project: CircuitJson,
+  rename: (instance: string | undefined) => string | undefined
+): CircuitJson {
+  const components = project.components;
+  if (!components) return project;
+  let changed = false;
+  const next = components.map((c) => {
+    if (c.type !== 'tester') return c;
+    const instance = rename(c.instance);
+    if (instance === undefined) return c;
+    changed = true;
+    return { ...c, instance };
+  });
+  return changed ? { ...project, components: next } : project;
 }

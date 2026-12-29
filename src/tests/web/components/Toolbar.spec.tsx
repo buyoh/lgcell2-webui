@@ -1,12 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import {
-  CONSOLE_TAB_REASON,
-  MODE_CLASS,
-  Toolbar,
-} from '../../../web/components/Toolbar';
+import { MODE_CLASS, Toolbar } from '../../../web/components/Toolbar';
 import type { ToolbarProps } from '../../../web/components/Toolbar';
+import { EDIT_LOCK_MESSAGES } from '../../../web/services/edit-lock-messages';
 
 function renderToolbar(props: Partial<ToolbarProps> = {}) {
   const defaultProps: ToolbarProps = {
@@ -148,11 +145,14 @@ describe('Toolbar', () => {
 
 describe('Toolbar（コンソールタブ）', () => {
   it('disabledReason があれば、モードとセルサイズを無効にして理由を title で示す', () => {
-    renderToolbar({ disabledReason: CONSOLE_TAB_REASON, mode: 'positive' });
+    renderToolbar({
+      disabledReason: EDIT_LOCK_MESSAGES.consoleTab,
+      mode: 'positive',
+    });
     for (const name of ['View', 'Positive', 'Delete']) {
       const button = screen.getByRole('button', { name });
       expect(button).toBeDisabled();
-      expect(button).toHaveAttribute('title', CONSOLE_TAB_REASON);
+      expect(button).toHaveAttribute('title', EDIT_LOCK_MESSAGES.consoleTab);
     }
     expect(screen.getByLabelText('Size:')).toBeDisabled();
   });

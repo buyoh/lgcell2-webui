@@ -45,6 +45,12 @@
   &[aria-invalid='true'] {
     border-color: $control-border-invalid;
   }
+
+  // 無効の欄が有効に見えないようにする（背景と文字色を指定しているので、ブラウザの無効の見た目が効かない）
+  &:disabled {
+    opacity: $opacity-disabled;
+    cursor: not-allowed;
+  }
 }
 
 /// アクティブ表示の線（タブ下線・サイドバー左線）。

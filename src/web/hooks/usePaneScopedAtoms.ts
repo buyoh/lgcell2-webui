@@ -15,7 +15,7 @@ import {
   isReadOnlyPanel,
   samePath,
 } from '../stores/panelAtom';
-import { editLockedAtom } from '../stores/simulation-atom';
+import { editProjectAtom } from '../stores/edit-project-atom';
 import { parseCircuit } from '../services/circuitParser';
 import { instanceTesterMarkers } from '../services/ui-part-operations';
 import {
@@ -115,12 +115,12 @@ export function usePaneScopedAtoms(
         },
         (get, set, update: CircuitJson) => {
           // 最後の砦: インスタンスタブの circuitRef は定義を指すので、そのままでは定義に書けてしまう。
-          // シミュレーション中も書かない
+          // シミュレーション中の拒否は editProjectAtom が行う。ペインはシミュレーション中は View として扱われ
+          // 編集の書き込みに届かないので、拒否の理由は捨てる
           const panel = get(circuitPanel);
-          if (!panel || isReadOnlyPanel(panel) || get(editLockedAtom)) return;
-          set(
-            projectAtom,
-            applyCircuitInput(get(projectAtom), panel.circuitRef, update)
+          if (!panel || isReadOnlyPanel(panel)) return;
+          set(editProjectAtom, (p) =>
+            applyCircuitInput(p, panel.circuitRef, update)
           );
         }
       ),

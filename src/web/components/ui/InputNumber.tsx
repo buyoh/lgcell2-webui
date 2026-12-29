@@ -66,6 +66,7 @@ export const InputNumber = React.forwardRef<HTMLInputElement, InputNumberProps>(
       className,
       onBlur,
       onKeyDown,
+      disabled,
       ...rest
     },
     ref
@@ -76,6 +77,12 @@ export const InputNumber = React.forwardRef<HTMLInputElement, InputNumberProps>(
     useEffect(() => {
       setDraft(String(value));
     }, [value]);
+
+    // 無効になったら下書きを捨てる。フォーカスがあるまま無効になると blur が起きず、
+    // 確定していない下書きが有効に戻った後の blur で書かれうる（シミュレーションの開始で編集を止める場合など）
+    useEffect(() => {
+      if (disabled) setDraft(String(value));
+    }, [disabled]);
 
     const parsed = parseDraft(draft, min, max);
 
@@ -137,6 +144,7 @@ export const InputNumber = React.forwardRef<HTMLInputElement, InputNumberProps>(
         onChange={handleChange}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
+        disabled={disabled}
         {...rest}
       />
     );

@@ -29,6 +29,8 @@ export interface CircuitListSidebarProps {
   hasProblem?: (ref: CircuitRef) => boolean;
   /** 回路一覧の下に並べるセクション（ConsoleListSection） */
   children?: React.ReactNode;
+  /** 定義の追加・削除を無効にする理由（シミュレーション中）。null なら有効 */
+  lockedReason?: string | null;
 }
 
 export function CircuitListSidebar({
@@ -41,6 +43,7 @@ export function CircuitListSidebar({
   defSummaries,
   hasProblem,
   children,
+  lockedReason = null,
 }: CircuitListSidebarProps): React.ReactNode {
   // バグ修正: 旧実装は onClick 付きの li / span（疑似ボタン）で、キーボードで回路の選択・削除ができなかった。
   // 削除ボタンは hover 時だけ display されていたため、マウス以外では到達できなかった。
@@ -88,6 +91,9 @@ export function CircuitListSidebar({
             current: isActive,
             onSelect: () => onCircuitSelect(ref),
             onRemove: ref.main ? undefined : () => onDeleteSubCircuit(ref),
+            ...(lockedReason !== null && {
+              removeDisabledReason: lockedReason,
+            }),
           };
         })}
       />
@@ -96,6 +102,8 @@ export function CircuitListSidebar({
           variant="ghost"
           className={styles.addButton}
           onClick={onAddSubCircuit}
+          disabled={lockedReason !== null}
+          title={lockedReason ?? undefined}
         >
           + 追加
         </Button>

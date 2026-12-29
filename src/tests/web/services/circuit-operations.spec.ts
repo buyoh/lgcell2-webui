@@ -884,4 +884,64 @@ describe('モジュールの移動・形の変更・削除', () => {
       Object.keys(renameModule(p, MAIN, 0, null).modules![0])
     ).not.toContain('name');
   });
+
+  describe('renameModule: 定義の中のモジュールの改名で Main の tester を追従させる（I-4）', () => {
+    // Main に a・b（どちらも定義 outer）、outer の中に mid と other（どちらも定義 inner）
+    const nested = (testerInstances: (string | undefined)[]): CircuitJson => ({
+      wires: [],
+      modules: [
+        { name: 'a', def: 'outer', in: [[0, 0]], out: [[3, 0]] },
+        { name: 'b', def: 'outer', in: [[0, 2]], out: [[3, 2]] },
+      ],
+      components: testerInstances.map(
+        (instance): ComponentJson => ({
+          type: 'tester',
+          target: [0, 0],
+          expected: '1',
+          ...(instance !== undefined && { instance }),
+        })
+      ),
+      defs: {
+        outer: {
+          wires: [],
+          in: [[0, 0]],
+          out: [[5, 0]],
+          modules: [
+            { name: 'mid', def: 'inner', in: [[1, 0]], out: [[4, 0]] },
+            { name: 'other', def: 'inner', in: [[1, 1]], out: [[4, 1]] },
+          ],
+        },
+        inner: { wires: [], in: [[0, 0]], out: [[3, 0]] },
+      },
+    });
+    const outer = { main: false, id: 'outer' } as const;
+    const testerInstancesOf = (p: CircuitJson) =>
+      (p.components ?? []).map((c) =>
+        c.type === 'tester' ? c.instance : null
+      );
+
+    it('改名した本体を通るパスを書き換える（outer を使う a・b の両方）', () => {
+      const p = nested(['a/mid', 'b/mid', 'a/mid/x']);
+      const result = renameModule(p, outer, 0, 'M');
+      expect(result.defs!.outer.modules![0].name).toBe('M');
+      expect(testerInstancesOf(result)).toEqual(['a/M', 'b/M', 'a/M/x']);
+    });
+
+    it('関係のないパス・宙に浮いたパス・instance のない tester は変えない', () => {
+      const p = nested(['a/other', 'zzz/mid', undefined]);
+      const result = renameModule(p, outer, 0, 'M');
+      expect(testerInstancesOf(result)).toEqual([
+        'a/other',
+        'zzz/mid',
+        undefined,
+      ]);
+      expect(result.components).toBe(p.components);
+    });
+
+    it('名前を消す改名（null）では tester を書き換えない', () => {
+      const p = nested(['a/mid']);
+      const result = renameModule(p, outer, 0, null);
+      expect(testerInstancesOf(result)).toEqual(['a/mid']);
+    });
+  });
 });

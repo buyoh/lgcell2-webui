@@ -8,8 +8,9 @@ import {
   resolveCircuitInput,
   resolveSubPorts,
 } from '../utils/circuitResolver';
+import { EDIT_LOCK_MESSAGES } from '../services/edit-lock-messages';
 import { activePanelAtom, activePanelReadOnlyAtom } from './panelAtom';
-import { editLockedAtom } from './simulation-atom';
+import { editProjectAtom } from './edit-project-atom';
 import { projectAtom } from './projectAtom';
 
 /**
@@ -27,7 +28,8 @@ export const activeCircuitRefAtom = atom<CircuitRef | null>((get) => {
  * 回路入力データ（アクティブパネルの回路参照に基づき projectAtom から派生）。
  *
  * 読み取り: activeCircuitRef に対応するワイヤ群を返す。タブが0個なら空の回路。
- * 書き込み: projectAtom の該当部分を更新する。タブが0個なら無視。
+ * 書き込み: editProjectAtom で projectAtom の該当部分を更新する。タブが0個なら無視（null）。
+ * 拒否したら理由（読み取り専用のパネル・シミュレーション中）を返す。
  *
  * 描画・グリッド編集はペインスコープ版（usePaneScopedAtoms）を使う。
  * こちらはツールバー・コンテキストメニュー等、アクティブパネルを対象とする操作で使う。
@@ -39,14 +41,21 @@ export const circuitInputAtom = atom(
     if (!ref) return { wires: [] };
     return resolveCircuitInput(project, ref);
   },
-  (get, set, update: CircuitJson | ((prev: CircuitJson) => CircuitJson)) => {
+  (
+    get,
+    set,
+    update: CircuitJson | ((prev: CircuitJson) => CircuitJson)
+  ): string | null => {
     const ref = get(activeCircuitRefAtom);
-    if (!ref) return;
-    // 読み取り専用のパネル（インスタンスタブ）・シミュレーション中は書かない（最後の砦）
-    if (get(activePanelReadOnlyAtom) || get(editLockedAtom)) return;
+    // タブがないときは書くものがない
+    if (!ref) return null;
+    // 読み取り専用のパネル（インスタンスタブ）には書かない（最後の砦）。シミュレーション中の拒否は editProjectAtom が行う
+    if (get(activePanelReadOnlyAtom)) {
+      return EDIT_LOCK_MESSAGES.readOnlyInstance;
+    }
     const newInput =
       typeof update === 'function' ? update(get(circuitInputAtom)) : update;
-    set(projectAtom, applyCircuitInput(get(projectAtom), ref, newInput));
+    return set(editProjectAtom, (p) => applyCircuitInput(p, ref, newInput));
   }
 );
 

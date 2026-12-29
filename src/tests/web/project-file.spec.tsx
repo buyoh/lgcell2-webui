@@ -7,14 +7,13 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { CircuitJson } from 'lgcell2-core';
 import { ProjectSession } from '../../web/containers/ProjectSession';
 import {
   ProjectFileContainer,
   PROJECT_FILE_MESSAGES,
 } from '../../web/containers/ProjectFileContainer';
-import { SIMULATION_OPEN_LOCK_REASON } from '../../web/stores/simulation-atom';
 import { CircuitContainer } from '../../web/containers/CircuitContainer';
 import { localProjectStorage } from '../../web/services/project-storage';
 import { sampleSources } from '../../web/services/sample-sources';
@@ -50,6 +49,7 @@ import { ProjectFileParserStub } from './fixtures/project-file-parser-stub';
 import { createStoreProbe } from './fixtures/store-probe';
 import { controlledSampleCatalog } from './fixtures/sample-catalog';
 import { fireGridPointer } from './fixtures/grid-pointer';
+import { EDIT_LOCK_MESSAGES } from '../../web/services/edit-lock-messages';
 
 installFixedSizeResizeObserver();
 
@@ -315,7 +315,7 @@ describe('プロジェクトの差し替え', () => {
     ]) {
       const el = screen.getByRole('menuitem', { name: item });
       expect(el).toBeDisabled();
-      expect(el).toHaveAttribute('title', SIMULATION_OPEN_LOCK_REASON);
+      expect(el).toHaveAttribute('title', EDIT_LOCK_MESSAGES.simulationOpen);
     }
     expect(
       screen.getByRole('menuitem', { name: 'ファイルに保存' })
@@ -337,7 +337,7 @@ describe('プロジェクトの差し替え', () => {
 
     expect(probe.store).toBe(before);
     expect(probe.store.get(projectAtom)).toBe(INITIAL_PROJECT);
-    expectError(SIMULATION_OPEN_LOCK_REASON);
+    expectError(EDIT_LOCK_MESSAGES.simulationOpen);
   });
 
   it('ファイルの読み込み中に新規作成して編集したら、届いた古い読み込みで差し替わらない', async () => {
@@ -833,5 +833,90 @@ describe('未保存の変更', () => {
     expect(fire()).toBe(true);
     chooseMenu('ファイルに保存');
     expect(fire()).toBe(false);
+  });
+});
+
+describe('読み込んだプロジェクトの重複したコンソール名（I-1）', () => {
+  /** consoles の名前だけを変えた回路 JSON のテキスト */
+  function consolesText(names: string[]): string {
+    return JSON.stringify({
+      wires: [],
+      consoles: names.map((name) => ({ name, viewport: [16, 9] })),
+    });
+  }
+
+  /** サイドバーのコンソール一覧の項目名（選択ボタンの名前。削除ボタンを除く） */
+  function consoleListNames(): string[] {
+    const list = screen.getByRole('navigation', { name: 'コンソール一覧' });
+    return within(list)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '')
+      .filter((name) => !name.endsWith(' を削除'));
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('重複・空の名前を元の名前と重ならない名前に付け直し、通知（時間で閉じない）を出して未保存の状態で開く', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { probe, picker } = renderApp();
+    await openFile(
+      picker,
+      'dup.json',
+      consolesText(['a', 'a', 'a-2', '', 'console'])
+    );
+    expect(probe.store.get(projectAtom).consoles!.map((c) => c.name)).toEqual([
+      'a',
+      'a-3',
+      'a-2',
+      'console-2',
+      'console',
+    ]);
+    expect(consoleListNames()).toEqual([
+      'a',
+      'a-3',
+      'a-2',
+      'console-2',
+      'console',
+    ]);
+    expectError(
+      '重複・空のコンソール名を付け直しました: a → a-3、（空） → console-2'
+    );
+    expectProjectName('dup', true);
+
+    // ErrorPopup（3 秒）より長く待っても閉じない。閉じるボタンで閉じる
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveTextContent('a → a-3');
+    fireEvent.click(within(notice).getByRole('button', { name: '閉じる' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expectProjectName('dup', true);
+  });
+
+  it('付け直した 2 つ目のコンソールを開いて編集すると、2 つ目だけが変わる', async () => {
+    const { probe, picker } = renderApp();
+    await openFile(picker, 'dup.json', consolesText(['a', 'a']));
+    const list = screen.getByRole('navigation', { name: 'コンソール一覧' });
+    fireEvent.click(within(list).getByRole('button', { name: 'a-2' }));
+    const inspector = screen.getByRole('complementary', { name: 'Inspector' });
+    const title = within(inspector).getByLabelText('表示名');
+    fireEvent.change(title, { target: { value: '2 つ目' } });
+    fireEvent.blur(title);
+    expect(probe.store.get(projectAtom).consoles).toEqual([
+      { name: 'a', viewport: [16, 9] },
+      { name: 'a-2', title: '2 つ目', viewport: [16, 9], components: [] },
+    ]);
+  });
+
+  it('重複のないファイルでは通知を出さず、未保存にならない', async () => {
+    const { probe, picker } = renderApp();
+    const text = consolesText(['a', 'b']);
+    await openFile(picker, 'ok.json', text);
+    expect(probe.store.get(projectAtom)).toEqual(JSON.parse(text));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expectProjectName('ok');
   });
 });

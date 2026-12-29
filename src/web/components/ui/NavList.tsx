@@ -31,6 +31,8 @@ export interface NavListItem {
   onSelect: () => void;
   /** 指定すると削除ボタンを表示する */
   onRemove?: () => void;
+  /** 指定すると削除ボタンを無効にし、理由を title に出す */
+  removeDisabledReason?: string;
 }
 
 export interface NavListProps {
@@ -92,6 +94,11 @@ export function NavList({
                 size="xs"
                 revealOnParentHover={revealRemoveOnHover}
                 onClick={item.onRemove}
+                // 指定したときだけ渡す（無条件に title={undefined} を渡すと、IconButton の title（label）を消す）
+                {...(item.removeDisabledReason !== undefined && {
+                  disabled: true,
+                  title: item.removeDisabledReason,
+                })}
               />
             )}
           </li>

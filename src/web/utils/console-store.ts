@@ -4,8 +4,8 @@ import type { ConsoleEntry, ConsoleRef } from '../types/console';
 /*
  * project の `consoles`（回路 JSON のコンソールの配列）を読み書きするアダプタ。
  * ほかのモジュールは ConsoleRef と ConsoleJson だけを扱い、`consoles` に直接触らない。
- * コンソールは名前（`name`。回路の中で一意）で指す。名前が重複した project（core は拒否する。webui は作らない）では、
- * 先頭のものを指す
+ * コンソールは名前（`name`。回路の中で一意）で指す。名前が重複した project（core は拒否する。webui は作らない）は、
+ * 読み込み時に付け直す（normalizeConsoleNames）ので、store に重複は入らない
  */
 
 /** 新しいコンソールのビューポート */
@@ -61,14 +61,57 @@ export function setConsole(
   return { ...project, consoles: next };
 }
 
-/** まだ使われていないコンソール名（`console`、`console-2`、…） */
-export function nextConsoleName(project: CircuitJson): string {
-  const used = new Set(consolesOf(project).map((c) => c.name));
-  if (!used.has(NAME_PREFIX)) return NAME_PREFIX;
+/** used にない名前。base が使われていなければ base、使われていれば `base-2` から順に */
+function uniqueConsoleName(base: string, used: ReadonlySet<string>): string {
+  if (!used.has(base)) return base;
   for (let i = 2; ; i++) {
-    const name = `${NAME_PREFIX}-${i}`;
+    const name = `${base}-${i}`;
     if (!used.has(name)) return name;
   }
+}
+
+/** まだ使われていないコンソール名（`console`、`console-2`、…） */
+export function nextConsoleName(project: CircuitJson): string {
+  return uniqueConsoleName(
+    NAME_PREFIX,
+    new Set(consolesOf(project).map((c) => c.name))
+  );
+}
+
+/** 付け直したコンソール名（from は元の名前。空の名前は ''） */
+export interface ConsoleRename {
+  from: string;
+  to: string;
+}
+
+/**
+ * 重複したコンソール名と空のコンソール名を、一意な名前に付け直す（読み込んだプロジェクト用）。
+ * 先頭から見て、初めて現れた空でない名前はそのまま残す。2 つ目以降の重複は `<name>-2`・`<name>-3`…、
+ * 空の名前は `console`・`console-2`…（nextConsoleName と同じ）にする。
+ * 新しい名前は、元のどの名前とも、付け直した名前とも重ならない。付け直さなければ project のまま（参照も同じ）。
+ * title（表示名）は変えない
+ */
+export function normalizeConsoleNames(project: CircuitJson): {
+  project: CircuitJson;
+  renamed: ConsoleRename[];
+} {
+  const consoles = consolesOf(project);
+  // 後ろに現れる名前も避ける（['a', 'a', 'a-2'] の 2 つ目を a-2 にしない）
+  const used = new Set(consoles.map((c) => c.name));
+  const kept = new Set<string>();
+  const renamed: ConsoleRename[] = [];
+  const next = consoles.map((c) => {
+    if (c.name !== '' && !kept.has(c.name)) {
+      kept.add(c.name);
+      return c;
+    }
+    const name = uniqueConsoleName(c.name === '' ? NAME_PREFIX : c.name, used);
+    used.add(name);
+    renamed.push({ from: c.name, to: name });
+    return { ...c, name };
+  });
+  if (renamed.length === 0) return { project, renamed };
+  return { project: { ...project, consoles: next }, renamed };
 }
 
 /** 既定のコンソール（空のビューポート 16 × 9）を末尾に足す */

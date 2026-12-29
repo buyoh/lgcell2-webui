@@ -12,6 +12,8 @@ import { posKey } from '../utils/gridGeometry';
 import { activeCircuitRefAtom, circuitAtom } from '../stores/circuitAtom';
 import { projectAtom } from '../stores/projectAtom';
 import { problemsAtom } from '../stores/problem-atom';
+import { editLockedAtom } from '../stores/simulation-atom';
+import { EDIT_LOCK_MESSAGES } from '../services/edit-lock-messages';
 import { inspectorFocusRequestAtom } from '../stores/selectionAtom';
 import { layoutOf } from '../utils/module-geometry';
 import { InspectorModuleSection } from '../components/InspectorModuleSection';
@@ -126,6 +128,10 @@ export function InspectorContainer({
   const project = useAtomValue(projectAtom);
   const problems = useAtomValue(problemsAtom);
   const circuit = useAtomValue(circuitAtom);
+  // シミュレーション中は、押す前に編集できないとわかるよう編集のコントロールを無効にする（ガードは editProjectAtom）
+  const lockedReason = useAtomValue(editLockedAtom)
+    ? EDIT_LOCK_MESSAGES.simulation
+    : null;
 
   const defName = ref && !ref.main ? ref.id : null;
   const usages = useMemo((): DefUsageView[] => {
@@ -202,6 +208,7 @@ export function InspectorContainer({
           )}
           focusNameRequested={focusRequest === 'instance-name'}
           onFocusRequestConsumed={consumeFocusRequest}
+          lockedReason={lockedReason}
         />
       </InspectorPanel>
     );
@@ -217,6 +224,7 @@ export function InspectorContainer({
     <InspectorPortlessModules
       modules={portless}
       onRemove={(index) => moduleOps.removeAt(ref, index)}
+      lockedReason={lockedReason}
     />
   );
 
@@ -253,6 +261,8 @@ export function InspectorContainer({
           variant="ghost"
           size="sm"
           onClick={() => defManagement.openRename(ref.id)}
+          disabled={lockedReason !== null}
+          title={lockedReason ?? undefined}
         >
           名前を変更
         </Button>
@@ -273,6 +283,7 @@ export function InspectorContainer({
         bandProblems={bandProblems}
         usages={usages}
         onOpenUsage={defManagement.openCircuit}
+        lockedReason={lockedReason}
       >
         {portlessList}
       </InspectorDefSection>

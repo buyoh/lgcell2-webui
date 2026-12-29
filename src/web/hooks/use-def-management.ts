@@ -22,12 +22,11 @@ import {
   validateSubCircuitName,
 } from '../stores/projectAtom';
 import { placementTargetAtom } from '../stores/editorAtom';
-import {
-  SIMULATION_LOCK_REASON,
-  editLockedAtom,
-} from '../stores/simulation-atom';
+import { editProjectAtom } from '../stores/edit-project-atom';
+import { editLockedAtom } from '../stores/simulation-atom';
 import { focusRequestAtom } from '../stores/viewportAtom';
 import { findDefUsages } from '../utils/circuitDefs';
+import { EDIT_LOCK_MESSAGES } from '../services/edit-lock-messages';
 
 /** ポート数の変更を拒否した理由（定義と側ごと） */
 export interface PortCountErrors {
@@ -87,7 +86,9 @@ function closePanelsOf(
  * 定義の管理（ポート数の変更・改名・削除・問題パネルからの移動）のハンドラ。
  * CircuitContainer で 1 回だけ呼び、返したハンドラと状態を props で配る（2 か所で呼ぶとダイアログの状態が二重になるため）。
  * 対象はパネルではなくプロジェクト（定義）なので、インスタンスタブを表示中でも動く。
- * シミュレーション中（実行中・一時停止中）は、定義を変える操作（ポート数・改名・削除）を入口で拒否する
+ * シミュレーション中（実行中・一時停止中）は、定義を変える操作（ポート数・改名・削除）を拒否する。
+ * ダイアログを開く・検証の文言を出す前に入口で拒否し、書き込みは editProjectAtom が拒否する（ダイアログを開いたまま開始された場合）。
+ * 拒否されたら、タブ・配置対象を変えない
  */
 export function useDefManagement({
   onError,
@@ -96,7 +97,7 @@ export function useDefManagement({
   /** シミュレーション中なら理由を出して true を返す */
   const rejectIfLocked = useCallback((): boolean => {
     if (!store.get(editLockedAtom)) return false;
-    onError(SIMULATION_LOCK_REASON);
+    onError(EDIT_LOCK_MESSAGES.simulation);
     return true;
   }, [store, onError]);
   const [portErrors, setPortErrors] = useState<PortCountErrors | null>(null);
@@ -120,10 +121,14 @@ export function useDefManagement({
         });
         return;
       }
+      const reason = store.set(editProjectAtom, result.project);
+      if (reason !== null) {
+        onError(reason);
+        return;
+      }
       setPortErrors(null);
-      store.set(projectAtom, result.project);
     },
-    [store, rejectIfLocked]
+    [store, rejectIfLocked, onError]
   );
 
   const validateRename = useCallback(
@@ -133,13 +138,16 @@ export function useDefManagement({
 
   const submitRename = useCallback(
     (from: string, to: string) => {
-      // ダイアログを開いたまま開始された場合も書かない
-      if (rejectIfLocked()) {
-        setRenameTarget(null);
-        return;
-      }
       if (from !== to && validateRename(to) === null) {
-        store.set(projectAtom, renameDef(store.get(projectAtom), from, to));
+        // ダイアログを開いたまま開始された場合は editProjectAtom が拒否する。理由を出してダイアログを閉じ、タブを変えない
+        const reason = store.set(editProjectAtom, (p) =>
+          renameDef(p, from, to)
+        );
+        if (reason !== null) {
+          onError(reason);
+          setRenameTarget(null);
+          return;
+        }
         store.set(
           panelsAtom,
           renameCircuitRefInPanels(store.get(panelsAtom), from, to)
@@ -150,7 +158,7 @@ export function useDefManagement({
       }
       setRenameTarget(null);
     },
-    [store, validateRename, rejectIfLocked]
+    [store, validateRename, onError]
   );
 
   const openRename = useCallback(
@@ -163,10 +171,14 @@ export function useDefManagement({
 
   const deleteDef = useCallback(
     (name: string) => {
-      store.set(
-        projectAtom,
-        removeDefWithModules(store.get(projectAtom), name)
+      const reason = store.set(editProjectAtom, (p) =>
+        removeDefWithModules(p, name)
       );
+      // 拒否されたら（確認ダイアログを開いたまま開始された場合）、理由を出し、タブ・配置対象を変えない
+      if (reason !== null) {
+        onError(reason);
+        return;
+      }
       // 削除した定義のタブ（インスタンスタブも含む）を閉じる
       const closed = closePanelsOf(
         store.get(panelsAtom),
@@ -179,7 +191,7 @@ export function useDefManagement({
         store.set(placementTargetAtom, null);
       }
     },
-    [store]
+    [store, onError]
   );
 
   const requestDelete = useCallback(
@@ -197,11 +209,11 @@ export function useDefManagement({
 
   const confirmDelete = useCallback(
     (name: string) => {
-      // 確認ダイアログを開いたまま開始された場合も消さない
-      if (!rejectIfLocked()) deleteDef(name);
+      // 確認ダイアログを開いたまま開始された場合は deleteDef（editProjectAtom）が拒否する
+      deleteDef(name);
       setDeleteTarget(null);
     },
-    [deleteDef, rejectIfLocked]
+    [deleteDef]
   );
 
   const openCircuit = useCallback(

@@ -32,6 +32,8 @@ export interface InspectorDefSectionProps {
   onOpenUsage: (host: CircuitRef) => void;
   /** ポートのないモジュールの一覧と削除 */
   children?: React.ReactNode;
+  /** ポート数の編集を無効にする理由（シミュレーション中）。null なら有効 */
+  lockedReason?: string | null;
 }
 
 /** InspectorDefSection — 定義のプロパティ（ポート数・帯・使用箇所） */
@@ -45,6 +47,7 @@ export function InspectorDefSection({
   usages,
   onOpenUsage,
   children,
+  lockedReason = null,
 }: InspectorDefSectionProps): React.ReactNode {
   const usedModules = usages.reduce((sum, u) => sum + u.count, 0);
   const errors = [...portErrors.in, ...portErrors.out];
@@ -60,6 +63,8 @@ export function InspectorDefSection({
               min={1}
               max={MAX_DEF_PORT_COUNT}
               value={inCount}
+              disabled={lockedReason !== null}
+              title={lockedReason ?? undefined}
               onChange={(count) => onPortCountChange('in', count)}
               className={styles.number}
             />
@@ -74,6 +79,8 @@ export function InspectorDefSection({
               min={1}
               max={MAX_DEF_PORT_COUNT}
               value={outCount}
+              disabled={lockedReason !== null}
+              title={lockedReason ?? undefined}
               onChange={(count) => onPortCountChange('out', count)}
               className={styles.number}
             />

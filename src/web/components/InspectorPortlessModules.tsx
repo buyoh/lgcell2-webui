@@ -14,6 +14,8 @@ export interface PortlessModule {
 export interface InspectorPortlessModulesProps {
   modules: PortlessModule[];
   onRemove: (index: number) => void;
+  /** 削除を無効にする理由（シミュレーション中）。null なら有効 */
+  lockedReason?: string | null;
 }
 
 /**
@@ -23,6 +25,7 @@ export interface InspectorPortlessModulesProps {
 export function InspectorPortlessModules({
   modules,
   onRemove,
+  lockedReason = null,
 }: InspectorPortlessModulesProps): React.ReactNode {
   if (modules.length === 0) return null;
   return (
@@ -41,6 +44,8 @@ export function InspectorPortlessModules({
                 size="sm"
                 aria-label={`${label} を削除`}
                 onClick={() => onRemove(m.index)}
+                disabled={lockedReason !== null}
+                title={lockedReason ?? undefined}
               >
                 削除
               </Button>
