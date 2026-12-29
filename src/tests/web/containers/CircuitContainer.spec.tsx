@@ -1653,8 +1653,8 @@ describe('CircuitContainer（シミュレーション中の編集の禁止）', 
     expect(store.get(projectAtom).wires).toEqual(project.wires);
   });
 
-  // 「+ 追加」・定義の削除が disabled になると onClick が呼ばれないので、押して ErrorPopup を期待する
-  // 旧テスト（実行中はサブ回路の追加・削除を拒否し、理由を出す）を、disabled と title の確認に置き換えた（I-9）
+  // 旧テスト（実行中はサブ回路の追加・削除を拒否し、理由を出す）は、押して ErrorPopup を期待していた。
+  // 「+ 追加」・定義の削除は disabled になり onClick が呼ばれないので、disabled と title の確認に置き換えた（I-9）
   it('実行中はサイドバーの回路の「+ 追加」と定義の削除が無効で、理由が title に出る。「+ コンソールを追加」は有効', () => {
     const store = setupRunning();
     for (const name of ['+ 追加', 'unused を削除']) {
@@ -1670,9 +1670,9 @@ describe('CircuitContainer（シミュレーション中の編集の禁止）', 
 
     fireEvent.click(screen.getByRole('button', { name: 'stop' }));
     expect(screen.getByRole('button', { name: '+ 追加' })).toBeEnabled();
-    expect(
-      screen.getByRole('button', { name: 'unused を削除' })
-    ).not.toHaveAttribute('title', EDIT_LOCK_MESSAGES.simulation);
+    const remove = screen.getByRole('button', { name: 'unused を削除' });
+    expect(remove).toBeEnabled();
+    expect(remove).not.toHaveAttribute('title', EDIT_LOCK_MESSAGES.simulation);
   });
 
   describe('Inspector・メニュー・キー操作', () => {

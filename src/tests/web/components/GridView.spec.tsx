@@ -213,7 +213,7 @@ describe('GridView', () => {
       Array.from(container.querySelectorAll('[data-port-index]')).map((el) =>
         el.getAttribute('data-port-index')
       );
-    // jsdom の表示範囲（大きさ 0 + 余白）は (-1..1) のマス。出力ポート (8, 0) は外
+    // jsdom の表示範囲（大きさ 0 + 余白）は (-1..2) のマス。出力ポート (8, 0) は外
     expect(portIndexes()).toEqual(['in0']);
 
     act(() => {

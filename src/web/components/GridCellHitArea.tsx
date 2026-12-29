@@ -12,7 +12,10 @@ export interface GridCellHitAreaProps {
    * 目印（GridMarkers）はポインタのイベントを受けないので、自分の <title> ではホバーされないため
    */
   titles?: Map<string, string>;
-  /** 地（表示範囲を覆う rect）のクリック。マスはポインタの座標から求める（useGridInteraction の handleSurfaceClick） */
+  /**
+   * 地（表示範囲を覆う rect）のクリック。マスはポインタの座標から求める（useGridInteraction の handleSurfaceClick）。
+   * 省略できるのは描画だけを確かめる場合（rect は click を <svg> に伝えないので、省略すると地の click は何もしない）
+   */
   onSurfaceClick?: (event: React.MouseEvent) => void;
   /** 目印の説明を持つマスのクリック */
   onCellClick?: (pos: Pos) => void;

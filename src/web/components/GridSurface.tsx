@@ -11,7 +11,8 @@ export interface GridSurfaceProps {
 
 /**
  * GridSurface — グリッドの地と行・列の線。マスを要素にせず、表示範囲を rect 1 枚と path 1 つで描く。
- * ポインタのイベントは受けない（クリックは GridCellHitArea が受ける）
+ * ポインタのイベントは受けない（クリックは GridCellHitArea が受ける）。
+ * マスの間に隙間がない（CELL_GAP = 0）ことを前提に、ピッチごとに 1 本の線を引く
  */
 export const GridSurface = React.memo(function GridSurface({
   visible,

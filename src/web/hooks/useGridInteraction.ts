@@ -147,7 +147,10 @@ export interface UseGridInteractionResult {
   selectionRect: SelectionRect | null;
   /** マス（ワイヤの有無を問わない）のクリック。GridCellHitArea の目印のマスの当たり判定から呼ぶ */
   handleCellClick: (pos: Pos) => void;
-  /** 背景のクリック（handleBackgroundClick のコメントを参照）。GridView の <svg> の onClick から呼ぶ */
+  /**
+   * 背景のクリック（handleBackgroundClick のコメントを参照）。GridView の <svg> の onClick と、
+   * 押したマスと離したマスが違う地のクリック（handleSurfaceClick）から呼ぶ
+   */
   handleBackgroundClick: () => void;
   /** 地（表示範囲を覆う当たり判定）のクリック。ポインタの座標からマスを求める。GridView の onSurfaceClick に渡す */
   handleSurfaceClick: (event: React.MouseEvent) => void;
@@ -443,9 +446,9 @@ export function useGridInteraction(
 
   // --- 背景のクリック ---
   /**
-   * 背景のクリック。マスの当たり判定で止まらずに <svg> に届いた click で、座標を持たない。
-   * SVG の余白のほか、上の層の要素（モジュールの枠線・ラベル、UI パーツ）の click と、
-   * マスで押して別のマスで離した click（共通の祖先が <svg> になる）を含む
+   * 背景のクリック。マスとして扱わない click で、座標を持たない。
+   * <svg> に届いた click（SVG の余白、上の層の要素（モジュールの枠線・ラベル、UI パーツ）の click）と、
+   * マスで押して別のマスで離した地の click（handleSurfaceClick が回す）を含む
    */
   const handleBackgroundClick = useCallback(() => {
     pressedCellRef.current = null;
@@ -463,7 +466,8 @@ export function useGridInteraction(
         // バグ修正: 背景のクリックを、ダミーの座標 (0, 0) と cellExists = false で handleCellClick に渡していた。
         // 配置モードではマスを押して別のマスで離すと click が共通の祖先の SVG に届くため、ドラッグするだけで (0, 0) に
         // パーツを置く・外す、あるいは「ボタンのセルにはワイヤを入力できません」を出していた。
-        // 背景のクリックを座標を持たない handleBackgroundClick に分け、配置モードでは何もしない
+        // 背景のクリックを座標を持たない handleBackgroundClick に分け、配置モードでは何もしない。
+        // （今は地が 1 枚の rect なので、マスをまたぐ click は handleSurfaceClick が押したマスと比べてここに回す）
         return;
       case 'positive':
       case 'negative':

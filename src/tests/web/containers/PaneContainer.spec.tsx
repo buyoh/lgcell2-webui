@@ -257,6 +257,43 @@ describe('PaneContainer', () => {
       expect(placed).toEqual([{ x: 3, y: 0 }]);
     });
 
+    it('ワイヤのモードでマスをまたいでドラッグした click は、ワイヤを足さず、選んだ 1 つ目を解除する', () => {
+      const store = createStore();
+      const project: CircuitJson = {
+        wires: [{ s: [0, 0], d: [1, 0], k: 'p' }],
+      };
+      store.set(projectAtom, project);
+      store.set(panelsAtom, [createDefaultPanel(() => 'p1')]);
+      store.set(activePanelIdAtom, 'p1');
+      const { container } = render(
+        <PaneContainer
+          activePanelId="p1"
+          getCellStates={emptyStates}
+          mode="positive"
+          onContextMenu={noop}
+          onClearSelection={noop}
+        />,
+        { wrapper: createWrapper(store) }
+      );
+      const selected = () =>
+        Array.from(container.querySelectorAll('[data-selected-pos]')).map(
+          (el) => el.getAttribute('data-selected-pos')
+        );
+
+      // 1 つ目を選ぶ
+      fireGridPointer('mouseDown', container, 1, 0, { button: 0 });
+      fireGridPointer('click', container, 1, 0);
+      expect(selected()).toEqual(['1,0']);
+
+      // (2, 0) で押して (3, 0) で離す
+      fireGridPointer('mouseDown', container, 2, 0, { button: 0 });
+      fireGridPointer('mouseUp', container, 3, 0, { button: 0 });
+      fireGridPointer('click', container, 3, 0);
+
+      expect(store.get(projectAtom)).toBe(project);
+      expect(selected()).toEqual([]);
+    });
+
     it('目印の説明を持つマスの当たり判定（data-cell）のクリックで、そのマスの座標が渡る', () => {
       const { container, placed } = renderPlacePart(
         { x: 0, y: 0 },
