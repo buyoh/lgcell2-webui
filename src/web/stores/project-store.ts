@@ -4,6 +4,7 @@ import { keymapPresetIdAtom } from './keymap-atom';
 import { clipboardAtom } from './selectionAtom';
 import { projectAtom } from './projectAtom';
 import {
+  projectOpenNoticeAtom,
   projectSourceAtom,
   savedProjectAtom,
   type ProjectSource,
@@ -15,6 +16,13 @@ type Store = ReturnType<typeof createStore>;
 export interface ProjectStoreInit {
   project: CircuitJson;
   source: ProjectSource;
+  /**
+   * 出どころの内容（savedProjectAtom に入れる）。省略すると project。
+   * 読み込み時に付け直した（project と別の参照を渡した）ら「変更あり」で開く
+   */
+  savedProject?: CircuitJson;
+  /** 開いた直後に出す通知（読み込み時の付け直しなど）。省略すると null */
+  notice?: string | null;
   /** 差し替え前の store。持ち越す atom の値を読む（初回は undefined） */
   previous?: Store;
 }
@@ -41,8 +49,9 @@ const CARRY_OVER: readonly ((from: Store, to: Store) => void)[] = [
 export function createProjectStore(init: ProjectStoreInit): Store {
   const store = createStore();
   store.set(projectAtom, init.project);
-  store.set(savedProjectAtom, init.project);
+  store.set(savedProjectAtom, init.savedProject ?? init.project);
   store.set(projectSourceAtom, init.source);
+  store.set(projectOpenNoticeAtom, init.notice ?? null);
   const previous = init.previous;
   if (previous) {
     for (const copy of CARRY_OVER) copy(previous, store);

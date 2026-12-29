@@ -15,10 +15,17 @@ export type ProjectSource =
 export const projectSourceAtom = atom<ProjectSource>({ kind: 'new' });
 
 /**
- * 最後に開いた・保存した時点の projectAtom の値（参照）。初期値は projectAtom と同じ defaultProject の参照
+ * 最後に保存した、または開いたときの出どころの内容（参照。読み込み時に付け直したら、付け直す前の project）。
+ * 初期値は projectAtom と同じ defaultProject の参照
  * （createStore() を直接使う既存のテストでも「変更なし」から始まる）
  */
 export const savedProjectAtom = atom<CircuitJson>(defaultProject);
+
+/**
+ * プロジェクトを開いた直後に出す通知（読み込み時にコンソール名を付け直したことなど）。null なら出さない。
+ * 差し替えで作り直した store に入れ、新しい ProjectFileContainer が表示する（世代ごとの値なので持ち越さない）
+ */
+export const projectOpenNoticeAtom = atom<string | null>(null);
 
 /**
  * 未保存の変更があるか。projectAtom は不変更新なので、参照が変わったら変更とみなす。

@@ -11,6 +11,7 @@ import { BrowserProjectsDialog } from '../components/BrowserProjectsDialog';
 import { SaveToBrowserDialog } from '../components/SaveToBrowserDialog';
 import { DiscardChangesDialog } from '../components/DiscardChangesDialog';
 import { ErrorPopup } from '../components/ErrorPopup';
+import { Toast } from '../components/ui/Toast';
 import { useOpenProject } from '../hooks/ProjectSessionContext';
 import { useBeforeUnload } from '../hooks/use-before-unload';
 import {
@@ -40,6 +41,7 @@ import {
   isDirtyAtom,
   markSavedAtom,
   projectDisplayName,
+  projectOpenNoticeAtom,
   projectSourceAtom,
   type ProjectSource,
 } from '../stores/project-file-atom';
@@ -48,6 +50,10 @@ import {
   editLockedAtom,
 } from '../stores/simulation-atom';
 import { formatProjectJson } from '../utils/format-project-json';
+import {
+  normalizeConsoleNames,
+  type ConsoleRename,
+} from '../utils/console-store';
 import styles from './ProjectFileContainer.module.scss';
 
 /** 失敗の文言（ParseProjectError の文言は projectLoadErrorMessage が作る） */
@@ -68,6 +74,14 @@ export const PROJECT_FILE_MESSAGES = {
     'サンプルを読み込めませんでした。ページを再読み込みしてください',
   editedDuringLoad: '読み込み中に回路が変更されたため、開くのを中止しました',
 } as const;
+
+/** 読み込み時にコンソール名を付け直したことの通知。空の名前は「（空）」と書く */
+export function consoleRenameNotice(renamed: readonly ConsoleRename[]): string {
+  const list = renamed
+    .map((r) => `${r.from === '' ? '（空）' : r.from} → ${r.to}`)
+    .join('、');
+  return `重複・空のコンソール名を付け直しました: ${list}`;
+}
 
 /** 新規作成で開く空の回路 */
 const EMPTY_PROJECT: CircuitJson = { wires: [] };
@@ -149,6 +163,10 @@ export function ProjectFileContainer({
   const isDirty = useAtomValue(isDirtyAtom);
   const editLocked = useAtomValue(editLockedAtom);
   const markSaved = useSetAtom(markSavedAtom);
+  // 開いた直後の通知は局所の state に写さず atom を直接読む（useState の初期化や描画の中で atom を消すと、
+  // StrictMode の 2 回目の呼び出しが null を読んで通知が消える）
+  const openNotice = useAtomValue(projectOpenNoticeAtom);
+  const setOpenNotice = useSetAtom(projectOpenNoticeAtom);
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -190,7 +208,18 @@ export function ProjectFileContainer({
       setErrorMessage(PROJECT_FILE_MESSAGES.editedDuringLoad);
       return false;
     }
-    if (!openProject(result.project, nextSource)) {
+    // 重複・空のコンソール名は ConsoleRef { name } で指せないので、読み込み時に付け直す（I-1）。
+    // 読み込みの直後はコンソールを指すもの（タブ・選択）がないので、参照の追従は要らない
+    const normalized = normalizeConsoleNames(result.project);
+    const opened = openProject(normalized.project, nextSource, {
+      // 付け直したら、ファイルの内容と違うので「変更あり」で開く（付け直さなければ同じ参照で「変更なし」）
+      savedProject: result.project,
+      notice:
+        normalized.renamed.length > 0
+          ? consoleRenameNotice(normalized.renamed)
+          : null,
+    });
+    if (!opened) {
       setErrorMessage(SIMULATION_OPEN_LOCK_REASON);
       return false;
     }
@@ -400,6 +429,15 @@ export function ProjectFileContainer({
           }
           onSave={saveToBrowser}
           onClose={closeDialog}
+        />
+      )}
+      {openNotice !== null && (
+        // 付け直した名前の一覧を読み切れるよう、自動で閉じない（tone は error しかないので警告にも使う）
+        <Toast
+          message={openNotice}
+          tone="error"
+          durationMs={0}
+          onClose={() => setOpenNotice(null)}
         />
       )}
       {errorMessage && (
