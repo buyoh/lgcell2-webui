@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { describe, it, expect, vi } from 'vitest';
 import { GridView } from '../../../web/components/GridView';
@@ -8,6 +8,7 @@ import {
   createDefaultPanel,
   panelsAtom,
 } from '../../../web/stores/panelAtom';
+import { viewportOffsetAtom } from '../../../web/stores/viewportAtom';
 import {
   MAIN_CIRCUIT_REF,
   type Circuit,
@@ -167,5 +168,57 @@ describe('GridView', () => {
       ).toBeTruthy();
     }
     expect(frame!.closest('[pointer-events="none"]')).not.toBeNull();
+  });
+
+  it('ポート番号は表示範囲の中のものだけを描き、パンで範囲に入ると描く', () => {
+    const store = createStore();
+    store.set(panelsAtom, [createDefaultPanel(() => 'p1')]);
+    store.set(activePanelIdAtom, 'p1');
+    const withModule: Circuit = {
+      ...circuit,
+      modules: [
+        {
+          index: 0,
+          def: 'd',
+          name: 'm',
+          inputPorts: [{ x: 0, y: 0 }],
+          outputPorts: [{ x: 8, y: 0 }],
+          box: { minX: 0, maxX: 8, minY: 0, maxY: 0 },
+        },
+      ],
+    };
+    const { container } = render(
+      <GridView
+        circuit={withModule}
+        cellStates={new Map()}
+        selectedCells={[]}
+        handleCellClick={vi.fn()}
+        handleBackgroundClick={vi.fn()}
+        cellSize={40}
+        isDragging={false}
+        containerHandlers={{ onMouseDown: vi.fn() }}
+        svgHandlers={{
+          onMouseDown: vi.fn(),
+          onMouseMove: vi.fn(),
+          onMouseUp: vi.fn(),
+        }}
+      />,
+      {
+        wrapper: ({ children }: React.PropsWithChildren) => (
+          <Provider store={store}>{children}</Provider>
+        ),
+      }
+    );
+    const portIndexes = () =>
+      Array.from(container.querySelectorAll('[data-port-index]')).map((el) =>
+        el.getAttribute('data-port-index')
+      );
+    // jsdom の表示範囲（大きさ 0 + 余白）は (-1..1) のマス。出力ポート (8, 0) は外
+    expect(portIndexes()).toEqual(['in0']);
+
+    act(() => {
+      store.set(viewportOffsetAtom, { x: 8 * 40, y: 0 });
+    });
+    expect(portIndexes()).toEqual(['out0']);
   });
 });

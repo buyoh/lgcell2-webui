@@ -286,6 +286,9 @@ export function GridView({
 
           <GridModules
             modules={modules}
+            // ポート番号を描くときだけ表示範囲で間引く。描かないとき（Size≤24）に渡すと、
+            // 表示範囲の始点が変わるたびに memo した GridModules が無駄に再レンダーされる
+            visible={showLabels ? visible : undefined}
             cellSize={cellSize}
             showLabels={showLabels}
             selectedIndex={selectedModuleIndex}

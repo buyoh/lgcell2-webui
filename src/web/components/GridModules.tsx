@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ModuleView } from '../types/circuit';
+import type { GridBounds, ModuleView, Pos } from '../types/circuit';
 import type { ModuleHandlers } from '../hooks/useGridInteraction';
 import { cx } from '../../lib/class-names';
 import {
@@ -10,6 +10,7 @@ import {
   PORT_INDEX_BASELINE,
   PORT_INDEX_INSET_X,
   gridToSvg,
+  inBounds,
 } from '../utils/gridGeometry';
 import styles from './GridModules.module.scss';
 
@@ -24,6 +25,11 @@ export interface GridModulesProps {
    * 枠線・ラベルのイベント。null なら当たり判定を持たない（Positive / Place などのモードでは、セルの操作を優先する）
    */
   handlers?: ModuleHandlers | null;
+  /**
+   * 表示範囲（マス）。この中のポートの番号だけを描く（範囲の外の <text> のレイアウトを省く）。省略したらすべて描く。
+   * モジュールそのもの（枠・タブ・当たり判定）は間引かない
+   */
+  visible?: GridBounds;
 }
 
 /** モジュールのラベル。「ha0 : half_adder」、名前がなければ「（名前なし） : half_adder」 */
@@ -42,7 +48,10 @@ export const GridModules = React.memo(function GridModules({
   selectedIndex = null,
   draggingIndex = null,
   handlers = null,
+  visible,
 }: GridModulesProps): React.ReactNode {
+  const portVisible = (p: Pos) =>
+    visible === undefined || inBounds(p.x, p.y, visible);
   return (
     <>
       {modules.map((mod) => {
@@ -90,6 +99,8 @@ export const GridModules = React.memo(function GridModules({
             />
             {showLabels &&
               mod.inputPorts.map((p, i) => {
+                // key はポートの番号のまま（範囲に出入りしても、ほかのポートの要素を作り直さない）
+                if (!portVisible(p)) return null;
                 const cell = gridToSvg(p.x, p.y, cellSize);
                 return (
                   <text
@@ -105,6 +116,8 @@ export const GridModules = React.memo(function GridModules({
               })}
             {showLabels &&
               mod.outputPorts.map((p, i) => {
+                // key はポートの番号のまま（範囲に出入りしても、ほかのポートの要素を作り直さない）
+                if (!portVisible(p)) return null;
                 const cell = gridToSvg(p.x, p.y, cellSize);
                 return (
                   <text
