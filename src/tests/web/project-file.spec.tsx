@@ -49,6 +49,7 @@ import { TextFileDownloaderStub } from './fixtures/text-file-downloader-stub';
 import { ProjectFileParserStub } from './fixtures/project-file-parser-stub';
 import { createStoreProbe } from './fixtures/store-probe';
 import { controlledSampleCatalog } from './fixtures/sample-catalog';
+import { fireGridPointer } from './fixtures/grid-pointer';
 
 installFixedSizeResizeObserver();
 
@@ -255,7 +256,7 @@ describe('プロジェクトの差し替え', () => {
       });
       store.set(consoleSelectionAtom, { panelId, index: 0 });
     });
-    fireEvent.contextMenu(document.querySelector('[data-cell="1,0"]')!);
+    fireGridPointer('contextMenu', document, 1, 0);
     expect(screen.getByRole('menu')).toBeInTheDocument();
     act(() => {
       probe.store.set(pasteSessionAtom, {

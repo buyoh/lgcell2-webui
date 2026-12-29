@@ -1,0 +1,7 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.label {
+  fill: $grid-cell-label;
+  font-size: $svg-label-font-size;
+}

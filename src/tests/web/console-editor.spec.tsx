@@ -639,3 +639,35 @@ describe('表示名', () => {
     expect(layoutOf(store, 'console-2')).not.toHaveProperty('title');
   });
 });
+
+describe('コンソールのウィンドウ', () => {
+  it('領域の中の実在するセルを、非アクティブのものも含めて正方形で描き、領域の外のセルは描かない', () => {
+    const store = storeWith({
+      wires: [
+        { s: [0, 0], d: [2, 0], k: 'p' },
+        { s: [5, 5], d: [6, 5], k: 'p' },
+      ],
+      consoles: [
+        {
+          name: 'w',
+          viewport: [16, 9],
+          components: [
+            {
+              type: 'window',
+              pos: [0, 0],
+              size: [6, 4],
+              region: { min: [0, 0], max: [3, 3] },
+            },
+          ],
+        },
+      ],
+    });
+    renderApp(store);
+    openConsoleFromSidebar('w');
+
+    const squares = Array.from(
+      componentEl(0).querySelectorAll('[data-cell-square]')
+    ).map((el) => el.getAttribute('data-cell-square'));
+    expect(squares.sort()).toEqual(['0,0', '2,0']);
+  });
+});

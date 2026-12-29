@@ -15,6 +15,7 @@ import { panelsAtom } from '../../web/stores/panelAtom';
 import { failingSimulatorFactory } from './fixtures/simulator-stub';
 import { CircuitValidatorStub } from './fixtures/circuit-validator-stub';
 import { memoryPreferenceStorage } from './fixtures/memory-preference-storage';
+import { gridHit } from './fixtures/grid-pointer';
 
 /** jsdom には ResizeObserver がない。グリッドの大きさは 0 のまま（原点付近のセルは描かれる） */
 class NoopResizeObserver {
@@ -46,9 +47,7 @@ function renderApp(
 
 /** グリッドのコンテナ（ホイールを受ける要素） */
 function grid(): Element {
-  return document
-    .querySelector('[data-cell="0,0"]')!
-    .closest('[tabindex="0"]')!;
+  return gridHit(document).closest('[tabindex="0"]')!;
 }
 
 function wheel(init: WheelEventInit): void {

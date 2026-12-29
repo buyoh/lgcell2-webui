@@ -107,6 +107,8 @@ $shadow-color:          rgba($-black, 0.3);
 $grid-surface:              $-gray-100;    // キャンバスの地
 $grid-cell-stroke:          $-gray-800;    // セルの枠線
 $grid-cell-label:           $-gray-600;    // 座標ラベル
+$grid-cell-area:            $-gray-300;    // マスの並ぶ範囲（表示範囲）の地。GridSurface が 1 枚の rect で塗る
+$grid-line:                 $-gray-800;    // マスの境界の行・列の線（GridSurface）
 // 回路データ
 $grid-cell-active:          $-white;
 $grid-cell-inactive:        $-gray-300;

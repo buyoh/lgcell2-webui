@@ -8,7 +8,7 @@ import {
   TERMINAL_CLASSES,
   type GridMarkersProps,
 } from '../../../web/components/GridMarkers';
-import { GridCells } from '../../../web/components/GridCells';
+import { GridCellHitArea } from '../../../web/components/GridCellHitArea';
 import { markerDescriptions } from '../../../web/components/marker-labels';
 import type { CellStateMap, ComponentMarker } from '../../../web/types/circuit';
 
@@ -36,25 +36,18 @@ function renderMarkers(props: Partial<GridMarkersProps> = {}) {
 }
 
 /**
- * 目印の説明を、GridView と同じく markerDescriptions → GridCells の当たり判定のマスに描く。
- * 0〜7 × 0〜1 のマスを描く
+ * 目印の説明を、GridView と同じく markerDescriptions → GridCellHitArea の目印のマスの当たり判定に描く。
+ * 表示範囲は 0〜7 × 0〜1 のマス
  */
 function renderCellTitles(
   list: ComponentMarker[] = markers,
   cellStates: CellStateMap = new Map()
 ) {
-  const allCoords = Array.from({ length: 16 }, (_, i) => ({
-    x: i % 8,
-    y: Math.floor(i / 8),
-  }));
   return render(
     <svg>
-      <GridCells
-        allCoords={allCoords}
-        cellSet={new Set()}
-        cellStates={cellStates}
+      <GridCellHitArea
+        visible={{ minX: 0, maxX: 7, minY: 0, maxY: 1 }}
         cellSize={60}
-        showLabels={false}
         titles={markerDescriptions(list, cellStates)}
       />
     </svg>
@@ -67,7 +60,7 @@ function marker(container: HTMLElement, kind: string): Element {
   return el!;
 }
 
-/** 当たり判定のマス（data-cell）の <title> */
+/** 目印のマスの当たり判定（data-cell）の <title> */
 function cellTitle(
   container: HTMLElement,
   x: number,
@@ -137,8 +130,8 @@ describe('GridMarkers', () => {
     ]) {
       expect(cellTitle(container, x, y)).toBe('Color light (6, 0)');
     }
-    // 目印のないマスには <title> を描かない
-    expect(cellTitle(container, 4, 0)).toBeUndefined();
+    // 目印のないマスには、マスごとの当たり判定（data-cell）を描かない（表示範囲を覆う 1 枚の rect が受ける）
+    expect(container.querySelector('[data-cell="4,0"]')).toBeNull();
   });
 
   it('1 つのマスに複数の目印があれば、説明を改行でつなぐ', () => {

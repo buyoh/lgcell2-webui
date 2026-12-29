@@ -1,3 +1,5 @@
+import type { GridBounds } from '../types/circuit';
+
 export const DEFAULT_CELL_SIZE = 60;
 /** セルサイズの下限・上限（px）。ズーム・Size 入力・cellSizeAtom で共有する */
 export const MIN_CELL_SIZE = 16;
@@ -44,6 +46,16 @@ export function clientToSvgPoint(
     x: client.clientX - svgRect.left + offset.x,
     y: client.clientY - svgRect.top + offset.y,
   };
+}
+
+/** マス (gx, gy) が範囲（両端を含む）の中にあるか */
+export function inBounds(gx: number, gy: number, bounds: GridBounds): boolean {
+  return (
+    gx >= bounds.minX &&
+    gx <= bounds.maxX &&
+    gy >= bounds.minY &&
+    gy <= bounds.maxY
+  );
 }
 
 /** SVG 座標をグリッド座標に変換する。 */

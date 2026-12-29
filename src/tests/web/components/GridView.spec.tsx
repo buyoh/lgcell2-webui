@@ -35,12 +35,14 @@ function renderGrid(
   cellSize: number,
   selectedCells: Circuit['cells'] = [],
   problems: CircuitProblem[] = [],
-  offset = { x: 0, y: 0 }
+  offset = { x: 0, y: 0 },
+  shown: Circuit = circuit,
+  cellStates: Map<string, boolean> = new Map([['0,0', true]])
 ) {
   return render(
     <GridView
-      circuit={circuit}
-      cellStates={new Map([['0,0', true]])}
+      circuit={shown}
+      cellStates={cellStates}
       selectedCells={selectedCells}
       problems={problems}
       handleCellClick={vi.fn()}
@@ -96,13 +98,48 @@ describe('GridView', () => {
     ).toBe('translate(-120 80)');
   });
 
-  it('セルの rect 要素のサイズが cellSize に従う', () => {
+  it('グリッドの地は、表示範囲のマスの数によらず rect 1 枚と path 1 つで描き、空のマスを要素にしない', () => {
+    const { container } = renderGrid(16);
+    const surface = container.querySelector('[data-grid-surface]')!;
+    expect(surface.querySelectorAll('rect')).toHaveLength(1);
+    expect(surface.querySelectorAll('path')).toHaveLength(1);
+    // 当たり判定も表示範囲を覆う 1 枚で、目印のないマスごとの当たり判定はない
+    expect(container.querySelectorAll('[data-grid-hit]')).toHaveLength(1);
+    expect(container.querySelector('[data-cell]')).toBeNull();
+  });
+
+  it('アクティブなセルは、表示範囲の中のアクティブな実在するセルだけを描く', () => {
+    const { container } = renderGrid(
+      40,
+      [],
+      [],
+      { x: 0, y: 0 },
+      {
+        ...circuit,
+        cells: [
+          { x: 0, y: 0 },
+          { x: 1, y: 1 },
+          { x: 500, y: 0 },
+        ],
+      },
+      new Map([
+        ['0,0', true],
+        ['1,1', false],
+        ['500,0', true],
+      ])
+    );
+    const active = Array.from(
+      container.querySelectorAll('[data-active-cell]')
+    ).map((el) => el.getAttribute('data-active-cell'));
+    expect(active).toEqual(['0,0']);
+  });
+
+  it('アクティブなセルの rect のサイズが cellSize に従う', () => {
     const { container } = renderGrid(80);
-    // 最初の rect がセル。rect が 0 個でも通ってしまわないよう、存在を先に確かめる
-    const rects = container.querySelectorAll('rect');
-    expect(rects.length).toBeGreaterThan(0);
-    expect(rects[0].getAttribute('width')).toBe('80');
-    expect(rects[0].getAttribute('height')).toBe('80');
+    const active = container.querySelector('[data-active-cell="0,0"]');
+    expect(active).not.toBeNull();
+    expect(active!.getAttribute('width')).toBe('80');
+    expect(active!.getAttribute('height')).toBe('80');
   });
 
   it('選択中のセルの枠は、ワイヤ・問題の枠より後（前面）に、ポインタのイベントを受けずに描かれる', () => {

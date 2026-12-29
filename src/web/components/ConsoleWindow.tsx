@@ -8,8 +8,8 @@ import {
   regionSize,
   segmentIntersectsRegion,
 } from '../utils/console-geometry';
-import { DEFAULT_CELL_SIZE, posKey } from '../utils/gridGeometry';
-import { GridCells } from './GridCells';
+import { DEFAULT_CELL_SIZE } from '../utils/gridGeometry';
+import { GridCellSquares } from './GridCellSquares';
 import { GridWires } from './GridWires';
 import { GridParts } from './GridParts';
 import styles from './ConsoleWindow.module.scss';
@@ -61,7 +61,6 @@ export function ConsoleWindow({
     const cells = rootCircuit.cells.filter(inside);
     return {
       cells,
-      cellSet: new Set(cells.map((p) => posKey(p.x, p.y))),
       wires: rootCircuit.wires.filter((wire) =>
         segmentIntersectsRegion(
           [wire.src.x, wire.src.y],
@@ -88,13 +87,10 @@ export function ConsoleWindow({
           className={styles.content}
           data-console-window-content=""
         >
-          <GridCells
-            allCoords={content.cells}
-            cellSet={content.cellSet}
+          <GridCellSquares
+            cells={content.cells}
             cellStates={rootCells ?? NO_STATES}
             cellSize={c}
-            showLabels={false}
-            interactive={false}
           />
           <GridWires wires={content.wires} cellSize={c} />
           <GridParts

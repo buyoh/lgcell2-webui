@@ -129,3 +129,14 @@
     font-size: $font-size-md;
   }
 }
+
+/// グリッドのセルの正方形（地の色と枠線。$active ならアクティブの地の色）。GridActiveCells と GridCellSquares で共有する
+@mixin grid-cell-square($active: false) {
+  @if $active {
+    fill: $grid-cell-active;
+  } @else {
+    fill: $grid-cell-inactive;
+  }
+  stroke: $grid-cell-stroke;
+  stroke-width: $svg-stroke-thin;
+}

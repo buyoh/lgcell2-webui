@@ -1,0 +1,13 @@
+@use 'colors' as *;
+@use 'tokens' as *;
+
+.surface {
+  fill: $grid-cell-area;
+}
+
+// 隣り合うマスの共有する辺を 1 回だけ描く（マスごとの枠線より、やや薄く見える）
+.lines {
+  fill: none;
+  stroke: $grid-line;
+  stroke-width: $svg-stroke-thin;
+}

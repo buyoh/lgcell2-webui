@@ -79,7 +79,7 @@ function markerSquares(marker: ComponentMarker): [number, number][] {
 
 /**
  * マス（posKey）→ そのマスの目印の説明。1 つのマスに複数の目印があれば改行でつなぐ。
- * 目印はポインタのイベントを受けないので、説明は当たり判定を持つセルのマス（GridCells）に描く
+ * 目印はポインタのイベントを受けないので、説明はそのマスの当たり判定（GridCellHitArea）に描く
  */
 export function markerDescriptions(
   markers: ComponentMarker[],

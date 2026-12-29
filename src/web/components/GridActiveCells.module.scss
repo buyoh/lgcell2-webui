@@ -1,0 +1,5 @@
+@use 'mixins' as *;
+
+.activeCell {
+  @include grid-cell-square($active: true);
+}

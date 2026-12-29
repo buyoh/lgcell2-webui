@@ -9,8 +9,10 @@ import {
   createDefaultPanel,
 } from '../../../web/stores/panelAtom';
 import { projectAtom } from '../../../web/stores/projectAtom';
+import type { CircuitJson } from 'lgcell2-core';
 import type { PanelState, Pos } from '../../../web/types/circuit';
 import { DEFAULT_CELL_SIZE } from '../../../web/utils/gridGeometry';
+import { fireGridPointer, gridHit } from '../fixtures/grid-pointer';
 
 class StubResizeObserver {
   observe(): void {}
@@ -103,11 +105,9 @@ describe('PaneContainer', () => {
   });
 
   describe('ポート配置モードのセルクリック', () => {
-    /** グリッド座標 (gx, gy) のセルの当たり判定 rect をクリックする */
+    /** グリッド座標 (gx, gy) のマスをクリックする（当たり判定の rect に、そのマスを指す座標で送る） */
     function clickCell(container: HTMLElement, gx: number, gy: number): void {
-      const hit = container.querySelector(`[data-cell="${gx},${gy}"]`);
-      expect(hit).not.toBeNull();
-      fireEvent.click(hit!);
+      fireGridPointer('click', container, gx, gy);
     }
 
     function renderWithMode(
@@ -201,5 +201,74 @@ describe('PaneContainer', () => {
     });
 
     expect(cells).toEqual([{ x: 4, y: 2 }]);
+  });
+
+  describe('地のクリック（表示範囲を覆う当たり判定）', () => {
+    /** Main のパネル（offset 付き）を place-part で描き、置いたマスを集める */
+    function renderPlacePart(
+      offset: Pos = { x: 0, y: 0 },
+      project: CircuitJson = { wires: [] }
+    ): { container: HTMLElement; placed: Pos[] } {
+      const store = createStore();
+      store.set(projectAtom, project);
+      store.set(panelsAtom, [
+        { ...createDefaultPanel(() => 'p1'), viewportOffset: offset },
+      ]);
+      store.set(activePanelIdAtom, 'p1');
+      const placed: Pos[] = [];
+      const { container } = render(
+        <PaneContainer
+          activePanelId="p1"
+          getCellStates={emptyStates}
+          mode="place-part"
+          onPlacePart={(p) => placed.push(p)}
+          onContextMenu={noop}
+          onClearSelection={noop}
+        />,
+        { wrapper: createWrapper(store) }
+      );
+      return { container, placed };
+    }
+
+    it('offset が 0 でないとき、地のクリックは offset を含めたマスに届く', () => {
+      const pitch = DEFAULT_CELL_SIZE;
+      const { container, placed } = renderPlacePart({
+        x: 3 * pitch,
+        y: 2 * pitch,
+      });
+      // jsdom の <svg> の矩形は左上が (0, 0)。画面の (1.5, 0.5) マスの位置
+      fireEvent.click(gridHit(container), {
+        clientX: pitch + pitch / 2,
+        clientY: pitch / 2,
+      });
+      expect(placed).toEqual([{ x: 4, y: 2 }]);
+    });
+
+    it('マスで押して別のマスで離した click は、背景のクリックとして扱い、置かない', () => {
+      const { container, placed } = renderPlacePart();
+      fireGridPointer('mouseDown', container, 1, 0, { button: 0 });
+      fireGridPointer('mouseUp', container, 3, 0, { button: 0 });
+      fireGridPointer('click', container, 3, 0);
+      expect(placed).toEqual([]);
+
+      // 同じマスで押して離せば置く
+      fireGridPointer('mouseDown', container, 3, 0, { button: 0 });
+      fireGridPointer('click', container, 3, 0);
+      expect(placed).toEqual([{ x: 3, y: 0 }]);
+    });
+
+    it('目印の説明を持つマスの当たり判定（data-cell）のクリックで、そのマスの座標が渡る', () => {
+      const { container, placed } = renderPlacePart(
+        { x: 0, y: 0 },
+        {
+          wires: [{ s: [0, 0], d: [2, 0], k: 'p' }],
+          components: [{ type: 'clock', target: [2, 0], interval: '1' }],
+        }
+      );
+      const marker = container.querySelector('[data-cell="2,0"]');
+      expect(marker).not.toBeNull();
+      fireEvent.click(marker!);
+      expect(placed).toEqual([{ x: 2, y: 0 }]);
+    });
   });
 });

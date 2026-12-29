@@ -138,10 +138,12 @@ export interface UseGridInteractionResult {
   isDragging: boolean;
   selectedCells: Pos[];
   selectionRect: SelectionRect | null;
-  /** マス（ワイヤの有無を問わない）のクリック。GridCells の当たり判定から呼ぶ */
+  /** マス（ワイヤの有無を問わない）のクリック。GridCellHitArea の目印のマスの当たり判定から呼ぶ */
   handleCellClick: (pos: Pos) => void;
   /** 背景のクリック（handleBackgroundClick のコメントを参照）。GridView の <svg> の onClick から呼ぶ */
   handleBackgroundClick: () => void;
+  /** 地（表示範囲を覆う当たり判定）のクリック。ポインタの座標からマスを求める。GridView の onSurfaceClick に渡す */
+  handleSurfaceClick: (event: React.MouseEvent) => void;
   clearSelection: () => void;
   /** place-sub モードでホバー中のセル。SVG の外では null */
   hoverCell: Pos | null;
@@ -271,6 +273,9 @@ export function useGridInteraction(
   // 直前の矩形選択が動かさずに離した追加選択のジェスチャだった（続く click でマスを選択に足す・外す）。
   // バグ修正（レビュー指摘）: これがないと Ctrl/⌘+クリックが選択を置き換え、複数のセルの選択が消えていた
   const additiveClickRef = useRef(false);
+  // 直前の左ボタンの mousedown で押したマス。地のクリックで、押したマスと離したマスが違えば背景のクリックにする。
+  // click を受けたら消す（次の click の mousedown がまた記録する）
+  const pressedCellRef = useRef<Pos | null>(null);
   // 浮かせた貼り付けが直前の mousedown を処理した（続く contextmenu でメニューを開かない）
   const suppressContextMenuRef = useRef(false);
   const consumeContextMenuSuppression = useCallback(() => {
@@ -302,7 +307,7 @@ export function useGridInteraction(
   // 配置プレビュー用
   const [hover, setHover] = useState<Pos | null>(null);
   const updateHover = useCallback((cell: Pos | null) => {
-    // GridView は描画のたびに可視セルの配列を作り直すため、セルが変わらない mousemove で再描画しない
+    // セルが変わらない mousemove で再描画しない（ホバーのたびにグリッド全体を描き直さない）
     setHover((prev) =>
       prev === cell ||
       (prev !== null && cell !== null && prev.x === cell.x && prev.y === cell.y)
@@ -436,6 +441,7 @@ export function useGridInteraction(
    * マスで押して別のマスで離した click（共通の祖先が <svg> になる）を含む
    */
   const handleBackgroundClick = useCallback(() => {
+    pressedCellRef.current = null;
     if (takeClick() === null) return;
 
     switch (mode) {
@@ -464,6 +470,29 @@ export function useGridInteraction(
       }
     }
   }, [mode, takeClick]);
+
+  // --- 地のクリック ---
+  /**
+   * 地（表示範囲を覆う 1 枚の当たり判定）のクリック。ポインタの座標からマスを求めて handleCellClick に渡す。
+   * マスで押して別のマスで離した click は、背景のクリックにする。マスごとに当たり判定があった頃は、
+   * click が共通の祖先の <svg> に届いて背景のクリックになっていた。1 枚の rect ではその rect に届くので、
+   * 押したマスを覚えておいて比べ、配置モードでドラッグするだけで置く・ワイヤを足すことを防ぐ
+   */
+  const handleSurfaceClick = useCallback(
+    (event: React.MouseEvent) => {
+      const pressed = pressedCellRef.current;
+      pressedCellRef.current = null;
+      const pos = cellFromEvent(event, svgRef, cellSize, offsetRef.current);
+      // 座標が求まらないときは何もしない（rect の上の click は背景のクリックではない）
+      if (!pos) return;
+      if (pressed !== null && (pressed.x !== pos.x || pressed.y !== pos.y)) {
+        handleBackgroundClick();
+        return;
+      }
+      handleCellClick(pos);
+    },
+    [svgRef, cellSize, offsetRef, handleCellClick, handleBackgroundClick]
+  );
 
   // --- 選択クリア ---
   const clearSelection = useCallback(() => {
@@ -546,6 +575,11 @@ export function useGridInteraction(
       suppressContextMenuRef.current = false;
       floatingClickRef.current = false;
       additiveClickRef.current = false;
+      // click が起きるのは左ボタンだけ。ほかのボタンでは押したマスを残さない
+      pressedCellRef.current =
+        event.button === 0
+          ? cellFromEvent(event, svgRef, cellSize, offsetRef.current)
+          : null;
       const gesture = gestureOf(event);
       // 浮かせた貼り付け。右ボタンも扱うので、既存のモード・ボタンの判定より先に分岐する
       if (floating) {
@@ -949,6 +983,7 @@ export function useGridInteraction(
     selectionRect,
     handleCellClick,
     handleBackgroundClick,
+    handleSurfaceClick,
     clearSelection,
     hoverCell: mode === 'place-sub' ? hover : null,
     moduleHandlers: moduleInteractive

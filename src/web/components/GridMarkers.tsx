@@ -184,7 +184,7 @@ function MarkerShape({
  * （下のセルのクリック・矩形選択をそのまま通す）。
  *
  * バグ修正: 旧実装は目印の <g> の中に <title> を置いていたが、<g> は pointer-events="none" なのでホバーされず、
- * 説明が表示されなかった。説明は markerDescriptions で求め、当たり判定を持つ GridCells のマスに <title> として描く
+ * 説明が表示されなかった。説明は markerDescriptions で求め、GridCellHitArea がそのマスに置く当たり判定に <title> として描く
  */
 export function GridMarkers({
   markers,

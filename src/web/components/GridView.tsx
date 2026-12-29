@@ -5,6 +5,7 @@ import type {
   Circuit,
   CellStateMap,
   CircuitProblem,
+  GridBounds,
   PanelId,
   Pos,
   SelectionRect,
@@ -21,7 +22,10 @@ import type {
 import { cellCenter, getVisibleGridRange } from '../utils/gridGeometry';
 import { cx } from '../../lib/class-names';
 import styles from './GridView.module.scss';
-import { GridCells } from './GridCells';
+import { GridSurface } from './GridSurface';
+import { GridActiveCells } from './GridActiveCells';
+import { GridCellLabels } from './GridCellLabels';
+import { GridCellHitArea } from './GridCellHitArea';
 import { GridSelection } from './GridSelection';
 import { GridWires } from './GridWires';
 import { GridModules } from './GridModules';
@@ -43,6 +47,8 @@ export interface GridViewProps {
   handleCellClick: (pos: Pos) => void;
   /** 背景のクリック（マスの当たり判定の外で <svg> に届いた click。座標を持たない） */
   handleBackgroundClick: () => void;
+  /** 地（表示範囲を覆う当たり判定）のクリック。マスはポインタの座標から求める（useGridInteraction の handleSurfaceClick） */
+  onSurfaceClick?: (event: React.MouseEvent) => void;
   cellSize: number;
   selectionRect?: SelectionRect | null;
   isDragging: boolean;
@@ -101,6 +107,7 @@ export function GridView({
   selectedCells,
   handleCellClick,
   handleBackgroundClick,
+  onSurfaceClick,
   cellSize,
   selectionRect,
   isDragging,
@@ -180,24 +187,24 @@ export function GridView({
     containerRef.current?.focus({ preventScroll: true });
   }, [focusToken]);
 
-  const cellSet = new Set(cells.map((c) => `${c.x},${c.y}`));
-
   const { startGx, startGy, visibleCols, visibleRows } = getVisibleGridRange(
     offset,
     { width: viewWidth, height: viewHeight },
     cellSize
   );
-
-  // viewBox内とその周辺のみ描画対象とする
-  const allCoords: { x: number; y: number }[] = [];
-  for (let gx = startGx; gx < startGx + visibleCols; gx++) {
-    for (let gy = startGy; gy < startGy + visibleRows; gy++) {
-      allCoords.push({ x: gx, y: gy });
-    }
-  }
+  // 表示範囲とその周辺（マス）。始点のマスが変わらない限り同じ参照にする（層の memo のため）
+  const visible = useMemo<GridBounds>(
+    () => ({
+      minX: startGx,
+      maxX: startGx + visibleCols - 1,
+      minY: startGy,
+      maxY: startGy + visibleRows - 1,
+    }),
+    [startGx, startGy, visibleCols, visibleRows]
+  );
 
   const showLabels = cellSize > 24;
-  // 目印の説明は、当たり判定を持つセルのマスに <title> として出す（目印はポインタのイベントを受けない）
+  // 目印の説明は、GridCellHitArea がそのマスに置く当たり判定に <title> として出す（目印はポインタのイベントを受けない）
   const markerTitles = useMemo(
     () => markerDescriptions(circuit.markers, cellStates),
     [circuit.markers, cellStates]
@@ -239,25 +246,29 @@ export function GridView({
           data-grid-content=""
           transform={`translate(${-offset.x} ${-offset.y})`}
         >
-          <GridCells
-            allCoords={allCoords}
-            cellSet={cellSet}
+          <GridSurface visible={visible} cellSize={cellSize} />
+          <GridActiveCells
+            cells={cells}
             cellStates={cellStates}
+            visible={visible}
             cellSize={cellSize}
-            showLabels={showLabels}
+          />
+          {showLabels && (
+            <GridCellLabels visible={visible} cellSize={cellSize} />
+          )}
+          {/* 当たり判定は、アクティブなセルと座標ラベルより前面 */}
+          <GridCellHitArea
+            visible={visible}
+            cellSize={cellSize}
             titles={markerTitles}
-            handleCellClick={handleCellClick}
+            onSurfaceClick={onSurfaceClick}
+            onCellClick={handleCellClick}
           />
 
           {circuit.subPorts && !readOnly && (
             <GridBand
               subPorts={circuit.subPorts}
-              visible={{
-                minX: startGx,
-                maxX: startGx + visibleCols - 1,
-                minY: startGy,
-                maxY: startGy + visibleRows - 1,
-              }}
+              visible={visible}
               cellSize={cellSize}
             />
           )}

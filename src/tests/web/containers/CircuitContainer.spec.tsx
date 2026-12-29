@@ -33,6 +33,7 @@ import {
 import type { ISimulatorFactory } from '../../../web/services/simulationService';
 import { CircuitValidatorStub } from '../fixtures/circuit-validator-stub';
 import { SIMULATION_LOCK_REASON } from '../../../web/stores/simulation-atom';
+import { fireGridPointer, gridHit } from '../fixtures/grid-pointer';
 
 /**
  * 観測開始時に固定サイズを通知する ResizeObserver スタブ。
@@ -96,11 +97,9 @@ function renderContainer(
   );
 }
 
-/** グリッド座標 (gx, gy) のセルをクリックする（GridCells の当たり判定 rect を使う） */
+/** グリッド座標 (gx, gy) のマスをクリックする（当たり判定の rect に、そのマスを指す座標で送る） */
 function clickCell(gx: number, gy: number): void {
-  const hit = document.querySelector(`[data-cell="${gx},${gy}"]`);
-  expect(hit).not.toBeNull();
-  fireEvent.click(hit!);
+  fireGridPointer('click', document, gx, gy);
 }
 
 /** 編集モードを設定した store を返す */
@@ -331,7 +330,7 @@ describe('CircuitContainer', () => {
       store.set(projectAtom, project);
       renderContainer(store);
 
-      const svg = document.querySelector('[data-cell="1,0"]')!.closest('svg')!;
+      const svg = gridHit(document).closest('svg')!;
       fireEvent.click(svg);
 
       expect(screen.queryByRole('alert')).toBeNull();
@@ -373,7 +372,7 @@ describe('CircuitContainer', () => {
         store.set(viewSelectedCellsAtom, [{ x: 1, y: 1 }]);
       });
 
-      fireEvent.contextMenu(document.querySelector('[data-cell="1,1"]')!);
+      fireGridPointer('contextMenu', document, 1, 1);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
       expect(store.get(projectAtom).components).toEqual([
@@ -395,9 +394,7 @@ describe('CircuitContainer', () => {
         store.set(viewSelectedCellsAtom, [{ x: 2, y: 2 }]);
       });
 
-      const grid = document
-        .querySelector('[data-cell="2,2"]')!
-        .closest('[tabindex="0"]')!;
+      const grid = gridHit(document).closest('[tabindex="0"]')!;
       fireEvent.keyDown(grid, { key: 'Delete', code: 'Delete' });
 
       expect(store.get(projectAtom).components).toEqual([
@@ -644,7 +641,7 @@ describe('CircuitContainer', () => {
     }
 
     function hover(gx: number, gy: number): void {
-      fireEvent.mouseMove(document.querySelector(`[data-cell="${gx},${gy}"]`)!);
+      fireGridPointer('mouseMove', document, gx, gy);
     }
 
     it('ホバーした位置に、置けるかどうかのゴーストを出す', () => {
@@ -686,9 +683,7 @@ describe('CircuitContainer', () => {
       const store = setupPlace();
       clickCell(6, 3);
       expect(store.get(editorModeAtom)).toBe('place-sub');
-      const grid = document
-        .querySelector('[data-cell="6,3"]')!
-        .closest('[tabindex="0"]')!;
+      const grid = gridHit(document).closest('[tabindex="0"]')!;
       fireEvent.keyDown(grid, { key: 'Escape' });
       expect(store.get(editorModeAtom)).toBe('view');
     });
@@ -729,9 +724,7 @@ describe('CircuitContainer', () => {
     }
 
     function grid(): Element {
-      return document
-        .querySelector('[data-cell="0,0"]')!
-        .closest('[tabindex="0"]')!;
+      return gridHit(document).closest('[tabindex="0"]')!;
     }
 
     it('枠線のクリックで選択し、Inspector にモジュールを出す', () => {
@@ -1029,14 +1022,8 @@ describe('CircuitContainer', () => {
       ],
     };
 
-    function cellEl(x: number, y: number): Element {
-      const el = document.querySelector(`[data-cell="${x},${y}"]`);
-      expect(el).not.toBeNull();
-      return el!;
-    }
-
     function grid(): Element {
-      return cellEl(0, 0).closest('[tabindex="0"]')!;
+      return gridHit(document).closest('[tabindex="0"]')!;
     }
 
     function menuItem(name: string): HTMLElement {
@@ -1061,13 +1048,13 @@ describe('CircuitContainer', () => {
           { x: 2, y: 1 },
         ]);
       });
-      fireEvent.contextMenu(cellEl(1, 1));
+      fireGridPointer('contextMenu', document, 1, 1);
       fireEvent.click(menuItem('Copy'));
       return store;
     }
 
     function pasteAt(x: number, y: number): void {
-      fireEvent.contextMenu(cellEl(x, y));
+      fireGridPointer('contextMenu', document, x, y);
       fireEvent.click(menuItem('Paste'));
     }
 
@@ -1124,7 +1111,7 @@ describe('CircuitContainer', () => {
     it('枠の外の左クリックで確定する。重なっていれば ErrorPopup にも理由を出す', () => {
       const store = setupCopied();
       pasteAt(5, 1);
-      fireEvent.mouseDown(cellEl(10, 5), { button: 0 });
+      fireGridPointer('mouseDown', document, 10, 5, { button: 0 });
       expect(store.get(projectAtom).wires).toEqual(project.wires);
       // ゴーストの理由と ErrorPopup の 2 か所
       expect(screen.getAllByText('(5, 1) には既にセルがあります')).toHaveLength(
@@ -1132,7 +1119,7 @@ describe('CircuitContainer', () => {
       );
 
       fireEvent.keyDown(grid(), { key: 'ArrowDown' });
-      fireEvent.mouseDown(cellEl(10, 5), { button: 0 });
+      fireGridPointer('mouseDown', document, 10, 5, { button: 0 });
       expect(store.get(projectAtom).wires).toHaveLength(3);
       expect(ghostCells()).toEqual([]);
     });
@@ -1154,8 +1141,8 @@ describe('CircuitContainer', () => {
     ])('%s で取り消し、セルのメニューは開かない', (_, init) => {
       setupCopied();
       pasteAt(3, 3);
-      fireEvent.mouseDown(cellEl(10, 5), init);
-      fireEvent.contextMenu(cellEl(10, 5));
+      fireGridPointer('mouseDown', document, 10, 5, init);
+      fireGridPointer('contextMenu', document, 10, 5);
       expect(ghostCells()).toEqual([]);
       expect(screen.queryByRole('menu')).toBeNull();
     });
@@ -1197,9 +1184,9 @@ describe('CircuitContainer', () => {
     it('左クリックで確定した後の右クリックでは、セルのメニューが開く', () => {
       setupCopied();
       pasteAt(3, 3);
-      fireEvent.mouseDown(cellEl(10, 5), { button: 0 });
+      fireGridPointer('mouseDown', document, 10, 5, { button: 0 });
       expect(ghostCells()).toEqual([]);
-      fireEvent.contextMenu(cellEl(10, 5));
+      fireGridPointer('contextMenu', document, 10, 5);
       expect(screen.getByRole('menu')).toBeDefined();
     });
 
@@ -1239,7 +1226,7 @@ describe('CircuitContainer', () => {
           { x: 2, y: 1 },
         ]);
       });
-      fireEvent.contextMenu(cellEl(1, 1));
+      fireGridPointer('contextMenu', document, 1, 1);
       fireEvent.click(menuItem('Copy'));
       pasteAt(3, 3);
       // 浮かせている間はモジュールの当たり判定がないので、mousedown は下のセルに届く。
@@ -1247,7 +1234,7 @@ describe('CircuitContainer', () => {
       expect(
         document.querySelector('[data-module-index="0"] [data-module-hit]')
       ).toBeNull();
-      fireEvent.mouseDown(cellEl(10, 3), { button: 2 });
+      fireGridPointer('mouseDown', document, 10, 3, { button: 2 });
       const hit = document.querySelector(
         '[data-module-index="0"] [data-module-hit]'
       );
@@ -1287,7 +1274,7 @@ describe('CircuitContainer', () => {
           { x: 3, y: 0 },
         ]);
       });
-      fireEvent.contextMenu(cellEl(2, 0));
+      fireGridPointer('contextMenu', document, 2, 0);
       fireEvent.click(menuItem('Copy'));
       pasteAt(6, 2);
       fireEvent.keyDown(grid(), { key: 'Enter' });
@@ -1302,7 +1289,7 @@ describe('CircuitContainer', () => {
       act(() => {
         store.set(viewSelectedCellsAtom, [{ x: 2, y: 1 }]);
       });
-      fireEvent.contextMenu(cellEl(2, 1));
+      fireGridPointer('contextMenu', document, 2, 1);
       expect(menuItem('Copy')).toBeDisabled();
       expect(menuItem('Copy')).toHaveAttribute(
         'title',
@@ -1325,11 +1312,11 @@ describe('CircuitContainer', () => {
           { x: 2, y: 1 },
         ]);
       });
-      fireEvent.contextMenu(cellEl(1, 1));
+      fireGridPointer('contextMenu', document, 1, 1);
       fireEvent.click(menuItem('Copy'));
       expect(store.get(clipboardAtom)).not.toBeNull();
 
-      fireEvent.contextMenu(cellEl(3, 3));
+      fireGridPointer('contextMenu', document, 3, 3);
       expect(menuItem('Paste')).toBeDisabled();
       expect(store.get(pasteSessionAtom)).toBeNull();
     });
@@ -1344,14 +1331,8 @@ describe('CircuitContainer', () => {
       ],
     };
 
-    function cellEl(x: number, y: number): Element {
-      const el = document.querySelector(`[data-cell="${x},${y}"]`);
-      expect(el).not.toBeNull();
-      return el!;
-    }
-
     function grid(): Element {
-      return cellEl(0, 0).closest('[tabindex="0"]')!;
+      return gridHit(document).closest('[tabindex="0"]')!;
     }
 
     function ghostCells(): string[] {
@@ -1386,7 +1367,7 @@ describe('CircuitContainer', () => {
       const store = setup();
       selectFirstWire(store);
       fireEvent.keyDown(grid(), ctrl('KeyC'));
-      fireEvent.mouseMove(cellEl(3, 3));
+      fireGridPointer('mouseMove', document, 3, 3);
       fireEvent.keyDown(grid(), ctrl('KeyV'));
       expect(ghostCells()).toEqual(['3,3', '4,3']);
       expect(store.get(projectAtom).wires).toEqual(project.wires);
@@ -1412,8 +1393,8 @@ describe('CircuitContainer', () => {
         ]);
       });
       fireEvent.keyDown(grid(), ctrl('KeyC'));
-      fireEvent.mouseMove(cellEl(3, 3));
-      fireEvent.mouseLeave(cellEl(3, 3).closest('svg')!);
+      fireGridPointer('mouseMove', document, 3, 3);
+      fireEvent.mouseLeave(gridHit(document).closest('svg')!);
       fireEvent.keyDown(grid(), ctrl('KeyV'));
       // jsdom では表示範囲の大きさが 0 なので、中央は offset (0, 0) のセル
       expect(ghostCells()).toEqual(['-1,0', '2,0']);
@@ -1424,7 +1405,7 @@ describe('CircuitContainer', () => {
       selectFirstWire(store);
       fireEvent.keyDown(grid(), ctrl('KeyC'));
       fireEvent.click(screen.getByRole('button', { name: 'Positive' }));
-      fireEvent.mouseMove(cellEl(3, 3));
+      fireGridPointer('mouseMove', document, 3, 3);
       fireEvent.keyDown(grid(), ctrl('KeyV'));
       expect(ghostCells()).toEqual([]);
     });
@@ -1437,7 +1418,7 @@ describe('CircuitContainer', () => {
       }
 
       function leftDrag(): void {
-        fireEvent.mouseDown(cellEl(3, 3), {
+        fireGridPointer('mouseDown', document, 3, 3, {
           button: 0,
           clientX: 100,
           clientY: 100,
@@ -1503,9 +1484,9 @@ describe('CircuitContainer', () => {
       const store = setup();
       selectFirstWire(store);
       fireEvent.keyDown(grid(), ctrl('KeyC'));
-      fireEvent.mouseMove(cellEl(3, 3));
+      fireGridPointer('mouseMove', document, 3, 3);
       fireEvent.keyDown(grid(), ctrl('KeyV'));
-      fireEvent.mouseMove(cellEl(8, 4));
+      fireGridPointer('mouseMove', document, 8, 4);
       fireEvent.keyDown(grid(), ctrl('KeyV'));
       expect(ghostCells()).toEqual(['8,4', '9,4']);
     });
@@ -1540,7 +1521,7 @@ describe('CircuitContainer', () => {
     it('中ボタンのドラッグでパンし、直後の左クリックを捨てない（フラグが残っていたバグの再現）', () => {
       const store = setup('positive');
       const before = asCircuitPanel(store.get(panelsAtom)[0]).viewportOffset;
-      fireEvent.mouseDown(cellEl(3, 3), {
+      fireGridPointer('mouseDown', document, 3, 3, {
         button: 1,
         clientX: 100,
         clientY: 100,
@@ -1554,7 +1535,7 @@ describe('CircuitContainer', () => {
         x: before.x + 30,
         y: before.y,
       });
-      fireEvent.mouseUp(cellEl(3, 3), { button: 1 });
+      fireGridPointer('mouseUp', document, 3, 3, { button: 1 });
       clickCell(5, 1);
       clickCell(2, 1);
       expect(store.get(projectAtom).wires).toContainEqual({
@@ -1567,7 +1548,7 @@ describe('CircuitContainer', () => {
     it('メニューの項目にショートカットを添える', () => {
       const store = setup();
       selectFirstWire(store);
-      fireEvent.contextMenu(cellEl(1, 1));
+      fireGridPointer('contextMenu', document, 1, 1);
       expect(screen.getByRole('menuitem', { name: 'Copy' })).toHaveAttribute(
         'data-shortcut',
         'Ctrl+C'
@@ -1667,9 +1648,7 @@ describe('CircuitContainer（シミュレーション中の編集の禁止）', 
         { x: 2, y: 1 },
       ]);
     });
-    const grid = document
-      .querySelector('[data-cell="0,0"]')!
-      .closest('[tabindex="0"]')!;
+    const grid = gridHit(document).closest('[tabindex="0"]')!;
     fireEvent.keyDown(grid, { key: 'Delete' });
     expect(store.get(projectAtom).wires).toEqual(project.wires);
   });
@@ -1705,12 +1684,6 @@ describe('CircuitContainer（UI パーツのドラッグ）', () => {
     return store;
   }
 
-  function cellEl(x: number, y: number): Element {
-    const el = document.querySelector(`[data-cell="${x},${y}"]`);
-    expect(el).not.toBeNull();
-    return el!;
-  }
-
   function part(kind: string): Element {
     const el = document.querySelector(`[data-part="${kind}"]`);
     expect(el).not.toBeNull();
@@ -1720,8 +1693,8 @@ describe('CircuitContainer（UI パーツのドラッグ）', () => {
   /** kind のパーツを押して (x, y) のマスまで動かして離す */
   function dragPart(kind: string, x: number, y: number): void {
     fireEvent.mouseDown(part(kind), { button: 0 });
-    fireEvent.mouseMove(cellEl(x, y));
-    fireEvent.mouseUp(cellEl(x, y), { button: 0 });
+    fireGridPointer('mouseMove', document, x, y);
+    fireGridPointer('mouseUp', document, x, y, { button: 0 });
   }
 
   it('View モードでボタン・ライトをドラッグすると、離したマスへ動かす（components の順は保つ）', () => {
