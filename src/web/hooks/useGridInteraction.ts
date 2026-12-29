@@ -136,7 +136,10 @@ export interface UseGridInteractionResult {
   isDragging: boolean;
   selectedCells: Pos[];
   selectionRect: SelectionRect | null;
-  handleCellClick: (pos: Pos, cellExists: boolean) => void;
+  /** マス（ワイヤの有無を問わない）のクリック。GridCells の当たり判定から呼ぶ */
+  handleCellClick: (pos: Pos) => void;
+  /** 背景のクリック（handleBackgroundClick のコメントを参照）。GridView の <svg> の onClick から呼ぶ */
+  handleBackgroundClick: () => void;
   clearSelection: () => void;
   /** place-sub モードでホバー中のセル。SVG の外では null */
   hoverCell: Pos | null;
@@ -324,57 +327,62 @@ export function useGridInteraction(
     [setSelectedModule, setViewSelectedCells]
   );
 
-  // --- セルクリック ---
+  /**
+   * click を受けたときに最初に呼ぶ。ドラッグ・浮かせた貼り付けの直後の click なら null（捨てる）。
+   * そうでなければ、押した時点で追加選択のジェスチャだったかを返す。どちらの場合もフラグを戻す
+   */
+  const takeClick = useCallback((): { additive: boolean } | null => {
+    if (dragEndedRef.current) {
+      dragEndedRef.current = false;
+      return null;
+    }
+    if (floatingClickRef.current) {
+      floatingClickRef.current = false;
+      return null;
+    }
+    const additive = additiveClickRef.current;
+    additiveClickRef.current = false;
+    return { additive };
+  }, []);
+
+  // --- マスのクリック ---
+  /** マス（ワイヤの有無を問わない）のクリック。pos は当たり判定で受けたマス */
   const handleCellClick = useCallback(
-    (pos: Pos, cellExists: boolean) => {
-      if (dragEndedRef.current) {
-        dragEndedRef.current = false;
-        return;
-      }
-      if (floatingClickRef.current) {
-        floatingClickRef.current = false;
-        return;
-      }
+    (pos: Pos) => {
+      const click = takeClick();
+      if (click === null) return;
 
-      if (mode === 'view') {
-        const additive = additiveClickRef.current;
-        additiveClickRef.current = false;
-        // マスの外（SVG の背景）のクリックは無視する。モジュールの枠線のクリックも SVG に届くので、
-        // ここで選択を解除すると、選んだばかりのモジュールの選択が消える
-        if (cellExists) toggleViewSelection(pos, additive);
-        return;
-      }
-
-      // バグ修正: マスの外（SVG の背景）のクリックの座標はダミー値 (0, 0) なのに、配置モードではそのまま
-      // (0, 0) に置いていた。配置モードではマスを押して別のマスで離すと click が共通の祖先の SVG に届くため、
-      // ドラッグするだけで (0, 0) にパーツを置く・外す、あるいは「ボタンのセルにはワイヤを入力できません」を出していた。
-      // マスの外のクリックは、配置モードでは無視する
-      if (!cellExists && mode.startsWith('place-')) return;
-
-      if (mode === 'place-sub') {
-        onPlaceModule?.(pos);
-        return;
-      }
-
-      if (mode === 'place-input-port') {
-        onPlaceInputPort?.(pos);
-        return;
-      }
-
-      if (mode === 'place-output-port') {
-        onPlaceOutputPort?.(pos);
-        return;
-      }
-
-      if (mode === 'place-part') {
-        onPlacePart?.(pos);
-        return;
+      // pos は当たり判定で受けたマス（背景のクリックは handleBackgroundClick）
+      switch (mode) {
+        case 'view':
+          toggleViewSelection(pos, click.additive);
+          return;
+        case 'place-sub':
+          onPlaceModule?.(pos);
+          return;
+        case 'place-input-port':
+          onPlaceInputPort?.(pos);
+          return;
+        case 'place-output-port':
+          onPlaceOutputPort?.(pos);
+          return;
+        case 'place-part':
+          onPlacePart?.(pos);
+          return;
+        case 'positive':
+        case 'negative':
+        case 'delete':
+          break;
+        default: {
+          const exhaustive: never = mode;
+          return exhaustive;
+        }
       }
 
       if (state.kind === 'dragging') return;
 
       // cell-selected 状態で 2 つ目のセルが選択された場合、Wire 操作を実行
-      if (state.kind === 'cell-selected' && cellExists) {
+      if (state.kind === 'cell-selected') {
         const src = state.cell;
         const dst = pos;
         if (!(src.x === dst.x && src.y === dst.y)) {
@@ -398,7 +406,7 @@ export function useGridInteraction(
         }
       }
 
-      dispatch({ type: 'CELL_CLICK', pos, cellExists });
+      dispatch({ type: 'CELL_CLICK', pos });
     },
     // バグ修正: onPlaceInputPort / onPlaceOutputPort が deps に無く、古い project を捕捉したものが呼ばれ得た。
     // 呼び出す全コールバックを deps に含める
@@ -413,8 +421,45 @@ export function useGridInteraction(
       onPlacePart,
       onEditError,
       toggleViewSelection,
+      takeClick,
     ]
   );
+
+  // --- 背景のクリック ---
+  /**
+   * 背景のクリック。マスの当たり判定で止まらずに <svg> に届いた click で、座標を持たない。
+   * SVG の余白のほか、上の層の要素（モジュールの枠線・ラベル、UI パーツ）の click と、
+   * マスで押して別のマスで離した click（共通の祖先が <svg> になる）を含む
+   */
+  const handleBackgroundClick = useCallback(() => {
+    if (takeClick() === null) return;
+
+    switch (mode) {
+      case 'view':
+        // 選択を変えない。モジュールの枠線のクリックも <svg> に届くので、ここで選択を解除すると、
+        // 選んだばかりのモジュールの選択が消える
+        return;
+      case 'place-sub':
+      case 'place-part':
+      case 'place-input-port':
+      case 'place-output-port':
+        // バグ修正: 背景のクリックを、ダミーの座標 (0, 0) と cellExists = false で handleCellClick に渡していた。
+        // 配置モードではマスを押して別のマスで離すと click が共通の祖先の SVG に届くため、ドラッグするだけで (0, 0) に
+        // パーツを置く・外す、あるいは「ボタンのセルにはワイヤを入力できません」を出していた。
+        // 背景のクリックを座標を持たない handleBackgroundClick に分け、配置モードでは何もしない
+        return;
+      case 'positive':
+      case 'negative':
+      case 'delete':
+        // 選んだ 1 つ目のセルを解除する
+        dispatch({ type: 'BACKGROUND_CLICK' });
+        return;
+      default: {
+        const exhaustive: never = mode;
+        return exhaustive;
+      }
+    }
+  }, [mode, takeClick]);
 
   // --- 選択クリア ---
   const clearSelection = useCallback(() => {
@@ -796,7 +841,7 @@ export function useGridInteraction(
     if (state.kind === 'module-dragging') {
       const delta = dragDelta(state);
       if (delta.x !== 0 || delta.y !== 0) {
-        // 離した後の click（SVG のセル外クリック）を抑制する
+        // 離した後の click（背景のクリック。handleBackgroundClick）を抑制する
         dragEndedRef.current = true;
         onModuleDragEnd?.(state.index, delta);
       }
@@ -898,6 +943,7 @@ export function useGridInteraction(
     selectedCells,
     selectionRect,
     handleCellClick,
+    handleBackgroundClick,
     clearSelection,
     hoverCell: mode === 'place-sub' ? hover : null,
     moduleHandlers: moduleInteractive

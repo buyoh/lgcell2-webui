@@ -259,6 +259,7 @@ function PaneInner({
           cellStates={cellStates}
           selectedCells={interaction.selectedCells}
           handleCellClick={interaction.handleCellClick}
+          handleBackgroundClick={interaction.handleBackgroundClick}
           cellSize={panel.cellSize}
           selectionRect={interaction.selectionRect}
           isDragging={interaction.isDragging}

@@ -24,7 +24,7 @@ export interface GridCellsProps {
    * 目印（GridMarkers）はポインタのイベントを受けないので、自分の <title> ではホバーされないため
    */
   titles?: Map<string, string>;
-  handleCellClick?: (pos: Pos, cellExists: boolean) => void;
+  handleCellClick?: (pos: Pos) => void;
 }
 
 /** GridCells — グリッド上のセルを描画するコンポーネント */
@@ -79,7 +79,7 @@ export function GridCells({
                 data-cell={key}
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleCellClick?.({ x: gx, y: gy }, true);
+                  handleCellClick?.({ x: gx, y: gy });
                 }}
               >
                 {title !== undefined && <title>{title}</title>}

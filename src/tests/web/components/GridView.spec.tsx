@@ -38,6 +38,7 @@ function renderGrid(
       selectedCells={selectedCells}
       problems={problems}
       handleCellClick={vi.fn()}
+      handleBackgroundClick={vi.fn()}
       cellSize={cellSize}
       isDragging={false}
       containerHandlers={{ onMouseDown: vi.fn() }}

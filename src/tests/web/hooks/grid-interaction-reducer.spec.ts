@@ -24,15 +24,11 @@ const rectSelecting: InteractionState = {
   rect: { startX: 0, startY: 0, currentX: 10, currentY: 10 },
 };
 
-const cellClick = (
-  x: number,
-  y: number,
-  cellExists = true
-): InteractionAction => ({
+const cellClick = (x: number, y: number): InteractionAction => ({
   type: 'CELL_CLICK',
   pos: { x, y },
-  cellExists,
 });
+const backgroundClick: InteractionAction = { type: 'BACKGROUND_CLICK' };
 const shiftMouseDown: InteractionAction = {
   type: 'PAN_START',
   button: 0,
@@ -69,11 +65,12 @@ describe('interactionReducer', () => {
       idle,
     ],
     [
-      'cell-selected → idle: セルのない位置のクリック',
+      'cell-selected → idle: 背景のクリック',
       cellSelected,
-      cellClick(99, 99, false),
+      backgroundClick,
       idle,
     ],
+    ['idle → idle: 背景のクリック', idle, backgroundClick, idle],
     [
       'idle → dragging: Shift+mousedown でドラッグ開始',
       idle,
@@ -124,6 +121,12 @@ describe('interactionReducer', () => {
   it.each<[string, InteractionState, InteractionAction]>([
     ['dragging 中の CELL_CLICK', dragging, cellClick(1, 1)],
     ['rectangle-selecting 中の CELL_CLICK', rectSelecting, cellClick(1, 1)],
+    ['dragging 中の BACKGROUND_CLICK', dragging, backgroundClick],
+    [
+      'rectangle-selecting 中の BACKGROUND_CLICK',
+      rectSelecting,
+      backgroundClick,
+    ],
     ['dragging 中の PAN_START', dragging, shiftMouseDown],
     ['rectangle-selecting 中の PAN_START', rectSelecting, shiftMouseDown],
     ['cell-selected 中の RECT_SELECT_START', cellSelected, rectSelectStart],

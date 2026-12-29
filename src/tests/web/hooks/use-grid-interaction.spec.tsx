@@ -60,9 +60,15 @@ function setup(
     }
   );
 
-  const clickCell = (x: number, y: number, exists = true): void => {
+  const clickCell = (x: number, y: number): void => {
     act(() => {
-      result.current.handleCellClick({ x, y }, exists);
+      result.current.handleCellClick({ x, y });
+    });
+  };
+  /** 背景のクリック（マスの当たり判定の外で <svg> に届いた click） */
+  const clickBackground = (): void => {
+    act(() => {
+      result.current.handleBackgroundClick();
     });
   };
   const containerMouseDown = (
@@ -80,7 +86,14 @@ function setup(
     });
   };
 
-  return { result, setCircuitInput, setOffset, clickCell, containerMouseDown };
+  return {
+    result,
+    setCircuitInput,
+    setOffset,
+    clickCell,
+    clickBackground,
+    containerMouseDown,
+  };
 }
 
 function windowMouse(type: 'mousemove' | 'mouseup', clientX = 0, clientY = 0) {
@@ -107,10 +120,10 @@ describe('useGridInteraction', () => {
       expect(result.current.selectedCells).toEqual([{ x: 5, y: 5 }]);
     });
 
-    it('view モードのマスの外（SVG の背景）のクリックは選択を変えない', () => {
-      const { result, clickCell } = setup('view');
+    it('view モードの背景のクリックは選択を変えない', () => {
+      const { result, clickCell, clickBackground } = setup('view');
       clickCell(0, 0);
-      clickCell(0, 0, false);
+      clickBackground();
       expect(result.current.selectedCells).toEqual([{ x: 0, y: 0 }]);
     });
 
@@ -121,10 +134,10 @@ describe('useGridInteraction', () => {
       expect(result.current.interactionState.kind).toBe('cell-selected');
     });
 
-    it('存在しないセルをクリックすると選択がクリアされる', () => {
-      const { result, clickCell } = setup('positive');
+    it('背景をクリックすると、選んだ 1 つ目のセルが解除される', () => {
+      const { result, clickCell, clickBackground } = setup('positive');
       clickCell(0, 0);
-      clickCell(99, 99, false);
+      clickBackground();
       expect(result.current.selectedCells).toEqual([]);
     });
 
@@ -203,18 +216,19 @@ describe('useGridInteraction', () => {
       expect(onPlacePart).toHaveBeenCalledWith({ x: 7, y: 8 });
     });
 
-    // バグ修正: マスの外（SVG の背景）のクリックの座標はダミー値 (0, 0)。配置モードでそこに置いていた
+    // バグ修正: マスの外のクリックをダミー座標 (0, 0) で渡していたため、配置モードでそこに置いていた
+    // （今は座標を持たない handleBackgroundClick）
     it.each([
       ['place-part', 'onPlacePart'],
       ['place-sub', 'onPlaceModule'],
       ['place-input-port', 'onPlaceInputPort'],
       ['place-output-port', 'onPlaceOutputPort'],
     ] as const)(
-      '%s モードでマスの外をクリックしても %s を呼ばない',
+      '%s モードで背景をクリックしても %s を呼ばない',
       (mode, handler) => {
         const callback = vi.fn();
-        const { clickCell } = setup(mode, { [handler]: callback });
-        clickCell(0, 0, false);
+        const { clickBackground } = setup(mode, { [handler]: callback });
+        clickBackground();
         expect(callback).not.toHaveBeenCalled();
       }
     );
@@ -322,6 +336,22 @@ describe('useGridInteraction', () => {
 
       expect(setCircuitInput).not.toHaveBeenCalled();
       expect(result.current.interactionState.kind).toBe('idle');
+      svg.remove();
+    });
+
+    it('左ボタンのパンを離した直後の click が背景に届いても、抑止を消費し、次のマスのクリックは捨てない', () => {
+      const svg = svgInDocument();
+      const { result, clickCell, clickBackground, containerMouseDown } = setup(
+        'positive',
+        { svgRef: { current: svg } }
+      );
+      containerMouseDown();
+      mouseUpInsideSvg(svg);
+
+      clickBackground(); // パンを離した click（抑止される）
+      clickCell(2, 0);
+
+      expect(result.current.selectedCells).toEqual([{ x: 2, y: 0 }]);
       svg.remove();
     });
 

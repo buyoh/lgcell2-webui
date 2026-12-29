@@ -42,7 +42,10 @@ export type InteractionState =
 
 /** グリッド操作のアクション */
 export type InteractionAction =
-  | { type: 'CELL_CLICK'; pos: Pos; cellExists: boolean }
+  /** マス（ワイヤの有無を問わない）のクリック */
+  | { type: 'CELL_CLICK'; pos: Pos }
+  /** 背景のクリック（マスの当たり判定の外。useGridInteraction の handleBackgroundClick を参照） */
+  | { type: 'BACKGROUND_CLICK' }
   | {
       type: 'PAN_START';
       button: number;
@@ -89,11 +92,14 @@ export function interactionReducer(
   switch (action.type) {
     case 'CELL_CLICK':
       if (isAnyDrag(state)) return state;
-      if (!action.cellExists) return { kind: 'idle' };
       if (state.kind === 'idle') {
         return { kind: 'cell-selected', cell: action.pos };
       }
       // cell-selected: 同じセルなら選択解除、2つ目のセルなら（副作用は呼び出し元で処理して）idle に戻す
+      return { kind: 'idle' };
+
+    case 'BACKGROUND_CLICK':
+      if (isAnyDrag(state)) return state;
       return { kind: 'idle' };
 
     case 'PAN_START':

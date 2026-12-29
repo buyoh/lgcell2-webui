@@ -39,7 +39,10 @@ export interface GridViewProps {
   circuit: Circuit;
   cellStates: CellStateMap;
   selectedCells: Pos[];
-  handleCellClick: (pos: Pos, cellExists: boolean) => void;
+  /** マス（ワイヤの有無を問わない）のクリック */
+  handleCellClick: (pos: Pos) => void;
+  /** 背景のクリック（マスの当たり判定の外で <svg> に届いた click。座標を持たない） */
+  handleBackgroundClick: () => void;
   cellSize: number;
   selectionRect?: SelectionRect | null;
   isDragging: boolean;
@@ -97,6 +100,7 @@ export function GridView({
   cellStates,
   selectedCells,
   handleCellClick,
+  handleBackgroundClick,
   cellSize,
   selectionRect,
   isDragging,
@@ -221,7 +225,7 @@ export function GridView({
         height="100%"
         viewBox={`${offset.x} ${offset.y} ${viewWidth} ${viewHeight}`}
         xmlns="http://www.w3.org/2000/svg"
-        onClick={() => handleCellClick({ x: 0, y: 0 }, false)} // cellExists=false: セル外クリック、座標はダミー値
+        onClick={handleBackgroundClick}
         onMouseDown={svgHandlers.onMouseDown}
         onMouseMove={svgHandlers.onMouseMove}
         onMouseUp={svgHandlers.onMouseUp}

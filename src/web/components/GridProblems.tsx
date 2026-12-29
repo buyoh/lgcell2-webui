@@ -20,7 +20,7 @@ export function GridProblems({
         if (!p.pos) return null;
         const { x, y } = gridToSvg(p.pos.x, p.pos.y, cellSize);
         return (
-          // 枠はワイヤより前面にある。クリックを奪うと Place / Positive などの操作が「セル外クリック」になるため、
+          // 枠はワイヤより前面にある。クリックを奪うと Place / Positive などの操作が背景のクリック（handleBackgroundClick）になるため、
           // ポインタのイベントを受けない（メッセージは <title> を名前として持ち、問題パネルにも出す）
           <g
             key={`problem-${i}`}

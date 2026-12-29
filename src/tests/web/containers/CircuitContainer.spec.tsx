@@ -321,7 +321,8 @@ describe('CircuitContainer', () => {
       expect(store.get(projectAtom)).toBe(project);
     });
 
-    // バグ修正: マスからマスへドラッグして離すと click が SVG に届き、ダミー座標 (0, 0) に置こうとしていた
+    // バグ修正: マスからマスへドラッグして離すと click が SVG に届き、マスの外のクリックをダミー座標 (0, 0) で
+    // 渡していたため、そこに置こうとしていた（今は座標を持たない handleBackgroundClick）
     it('マスからマスへドラッグして離しても（click が SVG の背景に届いても）、(0, 0) に置かない', () => {
       const store = withMode(createStore(), 'place-part');
       const project: CircuitJson = {
