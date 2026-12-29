@@ -10,6 +10,7 @@ import {
 } from '../../../web/stores/panelAtom';
 import { projectAtom } from '../../../web/stores/projectAtom';
 import type { PanelState, Pos } from '../../../web/types/circuit';
+import { DEFAULT_CELL_SIZE } from '../../../web/utils/gridGeometry';
 
 class StubResizeObserver {
   observe(): void {}
@@ -169,5 +170,36 @@ describe('PaneContainer', () => {
       clickCell(container, 0, 0);
       expect(calls).toEqual(['new']);
     });
+  });
+
+  it('offset が 0 でないとき、右クリックのセルは offset を含めて画面の座標から求める', () => {
+    const store = createStore();
+    const pitch = DEFAULT_CELL_SIZE;
+    store.set(panelsAtom, [
+      {
+        ...createDefaultPanel(() => 'p1'),
+        viewportOffset: { x: 3 * pitch, y: 2 * pitch },
+      },
+    ]);
+    store.set(activePanelIdAtom, 'p1');
+    const cells: (Pos | null)[] = [];
+    const { container } = render(
+      <PaneContainer
+        activePanelId="p1"
+        getCellStates={emptyStates}
+        mode="view"
+        onContextMenu={(_, cell) => cells.push(cell)}
+        onClearSelection={noop}
+      />,
+      { wrapper: createWrapper(store) }
+    );
+
+    // data-cell の無い要素（<svg>）に送る。jsdom の <svg> の矩形は左上が (0, 0)
+    fireEvent.contextMenu(container.querySelector('svg')!, {
+      clientX: pitch + pitch / 2,
+      clientY: pitch / 2,
+    });
+
+    expect(cells).toEqual([{ x: 4, y: 2 }]);
   });
 });

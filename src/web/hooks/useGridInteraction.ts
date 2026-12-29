@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useLatest } from './useLatest';
 import { useAtom, useSetAtom } from 'jotai';
 import type React from 'react';
 import type { CircuitJson } from 'lgcell2-core';
@@ -22,6 +23,7 @@ import {
 } from '../services/circuitOperations';
 import {
   CELL_GAP,
+  clientToSvgPoint,
   posKey,
   svgToGrid,
   viewportCenterCell,
@@ -172,30 +174,29 @@ export interface UseGridInteractionResult {
   };
 }
 
+/**
+ * 画面の座標を SVG の座標（offset を含む）に変換する。viewBox は要素の大きさで固定し、
+ * 中身を offset の分だけ動かしているので、getScreenCTM ではなく要素の矩形と offset から求める
+ */
 function clientToSvg(
   event: { clientX: number; clientY: number },
-  svgRef: React.RefObject<SVGSVGElement | null>
+  svgRef: React.RefObject<SVGSVGElement | null>,
+  offset: Pos
 ): { x: number; y: number } | null {
   const svg = svgRef.current;
-  // jsdom には createSVGPoint / getScreenCTM がない。座標を求められなければ null を返す
-  if (!svg || typeof svg.createSVGPoint !== 'function') return null;
-  const pt = svg.createSVGPoint();
-  pt.x = event.clientX;
-  pt.y = event.clientY;
-  const ctm = svg.getScreenCTM();
-  if (!ctm) return null;
-  const svgPt = pt.matrixTransform(ctm.inverse());
-  return { x: svgPt.x, y: svgPt.y };
+  if (!svg) return null;
+  return clientToSvgPoint(event, svg.getBoundingClientRect(), offset);
 }
 
 /**
  * ポインタの下のセル。セルの当たり判定（data-cell）の上ならそのセル、それ以外は座標から求める。
- * jsdom には getScreenCTM がないので、当たり判定の属性を先に使う
+ * offset は表示範囲の左上（SVG 座標）
  */
 export function cellFromEvent(
   event: React.MouseEvent,
   svgRef: React.RefObject<SVGSVGElement | null>,
-  cellSize: number
+  cellSize: number,
+  offset: Pos
 ): Pos | null {
   const target = event.target;
   if (target instanceof Element) {
@@ -205,7 +206,7 @@ export function cellFromEvent(
       return { x, y };
     }
   }
-  const svgPoint = clientToSvg(event, svgRef);
+  const svgPoint = clientToSvg(event, svgRef, offset);
   if (!svgPoint) return null;
   const { gx, gy } = svgToGrid(svgPoint.x, svgPoint.y, cellSize);
   return { x: gx, y: gy };
@@ -253,6 +254,9 @@ export function useGridInteraction(
   } = params;
 
   const [state, dispatch] = useReducer(interactionReducer, { kind: 'idle' });
+  // イベントのときにだけ座標を求めるコールバックは、offset を deps に入れずにこの ref で読む
+  // （deps に入れると、パンのたびにコールバックが変わり、層の memo が効かなくなる）
+  const offsetRef = useLatest(offset);
   const [viewSelectedCells, setViewSelectedCells] = useAtom(
     viewSelectedCellsAtom
   );
@@ -583,7 +587,7 @@ export function useGridInteraction(
         return;
       }
 
-      const svgPoint = clientToSvg(event, svgRef);
+      const svgPoint = clientToSvg(event, svgRef, offsetRef.current);
       if (!svgPoint) return;
 
       // 追加選択かは押した時点のジェスチャで決める（プリセットごとに追加の修飾キーが違うため）。
@@ -599,7 +603,7 @@ export function useGridInteraction(
         currentY: svgPoint.y,
       });
     },
-    [mode, svgRef, setSelectionRect, floating, cellSize, gestureOf]
+    [mode, svgRef, setSelectionRect, floating, cellSize, gestureOf, offsetRef]
   );
 
   // --- キー入力（グリッドのコンテナにフォーカスがあるとき） ---
@@ -694,7 +698,7 @@ export function useGridInteraction(
     ) {
       return last.cell;
     }
-    const svgPoint = clientToSvg(last, svgRef);
+    const svgPoint = clientToSvg(last, svgRef, offset);
     if (!svgPoint) return null;
     const { gx, gy } = svgToGrid(svgPoint.x, svgPoint.y, cellSize);
     return { x: gx, y: gy };
@@ -720,10 +724,10 @@ export function useGridInteraction(
       if (event.button !== 0 || gestureOf(event) === 'pan') return;
       onSelectModule?.(index);
       if (mode !== 'view' || readOnly) return;
-      const origin = cellFromEvent(event, svgRef, cellSize);
+      const origin = cellFromEvent(event, svgRef, cellSize, offsetRef.current);
       if (origin) dispatch({ type: 'MODULE_DRAG_START', index, origin });
     },
-    [mode, onSelectModule, svgRef, cellSize, readOnly, gestureOf]
+    [mode, onSelectModule, svgRef, cellSize, readOnly, gestureOf, offsetRef]
   );
   // --- UI パーツ ---
   // View モードで編集できるときだけドラッグで動かす。シミュレーション中はボタンを押す操作に使う（readOnly）
@@ -792,12 +796,13 @@ export function useGridInteraction(
   // --- SVG mousemove（ホバー・矩形選択更新） ---
   const onSvgMouseMove = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
-      const pointerCell = cellFromEvent(event, svgRef, cellSize);
+      const viewOffset = offsetRef.current;
+      const pointerCell = cellFromEvent(event, svgRef, cellSize, viewOffset);
       lastPointerRef.current = {
         clientX: event.clientX,
         clientY: event.clientY,
         cell: pointerCell,
-        offset,
+        offset: viewOffset,
         cellSize,
       };
       if (mode === 'place-sub') updateHover(pointerCell);
@@ -823,7 +828,7 @@ export function useGridInteraction(
       }
       if (state.kind !== 'rectangle-selecting') return;
 
-      const svgPoint = clientToSvg(event, svgRef);
+      const svgPoint = clientToSvg(event, svgRef, viewOffset);
       if (!svgPoint) return;
 
       setSelectionRect({
@@ -833,7 +838,7 @@ export function useGridInteraction(
         currentY: svgPoint.y,
       });
     },
-    [state, svgRef, setSelectionRect, mode, cellSize, updateHover, offset]
+    [state, svgRef, setSelectionRect, mode, cellSize, updateHover, offsetRef]
   );
 
   // --- SVG mouseup（矩形選択確定） ---

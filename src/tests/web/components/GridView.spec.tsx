@@ -1,8 +1,13 @@
 import React from 'react';
 import { render } from '@testing-library/react';
-import { Provider } from 'jotai';
+import { Provider, createStore } from 'jotai';
 import { describe, it, expect, vi } from 'vitest';
 import { GridView } from '../../../web/components/GridView';
+import {
+  activePanelIdAtom,
+  createDefaultPanel,
+  panelsAtom,
+} from '../../../web/stores/panelAtom';
 import {
   MAIN_CIRCUIT_REF,
   type Circuit,
@@ -29,7 +34,8 @@ const circuit: Circuit = {
 function renderGrid(
   cellSize: number,
   selectedCells: Circuit['cells'] = [],
-  problems: CircuitProblem[] = []
+  problems: CircuitProblem[] = [],
+  offset = { x: 0, y: 0 }
 ) {
   return render(
     <GridView
@@ -48,8 +54,23 @@ function renderGrid(
         onMouseUp: vi.fn(),
       }}
     />,
-    { wrapper: Provider }
+    { wrapper: withOffset(offset) }
   );
+}
+
+/** offset を持つアクティブなパネルの store の Provider（GridView はアクティブなパネルの offset を読む） */
+function withOffset(offset: {
+  x: number;
+  y: number;
+}): React.ComponentType<React.PropsWithChildren> {
+  const store = createStore();
+  store.set(panelsAtom, [
+    { ...createDefaultPanel(() => 'p1'), viewportOffset: offset },
+  ]);
+  store.set(activePanelIdAtom, 'p1');
+  return function Wrapper({ children }: React.PropsWithChildren) {
+    return <Provider store={store}>{children}</Provider>;
+  };
 }
 
 describe('GridView', () => {
@@ -64,6 +85,15 @@ describe('GridView', () => {
       container.querySelectorAll('text')
     ).some((el) => /^\d+,\d+$/.test(el.textContent || ''));
     expect(hasCoordinateLabels).toBe(visible);
+  });
+
+  it('viewBox は offset によらず 0 0 w h に固定し、中身の <g> を offset の逆向きに動かす', () => {
+    const { container } = renderGrid(40, [], [], { x: 120, y: -80 });
+    const svg = container.querySelector('svg')!;
+    expect(svg.getAttribute('viewBox')).toMatch(/^0 0 \S+ \S+$/);
+    expect(
+      container.querySelector('[data-grid-content]')!.getAttribute('transform')
+    ).toBe('translate(-120 80)');
   });
 
   it('セルの rect 要素のサイズが cellSize に従う', () => {

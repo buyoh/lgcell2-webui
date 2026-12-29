@@ -25,6 +25,7 @@
   cursor: grabbing;
 }
 
+// 枠線・padding を付けない（viewBox と要素の大きさを 1:1 に保つ。GridView の座標の変換の前提）
 .svg {
   display: block;
 }

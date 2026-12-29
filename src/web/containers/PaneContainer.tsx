@@ -241,7 +241,7 @@ function PaneInner({
     event.preventDefault();
     const suppressed = consumeSuppression();
     if (suppressed || floatingSession) return;
-    onContextMenu(event, cellFromEvent(event, svgRef, panel.cellSize));
+    onContextMenu(event, cellFromEvent(event, svgRef, panel.cellSize, offset));
   };
 
   return (

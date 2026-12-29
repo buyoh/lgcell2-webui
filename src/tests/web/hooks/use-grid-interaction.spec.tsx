@@ -379,19 +379,12 @@ describe('useGridInteraction', () => {
 });
 
 /**
- * 画面の座標をそのまま SVG の座標として返す SVG 要素のスタブ（jsdom には createSVGPoint / getScreenCTM がない）。
- * 矩形選択（clientToSvg を使う経路）を jsdom で動かすために、svgRef に注入する
+ * 画面の座標をそのまま SVG の座標として返す SVG 要素のスタブ（要素の左上が (0, 0)）。
+ * 矩形選択（clientToSvg を使う経路）を動かすために、svgRef に注入する
  */
 function identitySvg(): SVGSVGElement {
   return {
-    createSVGPoint: () => ({
-      x: 0,
-      y: 0,
-      matrixTransform(this: { x: number; y: number }) {
-        return { x: this.x, y: this.y };
-      },
-    }),
-    getScreenCTM: () => ({ inverse: () => ({}) }),
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
   } as unknown as SVGSVGElement;
 }
 

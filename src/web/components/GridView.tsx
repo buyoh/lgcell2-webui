@@ -223,7 +223,11 @@ export function GridView({
         className={styles.svg}
         width="100%"
         height="100%"
-        viewBox={`${offset.x} ${offset.y} ${viewWidth} ${viewHeight}`}
+        // viewBox は要素の大きさで固定し（1px = SVG の 1 単位）、パンは中身の <g> の transform で動かす。
+        // viewBox が変わると、すべての <text> のレイアウトがやり直されるため（パンのたびに重い）。
+        // 座標の変換（clientToSvgPoint）は <svg> と viewBox が 1:1 であることを前提にするので、
+        // .svg に枠線・padding を付けない
+        viewBox={`0 0 ${viewWidth} ${viewHeight}`}
         xmlns="http://www.w3.org/2000/svg"
         onClick={handleBackgroundClick}
         onMouseDown={svgHandlers.onMouseDown}
@@ -231,94 +235,103 @@ export function GridView({
         onMouseUp={svgHandlers.onMouseUp}
         onMouseLeave={svgHandlers.onMouseLeave}
       >
-        <GridCells
-          allCoords={allCoords}
-          cellSet={cellSet}
-          cellStates={cellStates}
-          cellSize={cellSize}
-          showLabels={showLabels}
-          titles={markerTitles}
-          handleCellClick={handleCellClick}
-        />
-
-        {circuit.subPorts && !readOnly && (
-          <GridBand
-            subPorts={circuit.subPorts}
-            visible={{
-              minX: startGx,
-              maxX: startGx + visibleCols - 1,
-              minY: startGy,
-              maxY: startGy + visibleRows - 1,
-            }}
+        <g
+          data-grid-content=""
+          transform={`translate(${-offset.x} ${-offset.y})`}
+        >
+          <GridCells
+            allCoords={allCoords}
+            cellSet={cellSet}
+            cellStates={cellStates}
             cellSize={cellSize}
+            showLabels={showLabels}
+            titles={markerTitles}
+            handleCellClick={handleCellClick}
           />
-        )}
 
-        {circuit.subPorts && (
-          <GridSubPorts
-            subPorts={circuit.subPorts}
+          {circuit.subPorts && !readOnly && (
+            <GridBand
+              subPorts={circuit.subPorts}
+              visible={{
+                minX: startGx,
+                maxX: startGx + visibleCols - 1,
+                minY: startGy,
+                maxY: startGy + visibleRows - 1,
+              }}
+              cellSize={cellSize}
+            />
+          )}
+
+          {circuit.subPorts && (
+            <GridSubPorts
+              subPorts={circuit.subPorts}
+              cellSize={cellSize}
+              showLabels={showLabels}
+            />
+          )}
+
+          <GridModules
+            modules={modules}
+            cellSize={cellSize}
+            showLabels={showLabels}
+            selectedIndex={selectedModuleIndex}
+            draggingIndex={draggingModuleIndex}
+            handlers={moduleHandlers}
+          />
+
+          {/* モジュールの枠より前面、ワイヤより背面 */}
+          <GridParts
+            parts={circuit.parts}
+            cellStates={cellStates}
+            cellSize={cellSize}
+            showLabels={showLabels}
+            buttonStates={buttonStates}
+            onButtonPress={onButtonPress}
+            onButtonRelease={onButtonRelease}
+            onPartMouseDown={partHandlers?.onMouseDown}
+            drag={partDrag}
+          />
+
+          {/* UI パーツより前面（ボタンの地に同じセルの目印が隠れないように）。目印は塗らないのでボタンを隠さない */}
+          <GridMarkers
+            markers={circuit.markers}
+            cellStates={cellStates}
             cellSize={cellSize}
             showLabels={showLabels}
           />
-        )}
 
-        <GridModules
-          modules={modules}
-          cellSize={cellSize}
-          showLabels={showLabels}
-          selectedIndex={selectedModuleIndex}
-          draggingIndex={draggingModuleIndex}
-          handlers={moduleHandlers}
-        />
+          <GridWires wires={wires} cellSize={cellSize} />
 
-        {/* モジュールの枠より前面、ワイヤより背面 */}
-        <GridParts
-          parts={circuit.parts}
-          cellStates={cellStates}
-          cellSize={cellSize}
-          showLabels={showLabels}
-          buttonStates={buttonStates}
-          onButtonPress={onButtonPress}
-          onButtonRelease={onButtonRelease}
-          onPartMouseDown={partHandlers?.onMouseDown}
-          drag={partDrag}
-        />
+          {!readOnly && (
+            <GridProblems problems={problems} cellSize={cellSize} />
+          )}
 
-        {/* UI パーツより前面（ボタンの地に同じセルの目印が隠れないように）。目印は塗らないのでボタンを隠さない */}
-        <GridMarkers
-          markers={circuit.markers}
-          cellStates={cellStates}
-          cellSize={cellSize}
-          showLabels={showLabels}
-        />
+          {/* 選択中のセルの枠は、ワイヤ・部品・問題の枠より前面に描く。操作中のゴーストと矩形選択はさらに前面 */}
+          <GridSelection selectedCells={selectedCells} cellSize={cellSize} />
 
-        <GridWires wires={wires} cellSize={cellSize} />
+          {ghost && (
+            <GridModuleGhost
+              {...ghost}
+              cellSize={cellSize}
+              showLabels={showLabels}
+            />
+          )}
 
-        {!readOnly && <GridProblems problems={problems} cellSize={cellSize} />}
+          {pasteGhost && (
+            <GridPasteGhost plan={pasteGhost} cellSize={cellSize} />
+          )}
 
-        {/* 選択中のセルの枠は、ワイヤ・部品・問題の枠より前面に描く。操作中のゴーストと矩形選択はさらに前面 */}
-        <GridSelection selectedCells={selectedCells} cellSize={cellSize} />
-
-        {ghost && (
-          <GridModuleGhost
-            {...ghost}
-            cellSize={cellSize}
-            showLabels={showLabels}
-          />
-        )}
-
-        {pasteGhost && <GridPasteGhost plan={pasteGhost} cellSize={cellSize} />}
-
-        {selectionRect && (
-          <rect
-            x={Math.min(selectionRect.startX, selectionRect.currentX)}
-            y={Math.min(selectionRect.startY, selectionRect.currentY)}
-            width={Math.abs(selectionRect.currentX - selectionRect.startX)}
-            height={Math.abs(selectionRect.currentY - selectionRect.startY)}
-            className={styles.selectionRect}
-            pointerEvents="none"
-          />
-        )}
+          {selectionRect && (
+            <rect
+              x={Math.min(selectionRect.startX, selectionRect.currentX)}
+              y={Math.min(selectionRect.startY, selectionRect.currentY)}
+              width={Math.abs(selectionRect.currentX - selectionRect.startX)}
+              height={Math.abs(selectionRect.currentY - selectionRect.startY)}
+              className={styles.selectionRect}
+              pointerEvents="none"
+            />
+          )}
+        </g>
       </svg>
       {notice && (
         <p className={styles.notice} role="status">

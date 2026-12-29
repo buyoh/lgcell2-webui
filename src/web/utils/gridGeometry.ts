@@ -31,6 +31,21 @@ export function cellCenter(
   return { cx: x + cellSize / 2, cy: y + cellSize / 2 };
 }
 
+/**
+ * 画面の座標（clientX / clientY）を SVG の座標に変換する。
+ * グリッドの <svg> は viewBox = 要素の大きさで 1:1 なので、要素の左上を引いて offset を足す
+ */
+export function clientToSvgPoint(
+  client: { clientX: number; clientY: number },
+  svgRect: { left: number; top: number },
+  offset: { x: number; y: number }
+): { x: number; y: number } {
+  return {
+    x: client.clientX - svgRect.left + offset.x,
+    y: client.clientY - svgRect.top + offset.y,
+  };
+}
+
 /** SVG 座標をグリッド座標に変換する。 */
 export function svgToGrid(
   svgX: number,
@@ -44,7 +59,7 @@ export function svgToGrid(
   };
 }
 
-/** viewBox から可視セル範囲の開始座標と描画数を求める。 */
+/** 表示範囲の左上（offset、SVG 座標）と大きさから、可視セル範囲の開始座標と描画数を求める。 */
 export function getVisibleGridRange(
   offset: { x: number; y: number },
   viewportSize: { width: number; height: number },
@@ -65,7 +80,7 @@ export function getVisibleGridRange(
   };
 }
 
-/** 表示範囲の中央のセル。offset は viewBox の左上（SVG 座標）、width / height は表示範囲の大きさ（px） */
+/** 表示範囲の中央のセル。offset は表示範囲の左上（SVG 座標）、width / height は表示範囲の大きさ（px） */
 export function viewportCenterCell(
   offset: { x: number; y: number },
   cellSize: number,
