@@ -76,7 +76,8 @@ export function isReadOnlyPanel(panel: PanelState): boolean {
   return isInstancePanel(panel);
 }
 
-function samePath(a: readonly string[], b: readonly string[]): boolean {
+/** 2 つのインスタンスパスが同じか */
+export function samePath(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((name, i) => name === b[i]);
 }
 

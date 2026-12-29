@@ -46,7 +46,7 @@ export function ArrowMarker({
 }
 
 /** GridWires — 回路のワイヤ（矢印）と、その矢頭マーカーを描画するコンポーネント */
-export function GridWires({
+export const GridWires = React.memo(function GridWires({
   wires,
   cellSize,
 }: GridWiresProps): React.ReactNode {
@@ -100,4 +100,4 @@ export function GridWires({
       })}
     </>
   );
-}
+});

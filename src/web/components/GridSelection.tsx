@@ -13,7 +13,7 @@ export interface GridSelectionProps {
  * GridSelection — 選択中のセルの枠を描く。
  * ワイヤ・UI パーツ・問題の枠に隠れないよう、GridView の前面（移動中のゴースト・矩形選択の直下）に置く。
  */
-export function GridSelection({
+export const GridSelection = React.memo(function GridSelection({
   selectedCells,
   cellSize,
 }: GridSelectionProps): React.ReactNode {
@@ -55,4 +55,4 @@ export function GridSelection({
       </g>
     </g>
   );
-}
+});

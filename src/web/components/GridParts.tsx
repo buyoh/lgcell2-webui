@@ -167,7 +167,7 @@ function PartButton({
  * GridParts — UI パーツ（ボタン・ライト）を描画するコンポーネント。
  * 操作できるボタンと、ドラッグで動かせるパーツだけがポインタのイベントを受け、それ以外は下のセルの当たり判定に通す
  */
-export function GridParts({
+export const GridParts = React.memo(function GridParts({
   parts,
   cellStates,
   cellSize,
@@ -235,4 +235,4 @@ export function GridParts({
       })}
     </>
   );
-}
+});

@@ -15,7 +15,7 @@ export interface GridSubPortsProps {
 }
 
 /** GridSubPorts — サブ回路のポート端子マーカーを描画するコンポーネント。ポートの対応は配列の添字で決まるので、in0 / out1 のように添字を出す */
-export function GridSubPorts({
+export const GridSubPorts = React.memo(function GridSubPorts({
   subPorts,
   cellSize,
   showLabels,
@@ -86,4 +86,4 @@ export function GridSubPorts({
       })}
     </>
   );
-}
+});

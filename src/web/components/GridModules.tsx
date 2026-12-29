@@ -35,7 +35,7 @@ export function moduleLabel(mod: Pick<ModuleView, 'name' | 'def'>): string {
  * GridModules — モジュールの箱を描画するコンポーネント。
  * 箱の中には親回路のセルを置ける（仕様: 占有領域なし）ので、箱の内側ではなく、枠線とラベルのタブだけを当たり判定にする
  */
-export function GridModules({
+export const GridModules = React.memo(function GridModules({
   modules,
   cellSize,
   showLabels,
@@ -159,4 +159,4 @@ export function GridModules({
       })}
     </>
   );
-}
+});

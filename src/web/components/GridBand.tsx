@@ -17,7 +17,7 @@ export interface GridBandProps {
  * 帯の外は辞書順の比較だけで決まるので、最大 4 つの矩形で描く（可視セル数に比例した要素を作らない）。
  * クリックを妨げない（pointer-events: none）
  */
-export function GridBand({
+export const GridBand = React.memo(function GridBand({
   subPorts,
   visible,
   cellSize,
@@ -71,4 +71,4 @@ export function GridBand({
       })}
     </g>
   );
-}
+});

@@ -202,4 +202,24 @@ describe('usePaneScopedAtoms', () => {
     ]);
     expect(store.get(edit.result.current.circuitAtom).markers).toEqual([clock]);
   });
+
+  // パンのたびに parseCircuit が走り、回路の参照が変わると、グリッドの層の memo が効かない（A-1 の回帰）
+  it('offset・cellSize を変えても、回路（circuitAtom・circuitInputAtom）の参照は変わらない', () => {
+    const store = createStore();
+    store.set(projectAtom, { wires: [{ s: [0, 0], d: [1, 0], k: 'p' }] });
+    const panelAtom = atom<PanelState>(createDefaultPanel(() => 'p1'));
+    const { result } = renderHook(() => usePaneScopedAtoms(panelAtom), {
+      wrapper: createWrapper(store),
+    });
+    const circuit = store.get(result.current.circuitAtom);
+    const input = store.get(result.current.circuitInputAtom);
+
+    act(() => {
+      store.set(result.current.viewportOffsetAtom, { x: 30, y: 40 });
+      store.set(result.current.cellSizeAtom, 40);
+    });
+
+    expect(store.get(result.current.circuitAtom)).toBe(circuit);
+    expect(store.get(result.current.circuitInputAtom)).toBe(input);
+  });
 });

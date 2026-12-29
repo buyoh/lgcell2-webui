@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { useLatest } from './useLatest';
 import { useAtom, useSetAtom } from 'jotai';
 import type React from 'react';
@@ -969,12 +976,37 @@ export function useGridInteraction(
     floating,
   ]);
 
-  const selectedCells: Pos[] =
-    mode === 'view'
-      ? viewSelectedCells
-      : state.kind === 'cell-selected'
-        ? [state.cell]
-        : [];
+  // 層（GridSelection・GridModules・GridParts）は React.memo なので、値が変わらない限り同じ参照を渡す
+  const selectedCell = state.kind === 'cell-selected' ? state.cell : null;
+  const selectedCells = useMemo<Pos[]>(
+    () =>
+      mode === 'view'
+        ? viewSelectedCells
+        : selectedCell !== null
+          ? [selectedCell]
+          : [],
+    [mode, viewSelectedCells, selectedCell]
+  );
+  const moduleHandlers = useMemo<ModuleHandlers | null>(
+    () =>
+      moduleInteractive
+        ? {
+            onMouseDown: onModuleMouseDown,
+            onDoubleClick: onModuleDoubleClickHandler,
+            onContextMenu: onModuleContextMenuHandler,
+          }
+        : null,
+    [
+      moduleInteractive,
+      onModuleMouseDown,
+      onModuleDoubleClickHandler,
+      onModuleContextMenuHandler,
+    ]
+  );
+  const partHandlers = useMemo<PartHandlers | null>(
+    () => (partInteractive ? { onMouseDown: onPartMouseDown } : null),
+    [partInteractive, onPartMouseDown]
+  );
 
   return {
     interactionState: state,
@@ -986,18 +1018,12 @@ export function useGridInteraction(
     handleSurfaceClick,
     clearSelection,
     hoverCell: mode === 'place-sub' ? hover : null,
-    moduleHandlers: moduleInteractive
-      ? {
-          onMouseDown: onModuleMouseDown,
-          onDoubleClick: onModuleDoubleClickHandler,
-          onContextMenu: onModuleContextMenuHandler,
-        }
-      : null,
+    moduleHandlers,
     moduleDrag:
       state.kind === 'module-dragging'
         ? { index: state.index, delta: dragDelta(state) }
         : null,
-    partHandlers: partInteractive ? { onMouseDown: onPartMouseDown } : null,
+    partHandlers,
     partDrag:
       state.kind === 'part-dragging'
         ? { kind: state.part, pos: state.origin, delta: dragDelta(state) }

@@ -100,6 +100,9 @@ export interface GridViewProps {
   keymap?: Keymap;
 }
 
+/** problems の既定値。層（GridProblems）の memo のため、毎回新しい配列を作らない */
+const NO_PROBLEMS: CircuitProblem[] = [];
+
 /** GridView — SVGで回路グリッドを描画するコンポーネント */
 export function GridView({
   circuit,
@@ -116,7 +119,7 @@ export function GridView({
   svgRef: externalSvgRef,
   onContextMenu,
   panelId,
-  problems = [],
+  problems = NO_PROBLEMS,
   ghost = null,
   pasteGhost = null,
   focusToken = null,

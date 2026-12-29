@@ -10,7 +10,7 @@ export interface GridProblemsProps {
 }
 
 /** GridProblems — 問題のあるセルを赤い破線の枠で囲む */
-export function GridProblems({
+export const GridProblems = React.memo(function GridProblems({
   problems,
   cellSize,
 }: GridProblemsProps): React.ReactNode {
@@ -40,4 +40,4 @@ export function GridProblems({
       })}
     </>
   );
-}
+});

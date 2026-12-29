@@ -625,6 +625,34 @@ export function CircuitContainer({
     ]
   );
 
+  // グリッドのモジュールの層（React.memo）に届くコールバック。useGridInteraction の moduleHandlers の deps に入るので、
+  // パンのたびに作り直さない。moduleOps は毎回新しいオブジェクトなので、useCallback 済みの関数を取り出して deps に入れる
+  const { select: selectModule, activateAt: activateModuleAt } = moduleOps;
+  const handleSelectModule = useCallback(
+    (index: number) => {
+      if (activePanelId !== null) selectModule(activePanelId, index);
+    },
+    [activePanelId, selectModule]
+  );
+  const handleModuleDoubleClick = useCallback(
+    (index: number) => {
+      if (activePanelId !== null) activateModuleAt(activePanelId, index);
+    },
+    [activePanelId, activateModuleAt]
+  );
+  const handleModuleContextMenu = useCallback(
+    (index: number, e: React.MouseEvent) => {
+      if (activePanelId === null) return;
+      setContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        kind: 'module',
+        module: { panelId: activePanelId, index },
+      });
+    },
+    [activePanelId]
+  );
+
   return (
     <div className={styles.container}>
       <Toolbar
@@ -715,24 +743,13 @@ export function CircuitContainer({
                 onPlaceOutputPort={handlePlaceOutputPort}
                 onPlacePart={handlePlacePart}
                 onEditError={setErrorMessage}
-                onSelectModule={(index) =>
-                  moduleOps.select(activePanelId, index)
-                }
+                onSelectModule={handleSelectModule}
                 onModuleDragEnd={(index, delta) =>
                   moduleOps.dragMove(activePanelId, index, delta)
                 }
-                onModuleDoubleClick={(index) =>
-                  moduleOps.activateAt(activePanelId, index)
-                }
+                onModuleDoubleClick={handleModuleDoubleClick}
                 onPartDragEnd={handlePartDragEnd}
-                onModuleContextMenu={(index, e) =>
-                  setContextMenu({
-                    x: e.clientX,
-                    y: e.clientY,
-                    kind: 'module',
-                    module: { panelId: activePanelId, index },
-                  })
-                }
+                onModuleContextMenu={handleModuleContextMenu}
                 onKeyCommand={handleKeyCommand}
                 keymap={keymap}
                 pasteHandlers={pasteHandlers}
