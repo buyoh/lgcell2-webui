@@ -1,12 +1,14 @@
 import React from 'react';
-import type { ConsoleComponentOf } from '../types/console';
+import type { ConsoleComponentOf, ConsoleLightShape } from '../types/console';
 import type { ConsoleComponentDisplay } from '../services/console-display';
 import { cx } from '../../lib/class-names';
 import { COLOR3_NAME } from '../utils/color3-light';
 import {
-  CONSOLE_LIGHT_RADIUS_RATIO,
+  consoleLightGeometry,
   labelFontSize,
+  type ConsoleLightGeometry,
 } from '../utils/console-geometry';
+import { lightShapeOf } from '../utils/console-kind-defs';
 import {
   color3Classes,
   lampClass,
@@ -43,7 +45,47 @@ function lampText(
   return lamp.on === null ? '値なし' : lamp.on ? '点灯' : '消灯';
 }
 
-/** ConsoleLight — コンソールライト。矩形に内接する円。ラベルは上辺の外側（収まらなければ内側）に描く */
+/** 灯りの図形の要素に渡す props（灯りと斜線で変える分だけ。SVGProps<SVGElement> は ref の型が合わないので絞る） */
+interface LampShapeProps {
+  geometry: ConsoleLightGeometry;
+  className?: string;
+  fill?: string;
+  pointerEvents?: 'none';
+  /** 灯りだけに付ける形のデータ属性（斜線には付けない） */
+  dataShape?: ConsoleLightShape;
+}
+
+/** 灯りの図形の要素（circle / rect） */
+function LampShape({
+  geometry,
+  dataShape,
+  ...props
+}: LampShapeProps): React.ReactNode {
+  const data = { 'data-console-light-shape': dataShape };
+  return geometry.shape === 'circle' ? (
+    <circle
+      cx={geometry.cx}
+      cy={geometry.cy}
+      r={geometry.r}
+      {...props}
+      {...data}
+    />
+  ) : (
+    <rect
+      x={geometry.x}
+      y={geometry.y}
+      width={geometry.width}
+      height={geometry.height}
+      {...props}
+      {...data}
+    />
+  );
+}
+
+/**
+ * ConsoleLight — コンソールライト。部品の矩形の中に shape の形（円 / 長方形）で描く。
+ * ラベルは上辺の外側（収まらなければ内側）に描く
+ */
 export function ConsoleLight({
   component,
   display,
@@ -54,7 +96,11 @@ export function ConsoleLight({
 }: ConsoleLightProps): React.ReactNode {
   const [x, y] = component.pos;
   const [w, h] = component.size;
-  const r = (Math.min(w, h) / 2) * CONSOLE_LIGHT_RADIUS_RATIO;
+  const geometry = consoleLightGeometry(
+    lightShapeOf(component),
+    component.pos,
+    component.size
+  );
   const fontSize = labelFontSize(h, scale);
   const text = `${name}: ${lampText(display)}`;
   const outside = y >= fontSize;
@@ -67,20 +113,17 @@ export function ConsoleLight({
     >
       <title>{[text, ...display.problems].join('\n')}</title>
       <rect x={x} y={y} width={w} height={h} className={styles.area} />
-      <circle
-        cx={x + w / 2}
-        cy={y + h / 2}
-        r={r}
+      <LampShape
+        geometry={geometry}
+        dataShape={geometry.shape}
         className={cx(
           styles.lamp,
           lampClass(CONSOLE_LIGHT_LAMP_CLASSES, display.lamp)
         )}
       />
       {display.dangling && (
-        <circle
-          cx={x + w / 2}
-          cy={y + h / 2}
-          r={r}
+        <LampShape
+          geometry={geometry}
           fill={`url(#${hatchId})`}
           pointerEvents="none"
         />

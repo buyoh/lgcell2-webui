@@ -2,7 +2,11 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { Provider, createStore } from 'jotai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CircuitJson, ConsoleJson } from 'lgcell2-core';
+import type {
+  CircuitJson,
+  ConsoleComponentJson,
+  ConsoleJson,
+} from 'lgcell2-core';
 import { CircuitContainer } from '../../web/containers/CircuitContainer';
 import { projectAtom } from '../../web/stores/projectAtom';
 import { activePanelIdAtom, panelsAtom } from '../../web/stores/panelAtom';
@@ -57,6 +61,13 @@ function layoutOf(store: Store, name = 'console'): ConsoleJson | undefined {
 
 function componentEl(index: number): Element {
   const el = document.querySelector(`[data-console-component="${index}"]`);
+  expect(el).not.toBeNull();
+  return el!;
+}
+
+/** ライトの灯りの図形の要素（当たり判定の .area も rect なので、データ属性で探す） */
+function lampShapeEl(index: number): Element {
+  const el = componentEl(index).querySelector('[data-console-light-shape]');
   expect(el).not.toBeNull();
   return el!;
 }
@@ -287,6 +298,30 @@ describe('レイアウトの編集', () => {
     );
   });
 
+  it('Inspector でライトの形を変える。円は shape のキーを消し、操作モードでは変えられない', () => {
+    const store = setupEdit();
+    fireEvent.click(screen.getByRole('button', { name: '+ ライト' }));
+    const inspector = screen.getByRole('complementary', { name: 'Inspector' });
+    const shape = within(inspector).getByLabelText('形');
+    // 追加したライトは shape を持たず、円で描く
+    expect(layoutOf(store)!.components![0]).not.toHaveProperty('shape');
+    expect(shape).toHaveValue('circle');
+    expect(lampShapeEl(0).tagName).toBe('circle');
+
+    fireEvent.change(shape, { target: { value: 'rect' } });
+    expect(layoutOf(store)!.components![0]).toMatchObject({ shape: 'rect' });
+    expect(lampShapeEl(0).tagName).toBe('rect');
+    expect(lampShapeEl(0)).toHaveAttribute('data-console-light-shape', 'rect');
+
+    fireEvent.change(shape, { target: { value: 'circle' } });
+    expect(layoutOf(store)!.components![0]).not.toHaveProperty('shape');
+    expect(lampShapeEl(0).tagName).toBe('circle');
+
+    // 選択はモードの切り替えで保たれる。操作モードの Inspector は読み取り専用
+    fireEvent.click(screen.getByRole('button', { name: '操作' }));
+    expect(within(inspector).getByLabelText('形')).toBeDisabled();
+  });
+
   it('ビューポートを縮めて部品がはみ出すなら拒否する', () => {
     const store = setupEdit();
     fireEvent.click(screen.getByRole('button', { name: '+ ウィンドウ' }));
@@ -439,6 +474,29 @@ describe('操作モード', () => {
         target: [0, 2],
         light: { target: [2, 0] },
       },
+      // 7 セグメントのような細長い長方形のライト
+      {
+        type: 'light',
+        pos: [6, 5],
+        size: [1.2, 0.3],
+        target: [2, 0],
+        shape: 'rect',
+      },
+      // 生成物の型は null・未知の値を許さないが、読み込んだ JSON をそのまま持つので届きうる
+      {
+        type: 'light',
+        pos: [8, 5],
+        size: [1, 1],
+        target: [2, 0],
+        shape: null,
+      } as unknown as ConsoleComponentJson,
+      {
+        type: 'light',
+        pos: [10, 5],
+        size: [1, 1],
+        target: [2, 0],
+        shape: 'triangle',
+      } as unknown as ConsoleComponentJson,
     ],
   };
   const project: CircuitJson = {
@@ -568,6 +626,24 @@ describe('操作モード', () => {
     // #1 は push（セルは false）、#6 は同じボタンを指すが light（(2, 0) は true）で光る
     expect(componentEl(1)).toHaveAttribute('data-lamp', 'off');
     expect(componentEl(6)).toHaveAttribute('data-lamp', 'on');
+  });
+
+  it('ライトは shape の形で描き、点灯の決め方は形によらない', () => {
+    setupOperate();
+    expect(lampShapeEl(7).tagName).toBe('rect');
+    expect(lampShapeEl(7)).toHaveAttribute('data-console-light-shape', 'rect');
+    // shape を省略したライトは円
+    expect(lampShapeEl(2).tagName).toBe('circle');
+    expect(lampShapeEl(2)).toHaveAttribute(
+      'data-console-light-shape',
+      'circle'
+    );
+    // null・未知の値も円（lightShapeOf の既定の形）
+    expect(lampShapeEl(8).tagName).toBe('circle');
+    expect(lampShapeEl(9).tagName).toBe('circle');
+    fireEvent.click(screen.getByRole('button', { name: 'play' }));
+    expect(componentEl(7)).toHaveAttribute('data-lamp', 'on');
+    expect(componentEl(2)).toHaveAttribute('data-lamp', 'on');
   });
 
   it('開始した後にコンソールタブを開いても、tick を待たずに値が出る', () => {

@@ -5,12 +5,17 @@ import {
   isPositiveFinite,
   type Vec2,
 } from '../utils/console-geometry';
-import { describeComponent } from '../utils/console-kind-defs';
+import type { ConsoleComponentOf, ConsoleLightShape } from '../types/console';
+import {
+  DEFAULT_CONSOLE_LIGHT_SHAPE,
+  describeComponent,
+} from '../utils/console-kind-defs';
 
 /*
  * コンソールのレイアウトの編集操作。すべて ConsoleJson を受け取り新しい ConsoleJson を返す純粋関数。
  * 部品は components の添字で指す（部品に webui 独自の ID を付けない。保存形式を増やさないため）。
- * 並べ替え・追加は新しい添字を返し、選択はそれに追従する
+ * 並べ替え・追加は新しい添字を返し、選択はそれに追従する。
+ * 末尾の withLabel・withShape は部品単位の組み立て（既定値のキーを消す規則をまとめる）
  */
 
 export type EditResult =
@@ -157,5 +162,16 @@ export function withLabel<T extends ConsoleComponentJson>(
   const next = { ...component };
   if (label === '') delete next.label;
   else next.label = label;
+  return next;
+}
+
+/** ライトの形を変える。既定の形（円）なら shape のキーを消す */
+export function withShape(
+  component: ConsoleComponentOf<'light'>,
+  shape: ConsoleLightShape
+): ConsoleComponentOf<'light'> {
+  const next = { ...component };
+  if (shape === DEFAULT_CONSOLE_LIGHT_SHAPE) delete next.shape;
+  else next.shape = shape;
   return next;
 }

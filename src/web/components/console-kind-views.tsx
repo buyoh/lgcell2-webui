@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
 import type { ConsoleComponentJson } from 'lgcell2-core';
 import type { ButtonRef, CellStateMap, Circuit } from '../types/circuit';
-import type { ConsoleTarget, ConsoleTargetKind } from '../types/console';
+import type {
+  ConsoleLightShape,
+  ConsoleTarget,
+  ConsoleTargetKind,
+} from '../types/console';
 import type { ConsoleComponentDisplay } from '../services/console-display';
-import { targetFields } from '../utils/console-kind-defs';
+import { withShape } from '../services/console-operations';
+import {
+  CONSOLE_LIGHT_SHAPES,
+  lightShapeOf,
+  targetFields,
+} from '../utils/console-kind-defs';
 import type { TargetRole } from '../utils/console-targets';
 import { ConsoleButton } from './ConsoleButton';
 import { ConsoleLight } from './ConsoleLight';
@@ -95,6 +104,17 @@ export const TARGET_KIND_LABEL: Record<ConsoleTargetKind, string> = {
   cell_light: 'Light',
   cell_color3_light: 'Color3 Light',
 };
+
+/** ライトの形の表示名（選択肢の順は CONSOLE_LIGHT_SHAPES） */
+export const LIGHT_SHAPE_LABEL: Record<ConsoleLightShape, string> = {
+  circle: '円',
+  rect: '長方形',
+};
+
+const LIGHT_SHAPE_OPTIONS = CONSOLE_LIGHT_SHAPES.map((shape) => ({
+  value: shape,
+  label: LIGHT_SHAPE_LABEL[shape],
+}));
 
 /** 参照先の選択肢の値（instance と座標を 1 つの文字列にする） */
 function targetValue(
@@ -284,6 +304,33 @@ function TargetField({
   );
 }
 
+/** ライトの形の欄。変更を拒否されたら理由を欄のエラーに出す */
+function ShapeField({
+  shape,
+  readOnly,
+  onChange,
+}: {
+  shape: ConsoleLightShape;
+  readOnly: boolean;
+  onChange: (next: ConsoleLightShape) => string | null;
+}): React.ReactNode {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Field label="形" tone="dark" error={error}>
+      {({ id, describedBy }) => (
+        <Select<ConsoleLightShape>
+          id={id}
+          aria-describedby={describedBy}
+          value={shape}
+          options={LIGHT_SHAPE_OPTIONS}
+          disabled={readOnly}
+          onChange={(next) => setError(onChange(next))}
+        />
+      )}
+    </Field>
+  );
+}
+
 /** 参照先を t に変えた部品（instance が空ならキーを消す） */
 function withTarget<T extends { target: [number, number]; instance?: string }>(
   component: T,
@@ -294,7 +341,7 @@ function withTarget<T extends { target: [number, number]; instance?: string }>(
   return next;
 }
 
-/** Inspector の種類固有の項目（参照先・表示に使うライト・領域） */
+/** Inspector の種類固有の項目（参照先・表示に使うライト・ライトの形・領域） */
 export function ConsoleKindFields({
   component,
   targets,
@@ -332,14 +379,21 @@ export function ConsoleKindFields({
       );
     case 'light':
       return (
-        <TargetField
-          label="参照先"
-          candidates={targets.light}
-          instance={component.instance ?? ''}
-          target={component.target}
-          readOnly={readOnly}
-          onChange={(t) => (t ? onChange(withTarget(component, t)) : null)}
-        />
+        <>
+          <TargetField
+            label="参照先"
+            candidates={targets.light}
+            instance={component.instance ?? ''}
+            target={component.target}
+            readOnly={readOnly}
+            onChange={(t) => (t ? onChange(withTarget(component, t)) : null)}
+          />
+          <ShapeField
+            shape={lightShapeOf(component)}
+            readOnly={readOnly}
+            onChange={(shape) => onChange(withShape(component, shape))}
+          />
+        </>
       );
     case 'window':
       return (

@@ -3,6 +3,7 @@ import type { GridBounds } from '../types/circuit';
 import type {
   ConsoleComponentOf,
   ConsoleComponentType,
+  ConsoleLightShape,
   ConsoleTarget,
 } from '../types/console';
 import { MAX_WINDOW_CELLS, type Vec2 } from './console-geometry';
@@ -137,6 +138,33 @@ export const CONSOLE_KIND_DEFS: {
     },
   },
 };
+
+/**
+ * ライトの形の一覧。Inspector の選択肢の順（CONSOLE_COMPONENT_TYPES と同じく配列で持つ）。
+ * 型では網羅を確かめないので、形を足したら LIGHT_SHAPE_LABEL の型エラーに合わせてここにも足す（漏れると円で描かれ、選べない）
+ */
+export const CONSOLE_LIGHT_SHAPES: readonly ConsoleLightShape[] = [
+  'circle',
+  'rect',
+];
+
+/** shape を省略したライトの形（core の仕様: 省略・null は circle） */
+export const DEFAULT_CONSOLE_LIGHT_SHAPE: ConsoleLightShape = 'circle';
+
+/**
+ * ライトの形。省略・null・未知の値は既定の形。
+ * 生成物の型は null を許さないが、core の仕様は null を受け付け、webui は読み込んだ JSON をそのまま持つので null がありうる。
+ * 未知の値は本番では core の fromJson が読み込み時に拒否するが、テストの ProjectFileParserStub・古い生成物では届きうるので、
+ * 描画を壊さないよう既定の形にする（形は描画だけに使うので、検証の問題にはしない）
+ */
+export function lightShapeOf(
+  component: ConsoleComponentOf<'light'>
+): ConsoleLightShape {
+  const shape: unknown = component.shape;
+  return (
+    CONSOLE_LIGHT_SHAPES.find((s) => s === shape) ?? DEFAULT_CONSOLE_LIGHT_SHAPE
+  );
+}
 
 /** パレットに並べる順 */
 export const CONSOLE_COMPONENT_TYPES: readonly ConsoleComponentType[] = [

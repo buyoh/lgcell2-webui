@@ -5,7 +5,7 @@ webui に同梱するサンプルの回路 JSON。ファイルメニューの「
 ## 出どころ
 
 - [lgcell2-core](https://github.com/buyoh/lgcell2-core) の `resources/tests/simulation/example/<id>/` を写したもの
-- 写した core の版: `3706e18`（リポジトリ直下の README.md の「対応する core の版」と同じ）
+- 写した core の版: `880ada1`（リポジトリ直下の README.md の「対応する core の版」と同じ）
 - `<id>/circuit.json` は回路 JSON（スキーマ v2）、`<id>/check.json` は core の CLI のシナリオ。webui は `check.json` を使わない（出どころと揃えて残す）
 - ファイルは手を加えずに置く（`.prettierignore` と ESLint の ignores で対象から外している）
 

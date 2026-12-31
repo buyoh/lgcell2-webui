@@ -1,4 +1,8 @@
-import type { ConsoleComponentJson, ConsoleJson } from 'lgcell2-core';
+import type {
+  ConsoleComponentJson,
+  ConsoleJson,
+  ConsoleLightShapeJson,
+} from 'lgcell2-core';
 import type { ButtonKind } from './circuit';
 
 /**
@@ -22,6 +26,12 @@ export type ConsoleComponentOf<T extends ConsoleComponentType> = Extract<
   ConsoleComponentJson,
   { type: T }
 >;
+
+/**
+ * コンソールライトの形。JSON の shape と同じ文字列。core が形を足すと、表示名の表（Record）と図形の switch が型エラーになる。
+ * 一覧（CONSOLE_LIGHT_SHAPES）は型で網羅を確かめないので、合わせて手で足す
+ */
+export type ConsoleLightShape = ConsoleLightShapeJson;
 
 /** 一覧に出すコンソール */
 export interface ConsoleEntry {

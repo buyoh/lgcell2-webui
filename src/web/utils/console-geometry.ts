@@ -4,6 +4,8 @@
  * 仕様の「倍率 s = min(W / 幅, H / 高さ) で一様に拡大縮小し、中央に置く」と同じ結果にする
  */
 
+import type { ConsoleLightShape } from '../types/console';
+
 /** 部品の最小の大きさ（コンソールの単位。tokens ではない） */
 export const MIN_CONSOLE_COMPONENT_SIZE = 0.25;
 
@@ -230,12 +232,54 @@ export const CONSOLE_LABEL_RATIO = 0.3;
 export const CONSOLE_FALLBACK_SCALE = 40;
 /** ボタンの角丸の、短い辺に対する比 */
 export const CONSOLE_BUTTON_RADIUS_RATIO = 0.15;
-/** ライトの円の、矩形に内接する円に対する比 */
-export const CONSOLE_LIGHT_RADIUS_RATIO = 0.9;
+/** ライトの灯りの、部品の矩形の内側の余白の、短い辺に対する比（各辺。円と長方形で共通） */
+export const CONSOLE_LIGHT_INSET_RATIO = 0.05;
 /** 宙に浮いた参照の斜線の間隔（px） */
 export const CONSOLE_HATCH_PX = 8;
 /** ボタンのフォーカスリングの、ボタンの外側への距離（px） */
 export const CONSOLE_FOCUS_RING_OFFSET_PX = 3;
+
+/** ライトの灯りの図形（コンソールの単位） */
+export type ConsoleLightGeometry =
+  | { shape: 'circle'; cx: number; cy: number; r: number }
+  | { shape: 'rect'; x: number; y: number; width: number; height: number };
+
+/**
+ * ライトの灯りの図形。circle は矩形に内接する円、rect は矩形そのもの（core の仕様の描画規則 4）。
+ * どちらも短い辺 × CONSOLE_LIGHT_INSET_RATIO だけ内側に縮める。
+ * 短い辺の比にするのは、7 セグメントのような細長い長方形で短い辺が潰れないようにし、円と長方形の余白をそろえるため。
+ * 長方形の角は丸めない（仕様の「矩形そのもの」）
+ */
+export function consoleLightGeometry(
+  shape: ConsoleLightShape,
+  pos: Vec2,
+  size: Vec2
+): ConsoleLightGeometry {
+  const [x, y] = pos;
+  const [w, h] = size;
+  const inset = Math.min(w, h) * CONSOLE_LIGHT_INSET_RATIO;
+  switch (shape) {
+    case 'circle':
+      return {
+        shape,
+        cx: x + w / 2,
+        cy: y + h / 2,
+        r: Math.min(w, h) / 2 - inset,
+      };
+    case 'rect':
+      return {
+        shape,
+        x: x + inset,
+        y: y + inset,
+        width: w - 2 * inset,
+        height: h - 2 * inset,
+      };
+    default: {
+      const exhaustive: never = shape;
+      return exhaustive;
+    }
+  }
+}
 
 /** 部品の高さに比例し、画面のピクセルで上限・下限を持つ文字の大きさ（コンソールの単位） */
 export function labelFontSize(height: number, scale: number): number {
