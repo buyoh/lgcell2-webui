@@ -8,12 +8,16 @@
   vector-effect: non-scaling-stroke;
 }
 
+// .lamp の共通の枠を、状態ごとの枠で上書きする（.lamp より後に置く）。
+// color3 の 8 色は共通の枠のまま（値なしの color3 は .off なので消灯の枠）
 .off {
   fill: $console-light-off;
+  stroke: $console-light-off-stroke;
 }
 
 .on {
   fill: $console-light-on;
+  stroke: $console-light-on-stroke;
 }
 
 @include console-color3-fills;

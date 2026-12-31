@@ -19,8 +19,12 @@ $-gray-600:     #666666;
 $-gray-800:     #333333;
 $-blue-500:     #2196f3;
 $-red-500:      #e74c3c;
+$-red-600:      #e53935;   // コンソールのライトの点灯（白い地の上の LED 風の赤）
+$-red-900:      #b71c1c;   // 同・点灯の枠
 $-orange-500:   #f39c12;
 $-green-500:    #27ae60;
+$-bluegray-50:  #eceff1;   // コンソールのライトの消灯（地に近い淡いグレー）
+$-bluegray-100: #cfd8dc;   // 同・消灯の枠
 $-bluegray-500: #607d8b;
 $-violet-500:   #8b5cf6;
 $-gold-400:     #ffd700;
@@ -182,8 +186,12 @@ $console-component-stroke:  $-slate-800;   // ボタン・ライトの枠
 $console-button-off:        $-silver-300;  // 参照先のセルが false のボタン
 $console-button-on:         $-orange-500;  // 参照先のセルが true のボタン
 $console-button-text:       $-slate-900;   // ボタンのラベル・種類の略号（T / P / H）
-$console-light-off:         $-gray-600;    // cell_light の消灯
-$console-light-on:          $-lemon-300;   // cell_light の点灯
+// cell_light の灯り。消灯は地に近く目立たせず、点灯は彩度の高い赤にする（7 セグメントの数字の形が読めるように）。
+// 枠も状態ごとに塗りと同じ色相にする（共通の濃い枠だと細いセグメントで枠が目立ち、塗りの差が読めない）
+$console-light-off:         $-bluegray-50;   // cell_light の消灯（停止中の値なしも同じ）
+$console-light-off-stroke:  $-bluegray-100;  // 同・消灯の枠
+$console-light-on:          $-red-600;       // cell_light の点灯
+$console-light-on-stroke:   $-red-900;       // 同・点灯の枠
 // cell_color3_light の色の番号 0〜7（R*4 + G*2 + B。core の推奨の表示色）
 $console-light-color3-0:    $-black;
 $console-light-color3-1:    $-blue-500;
