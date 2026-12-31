@@ -44,7 +44,10 @@ import { CircuitValidatorStub } from './fixtures/circuit-validator-stub';
 import { memoryPreferenceStorage } from './fixtures/memory-preference-storage';
 import { memoryStorage, type MemoryStorage } from './fixtures/memory-storage';
 import { TextFilePickerStub } from './fixtures/text-file-picker-stub';
-import { TextFileDownloaderStub } from './fixtures/text-file-downloader-stub';
+import {
+  TextFileDownloaderStub,
+  type DownloadCall,
+} from './fixtures/text-file-downloader-stub';
 import { ProjectFileParserStub } from './fixtures/project-file-parser-stub';
 import { createStoreProbe } from './fixtures/store-probe';
 import { controlledSampleCatalog } from './fixtures/sample-catalog';
@@ -156,7 +159,7 @@ async function openFile(
 }
 
 /** サンプルを開き、ダイアログが閉じる（差し替わる）まで待つ。本体のチャンクの読み込みは大きいほど時間がかかる */
-async function openSample(title: string): Promise<void> {
+async function openSample(title: string, waitTimeout = 5000): Promise<void> {
   chooseMenu('サンプルを開く…');
   await flush();
   fireEvent.click(screen.getByRole('button', { name: new RegExp(title) }));
@@ -165,7 +168,7 @@ async function openSample(title: string): Promise<void> {
       expect(
         screen.queryByRole('dialog', { name: 'サンプルを開く' })
       ).not.toBeInTheDocument(),
-    { timeout: 5000 }
+    { timeout: waitTimeout }
   );
 }
 
@@ -198,24 +201,80 @@ async function startAndPauseSimulation(): Promise<void> {
   await flush();
 }
 
-describe('プロジェクトの差し替え', () => {
-  it('全サンプルを開いて描画してもクラッシュしない。保存すると描かない部品も残っている', async () => {
-    const { downloader } = renderApp();
-    const loaders = toLoaders(sampleSources.globbed);
-    for (const entry of sampleSources.manifest.samples) {
-      await openSample(entry.title);
-      expectProjectName(entry.title);
-      chooseMenu('ファイルに保存');
-      const saved = downloader.downloads.at(-1)!;
-      expect(saved.fileName).toBe(`${entry.id}.json`);
-      expect(JSON.parse(saved.text), entry.id).toEqual(
-        JSON.parse(await loaders[entry.id]())
-      );
-    }
-    // life_game の定義は webui が描かない rand_in を含む
-    expect(downloader.downloads.at(-2)?.text ?? '').toContain('rand_in');
+/**
+ * 本体が大きく、開いて描画するのに時間がかかるサンプル。
+ * 全サンプルを 1 つのテストで開いていたときは、単体で約 3 秒・全体の並列実行で 5 秒（既定のタイムアウト）を超えて
+ * 失敗し、止まらずに走り続けた本体が後続のテストの DOM に触って連鎖的に失敗していた。
+ * サンプルごとにテストを分け、重いものだけタイムアウトを延ばす
+ */
+const HEAVY_SAMPLE_IDS: ReadonlySet<string> = new Set([
+  'calculator',
+  'life_game',
+]);
+const HEAVY_SAMPLE_TIMEOUT_MS = 30_000;
+/** 重いサンプルの差し替えを待つ上限。テストのタイムアウトより短くし、待ちの失敗として先に止める */
+const HEAVY_SAMPLE_WAIT_MS = 20_000;
+
+type SampleEntry = (typeof sampleSources.manifest.samples)[number];
+
+/** サンプルを開いて描画し、ファイルに保存する。保存したものと元のテキストを返す */
+async function openAndSaveSample(
+  entry: SampleEntry,
+  waitTimeout?: number
+): Promise<{ saved: DownloadCall; original: string }> {
+  const { downloader } = renderApp();
+  await openSample(entry.title, waitTimeout);
+  expectProjectName(entry.title);
+  chooseMenu('ファイルに保存');
+  expect(downloader.downloads).toHaveLength(1);
+  return {
+    saved: downloader.downloads[0],
+    original: await toLoaders(sampleSources.globbed)[entry.id](),
+  };
+}
+
+describe('サンプルを開いて保存する', () => {
+  const samples = sampleSources.manifest.samples;
+
+  it('重いサンプルの指定は目録に存在する', () => {
+    expect(
+      [...HEAVY_SAMPLE_IDS].filter(
+        (id) => !samples.some((entry) => entry.id === id)
+      )
+    ).toEqual([]);
   });
 
+  it.each(samples.filter((entry) => !HEAVY_SAMPLE_IDS.has(entry.id)))(
+    '$id: 開いて描画してもクラッシュせず、保存すると元の JSON と一致する',
+    async (entry) => {
+      const { saved, original } = await openAndSaveSample(entry);
+      expect(saved.fileName).toBe(`${entry.id}.json`);
+      expect(JSON.parse(saved.text)).toEqual(JSON.parse(original));
+    }
+  );
+
+  it.each(samples.filter((entry) => HEAVY_SAMPLE_IDS.has(entry.id)))(
+    '$id（重い）: 開いて描画してもクラッシュせず、保存すると元の JSON と一致する',
+    async (entry) => {
+      const { saved, original } = await openAndSaveSample(
+        entry,
+        HEAVY_SAMPLE_WAIT_MS
+      );
+      expect(saved.fileName).toBe(`${entry.id}.json`);
+      expect(JSON.parse(saved.text)).toEqual(JSON.parse(original));
+    },
+    HEAVY_SAMPLE_TIMEOUT_MS
+  );
+
+  // 上の一致の確認が、webui が描かない部品も保存に残ることを含むための前提
+  it('life_game の元の JSON は webui が描かない rand_in を含む', async () => {
+    expect(await toLoaders(sampleSources.globbed).life_game()).toContain(
+      'rand_in'
+    );
+  });
+});
+
+describe('プロジェクトの差し替え', () => {
   it('新規作成で空の回路になり、タブが Main 1 つに戻る', () => {
     const { probe } = renderApp();
     act(() => {
